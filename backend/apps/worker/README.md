@@ -9,6 +9,7 @@ One entrypoint, `python -m apps.worker <role>`, whose role is chosen on the comm
 | `feature-updater` | `txn.events` → Redis velocity windows; batch inbox, retry/DLQ; scale up to 6 replicas | **Implemented (M3)** |
 | `replay-dlq` | `--event-id <id>` or `--all`: send dead-lettered events back through the retry topic | **Implemented (M3)** |
 | `reconcile` | Outbox vs topic vs inbox counts; `--strict` exits 1 unless exactly-once holds | **Implemented (M3)** |
-| `investigator` | LLM case summaries | Planned (M4) |
+| `investigator` | Opens a case per review/decline event (inbox) and summarises open cases with the LLM (leases, budget caps) | **Implemented (M4)** |
+| `investigate-once` / `case` / `llm-spend` | Summarise N open cases and exit / print a case / print cumulative LLM spend | **Implemented (M4)** |
 | `webhook-sender` | Signed webhook deliveries | Planned (M5) |
 | `rag-ingest` | Corpus ingestion | Planned (M7) |

@@ -14,6 +14,12 @@ from uuid import UUID
 
 from ledgerguard.domain.transactions import NewTransaction, Transaction
 from ledgerguard.events.schemas import Envelope
+from ledgerguard.investigation.evidence import (
+    DecisionFacts,
+    MerchantStats,
+    PaymentFacts,
+    PriorPayment,
+)
 from ledgerguard.risk.engine import RiskEngine, RiskOutcome
 from ledgerguard.risk.features import FeatureSnapshot, HistoryItem, VelocityCounts
 from ledgerguard.risk.model import LogisticModel
@@ -198,6 +204,126 @@ class InboxRepository(Protocol):
         ...
 
 
+# --- M4: AI investigation ---------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class LLMResponse:
+    text: str
+    input_tokens: int
+    output_tokens: int
+    model: str
+
+
+class LLMTimeoutError(Exception):
+    """The provider did not answer in time (it may still bill for the request)."""
+
+
+class LLMError(Exception):
+    """The provider refused or failed. The message never contains credentials.
+
+    ``input_tokens``/``output_tokens`` are set when the provider billed the request
+    (e.g. HTTP 200 with truncated or empty content), so the budget ledger stays exact.
+    """
+
+    def __init__(self, message: str, *, input_tokens: int = 0, output_tokens: int = 0) -> None:
+        super().__init__(message)
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
+
+
+class LLMClient(Protocol):
+    @property
+    def provider(self) -> str: ...
+
+    @property
+    def model(self) -> str: ...
+
+    async def complete(
+        self, *, system: str, user: str, json_schema: dict[str, Any], max_output_tokens: int
+    ) -> LLMResponse: ...
+
+
+@dataclass(frozen=True, slots=True)
+class EvidenceFacts:
+    payment: PaymentFacts
+    decision: DecisionFacts
+    prior: list[PriorPayment]
+    merchant: MerchantStats
+
+
+@dataclass(frozen=True, slots=True)
+class LeasedCase:
+    id: UUID
+    evidence: list[dict[str, Any]]
+    attempts: int
+
+
+class CaseRepository(Protocol):
+    async def gather_evidence(
+        self, transaction_id: UUID, risk_decision_id: UUID
+    ) -> EvidenceFacts | None: ...
+
+    async def open_case(
+        self,
+        *,
+        transaction_id: UUID,
+        client_id: UUID,
+        decision: str,
+        priority: int,
+        evidence: list[dict[str, Any]],
+    ) -> bool:
+        """Create the case; False if the transaction already has one (idempotent)."""
+        ...
+
+    async def lease(self, *, limit: int, lease_s: float) -> list[LeasedCase]:
+        """Claim open (or abandoned) cases for summarising: FOR UPDATE SKIP LOCKED."""
+        ...
+
+    async def finish(
+        self,
+        case_id: UUID,
+        *,
+        status: str,
+        summary: dict[str, Any] | None,
+        evidence_refs: list[str],
+        llm_model: str | None,
+        prompt_version: str,
+        attempts: int,
+        last_error: str | None,
+    ) -> None: ...
+
+
+class LlmUsageRepository(Protocol):
+    async def reserve(
+        self,
+        *,
+        case_id: UUID | None,
+        provider: str,
+        model: str,
+        prompt_version: str,
+        max_cost_usd: float,
+        budget_usd: float,
+        daily_budget_usd: float,
+    ) -> UUID | None:
+        """Serialised budget check: record a reservation of ``max_cost_usd`` if both the
+        all-time total stays within ``budget_usd`` and today's (UTC) spend within
+        ``daily_budget_usd``; None (and no row) if either would not."""
+        ...
+
+    async def settle(
+        self,
+        usage_id: UUID,
+        *,
+        input_tokens: int,
+        output_tokens: int,
+        cost_usd: float,
+        outcome: str,
+    ) -> None: ...
+
+    async def total_spend(self) -> Decimal: ...
+
+
 class RiskEngineSource(Protocol):
     async def current(self) -> RiskEngine:
         """The engine for new decisions; raises RiskEngineUnavailableError if none."""
@@ -258,6 +384,12 @@ class UnitOfWork(Protocol):
 
     @property
     def inbox(self) -> InboxRepository: ...
+
+    @property
+    def cases(self) -> CaseRepository: ...
+
+    @property
+    def llm_usage(self) -> LlmUsageRepository: ...
 
     async def commit(self) -> None: ...
 

@@ -2,6 +2,7 @@
 
 > **Implemented (M0):** repository layout, configuration, logging, correlation IDs, OTel export, DB engine, Alembic baseline, `/healthz`, `/readyz`, local infrastructure.
 > **Implemented (M1):** domain + application layers, SQLAlchemy repositories and Unit of Work, `/v1/transactions`, API-key auth, idempotency, audit trail, problem+json errors, least-privilege DB role, janitor worker.
+> **Implemented (M4):** advisory AI investigator: evidence packs with stable IDs, cases for review/decline payments, `gpt-5.4-nano` summaries with strict-schema + citation validation, `needs_review` fallback, budget ledger with all-time and daily caps (ADR-035/036).
 > **Implemented (M3):** transactional outbox, outbox publisher (SKIP LOCKED), `txn.events` + retry + DLQ topics, consumer base with inbox dedup and batch processing, feature-updater, DLQ replay, reconcile command, consumer-lag and outbox-backlog metrics, workers in containers.
 > **Implemented (M2):** `risk/` (features, rules, LR scoring, policy, engine), synthetic generator, Redis velocity windows with a Postgres fallback, model registry, decision per transaction in the same DB transaction, decisions endpoint, rate limiting, replay verification, containerised benchmark.
 > Everything marked **Planned (Mx)** is the agreed design from Final Plan v2, not yet code.
@@ -101,3 +102,16 @@ All ports bind to 127.0.0.1. Every service has a healthcheck except the distrole
 
 ## Deployment — Planned (M10)
 One EC2 host with `compose.prod.yml` and Caddy TLS, Supabase Postgres and Auth, secrets from SSM, and images built by GitHub Actions. The ECS/Fargate path is documented only.
+
+## AI investigation (M4)
+```mermaid
+flowchart LR
+  t[[txn.events]] --> o[CaseOpener<br/>inbox consumer] -->|review/decline only| c[(investigation_cases<br/>evidence pack)]
+  c -->|lease, SKIP LOCKED| s[CaseSummarizer]
+  s -->|reserve worst-case cost| u[(llm_usage<br/>$2 total, $0.25/day)]
+  s -->|outside any DB txn| l[LLM gpt-5.4-nano<br/>strict JSON schema]
+  l -->|validate schema + evidence IDs| s
+  s -->|summarized / needs_review| c
+```
+The investigator can write only `investigation_cases` and `llm_usage`; decisions are protected by grants. See ADR-035 (provider, budget) and ADR-036 (evidence contract, prompt injection, token efficiency).
+

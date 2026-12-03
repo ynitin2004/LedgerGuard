@@ -1,6 +1,6 @@
 # Data Model
 
-> **Implemented:** `0001` baseline (M0). `0002` (M1): `api_clients`, `transactions`, `idempotency_records`, `audit_events` and the `ledgerguard_app` role with its grants. `0003` (M2): `risk_decisions`, `model_registry`, tenant-scoped history index. `0004` (M3): `outbox_events`, `consumer_inbox`.
+> **Implemented:** `0001` baseline (M0). `0002` (M1): `api_clients`, `transactions`, `idempotency_records`, `audit_events` and the `ledgerguard_app` role with its grants. `0003` (M2): `risk_decisions`, `model_registry`, tenant-scoped history index. `0004` (M3): `outbox_events`, `consumer_inbox`. `0005` (M4): `investigation_cases`, `llm_usage`.
 > Tables marked with a later milestone are **Planned**. They are listed so reviews can check migrations against the agreed design.
 
 ## Conventions
@@ -15,7 +15,7 @@
 | Role | Used by | Privileges |
 |---|---|---|
 | schema owner (`POSTGRES_USER`, `LG_MIGRATION_DATABASE_URL`) | Alembic, `backend/scripts/create_api_client.py` | Everything (owns the tables) |
-| `ledgerguard_app` (`LG_DATABASE_URL`) | API, workers | `USAGE` on schema; `SELECT` alembic_version, api_clients, model_registry; `SELECT, INSERT` transactions, audit_events, risk_decisions; `SELECT, INSERT, UPDATE, DELETE` idempotency_records; `SELECT, INSERT, UPDATE` outbox_events (publisher marks rows); `SELECT, INSERT` consumer_inbox. No DDL |
+| `ledgerguard_app` (`LG_DATABASE_URL`) | API, workers | `USAGE` on schema; `SELECT` alembic_version, api_clients, model_registry; `SELECT, INSERT` transactions, audit_events, risk_decisions; `SELECT, INSERT, UPDATE, DELETE` idempotency_records; `SELECT, INSERT, UPDATE` outbox_events (publisher marks rows); `SELECT, INSERT` consumer_inbox; `SELECT, INSERT, UPDATE` investigation_cases, llm_usage. No DDL |
 
 Each migration grants exactly what the code it ships needs; there are no default privileges. The migration creates the role `NOLOGIN` if it is missing. The login password is per environment (local: `infra/postgres/init/10-app-role.sh` on a new volume, or `make db-role` / `./scripts/dev.ps1 db-role` on an existing one).
 
@@ -37,7 +37,8 @@ Each migration grants exactly what the code it ships needs; there are no default
 | `model_registry` | model_version PK, algo, trained_at, metrics jsonb, artifact_path, **artifact jsonb** (the full model), **artifact_sha256**, active; partial unique index: at most one active | **M2 ✅** |
 | `outbox_events` | event_id PK, aggregate_type, aggregate_id, event_type, schema_version, payload jsonb, correlation_id, created_at, published_at NULL, attempt_count, last_error; partial idx (created_at) WHERE published_at IS NULL | **M3 ✅** |
 | `consumer_inbox` | PK (consumer_name, event_id), processed_at | **M3 ✅** |
-| `investigation_cases` | id, transaction_id UNIQUE, tenant_id, priority, status, summary, evidence_refs, llm_model, prompt_version, attempts, last_error, assigned_to, updated_at; idx (status, priority, created_at) | M4 |
+| `investigation_cases` | id, transaction_id FK **UNIQUE**, client_id FK, decision CHECK (review/decline), priority (1 decline, 2 review), status CHECK (`open → summarizing → summarized / needs_review`, `closed`), evidence jsonb (the pack), summary jsonb (validated output), evidence_refs jsonb, llm_model, prompt_version, attempts, last_error, lease_until, assigned_to, created_at, updated_at; idx (status, priority, created_at) | **M4 ✅** |
+| `llm_usage` | id, case_id FK, provider, model, prompt_version, input_tokens, output_tokens, cost_usd numeric(12,8), outcome CHECK (reserved/ok/invalid/timeout/error), created_at. SUM(cost_usd) = project LLM spend (ADR-035) | **M4 ✅** |
 | `case_actions` | id, case_id FK, actor_id, action, note, correlation_id; append-only | M5 |
 | `webhook_endpoints` | id, client_id FK, url, secret_hash, events text[], status | M5 |
 | `webhook_deliveries` | id, endpoint_id FK, event_id, attempt, status, http_status, next_retry_at, last_error; UNIQUE (endpoint_id, event_id, attempt) | M5 |

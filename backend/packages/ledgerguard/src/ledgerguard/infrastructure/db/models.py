@@ -236,3 +236,68 @@ class ConsumerInboxRow(Base):
     processed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class InvestigationCaseRow(Base):
+    """One case per review/decline transaction. The AI summary is advisory data only."""
+
+    __tablename__ = "investigation_cases"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('open', 'summarizing', 'summarized', 'needs_review', 'closed')",
+            name="status",
+        ),
+        CheckConstraint("decision IN ('review', 'decline')", name="decision"),
+        Index(
+            "ix_investigation_cases_status_priority_created_at", "status", "priority", "created_at"
+        ),
+    )
+
+    id: Mapped[UUID] = _uuid_pk()
+    transaction_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("transactions.id"), nullable=False, unique=True
+    )
+    client_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("api_clients.id"), nullable=False
+    )
+    decision: Mapped[str] = mapped_column(Text, nullable=False)
+    priority: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="open")
+    evidence: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    evidence_refs: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    llm_model: Mapped[str | None] = mapped_column(Text)
+    prompt_version: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
+    last_error: Mapped[str | None] = mapped_column(Text)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    assigned_to: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _created_at()
+
+
+class LlmUsageRow(Base):
+    """Every LLM call (and reservation): the budget ledger (ADR-035)."""
+
+    __tablename__ = "llm_usage"
+    __table_args__ = (
+        CheckConstraint(
+            "outcome IN ('reserved', 'ok', 'invalid', 'timeout', 'error')", name="outcome"
+        ),
+        CheckConstraint("cost_usd >= 0", name="cost_non_negative"),
+    )
+
+    id: Mapped[UUID] = _uuid_pk()
+    case_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("investigation_cases.id")
+    )
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    prompt_version: Mapped[str] = mapped_column(Text, nullable=False)
+    input_tokens: Mapped[int] = mapped_column(nullable=False, server_default="0")
+    output_tokens: Mapped[int] = mapped_column(nullable=False, server_default="0")
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 8), nullable=False)
+    outcome: Mapped[str] = mapped_column(Text, nullable=False, server_default="reserved")
+    created_at: Mapped[datetime] = _created_at()

@@ -31,8 +31,8 @@ All compose ports bind to `127.0.0.1`, so nothing is reachable from the LAN. Gra
 | Analyst privilege escalation | Supabase JWT verification (issuer, audience, expiry), role from `app_metadata` only | Planned (M5) |
 | Webhook spoofing / replay | HMAC-SHA256 over `timestamp.body`, timestamp tolerance window | Planned (M5) |
 | SSRF via webhook URLs | HTTPS only, block private/link-local ranges, no redirects | Planned (M5) |
-| **Prompt injection** (merchant names, notes in evidence) | LLM is advisory only; evidence passed as delimited data; structured output schema; every cited ID validated against persisted evidence; no tools/actions given to the LLM | Planned (M4) |
-| LLM cost abuse | Per-case token cap, max 2 retries, daily budget in Redis → `needs_review` | Planned (M4) |
+| **Prompt injection** (identifiers in evidence) | LLM is advisory only and has no tools; evidence passed as delimited JSON data and declared untrusted; identifiers restricted to `[A-Za-z0-9_-]` at the API; strict output schema; every cited ID validated against the evidence pack; no UPDATE grant on decisions | **M4, tested** |
+| LLM cost abuse / runaway spend | Mock by default; $2 all-time and $0.25/day caps enforced by locked reservations in Postgres before every call; 500-token output cap; max 2 attempts | **M4, tested** (ADR-035) |
 | Dependency vulnerabilities | Locked `uv.lock`; Dependabot/pip-audit in CI | Planned (M6) |
 
 ## Data

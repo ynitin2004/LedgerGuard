@@ -16,7 +16,9 @@ from ledgerguard.application.ports import (
     AuditEvent,
     ClaimResult,
     CustomerHistory,
+    EvidenceFacts,
     IdempotencyRecord,
+    LeasedCase,
     OutboxBacklog,
     OutboxMessage,
     RiskDecisionRecord,
@@ -34,10 +36,18 @@ from ledgerguard.infrastructure.db.models import (
     AuditEventRow,
     ConsumerInboxRow,
     IdempotencyRecordRow,
+    InvestigationCaseRow,
+    LlmUsageRow,
     ModelRegistryRow,
     OutboxEventRow,
     RiskDecisionRow,
     TransactionRow,
+)
+from ledgerguard.investigation.evidence import (
+    DecisionFacts,
+    MerchantStats,
+    PaymentFacts,
+    PriorPayment,
 )
 from ledgerguard.risk.engine import RiskOutcome
 from ledgerguard.risk.features import HISTORY_WINDOW, HistoryItem
@@ -483,3 +493,233 @@ class SqlInboxRepository:
             .returning(ConsumerInboxRow.event_id)
         )
         return set(rows.all())
+
+
+# Serialises budget checks across all workers (pg_advisory_xact_lock key).
+_LLM_BUDGET_LOCK = 72_000_404
+
+
+class SqlCaseRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def gather_evidence(
+        self, transaction_id: UUID, risk_decision_id: UUID
+    ) -> EvidenceFacts | None:
+        t, d = TransactionRow, RiskDecisionRow
+        txn = await self._session.get(t, transaction_id)
+        decision = await self._session.get(d, risk_decision_id)
+        if txn is None or decision is None:
+            return None
+        prior_rows = await self._session.execute(
+            select(
+                t.id,
+                t.created_at,
+                t.amount_minor,
+                t.currency,
+                t.merchant_id,
+                t.merchant_category,
+                t.status,
+            )
+            .where(
+                t.client_id == txn.client_id,
+                t.customer_token == txn.customer_token,
+                t.created_at < txn.created_at,
+                t.created_at > txn.created_at - timedelta(hours=24),
+            )
+            .order_by(t.created_at.desc())
+            .limit(8)
+        )
+        window = (t.created_at > txn.created_at - timedelta(days=30), t.created_at < txn.created_at)
+        merchant_row = (
+            await self._session.execute(
+                select(
+                    func.count(),
+                    func.percentile_disc(0.5).within_group(t.amount_minor),
+                    func.count().filter(t.customer_token == txn.customer_token),
+                ).where(t.client_id == txn.client_id, t.merchant_id == txn.merchant_id, *window)
+            )
+        ).one()
+        return EvidenceFacts(
+            payment=PaymentFacts(
+                transaction_id=str(txn.id),
+                merchant_id=txn.merchant_id,
+                merchant_category=txn.merchant_category,
+                amount_minor=txn.amount_minor,
+                currency=txn.currency,
+                created_at=txn.created_at,
+            ),
+            decision=DecisionFacts(
+                risk_decision_id=str(decision.id),
+                decision=decision.decision,
+                score=f"{decision.score:.5f}",
+                model_score=f"{decision.model_score:.5f}",
+                reason_codes=list(decision.reason_codes),
+                feature_snapshot=dict(decision.feature_snapshot),
+                policy_version=decision.policy_version,
+            ),
+            prior=[
+                PriorPayment(
+                    str(r.id),
+                    r.created_at,
+                    r.amount_minor,
+                    r.currency,
+                    r.merchant_id,
+                    r.merchant_category,
+                    r.status,
+                )
+                for r in prior_rows
+            ],
+            merchant=MerchantStats(
+                merchant_id=txn.merchant_id,
+                client_payments_30d=int(merchant_row[0]),
+                median_amount_minor=int(merchant_row[1]) if merchant_row[1] is not None else None,
+                customer_payments_30d=int(merchant_row[2]),
+            ),
+        )
+
+    async def open_case(
+        self,
+        *,
+        transaction_id: UUID,
+        client_id: UUID,
+        decision: str,
+        priority: int,
+        evidence: list[dict[str, Any]],
+    ) -> bool:
+        created = await self._session.scalar(
+            pg_insert(InvestigationCaseRow)
+            .values(
+                transaction_id=transaction_id,
+                client_id=client_id,
+                decision=decision,
+                priority=priority,
+                evidence=evidence,
+            )
+            .on_conflict_do_nothing(index_elements=["transaction_id"])
+            .returning(InvestigationCaseRow.id)
+        )
+        return created is not None
+
+    async def lease(self, *, limit: int, lease_s: float) -> list[LeasedCase]:
+        c = InvestigationCaseRow
+        claimable = (
+            select(c.id)
+            .where(
+                (c.status == "open")
+                | ((c.status == "summarizing") & (c.lease_until < func.now()))  # abandoned
+            )
+            .order_by(c.priority, c.created_at)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+        rows = await self._session.execute(
+            update(c)
+            .where(c.id.in_(claimable))
+            .values(
+                status="summarizing",
+                lease_until=func.now() + literal(timedelta(seconds=lease_s), Interval()),
+                updated_at=func.now(),
+            )
+            .returning(c.id, c.evidence, c.attempts)
+            .execution_options(synchronize_session=False)
+        )
+        return [LeasedCase(id=r.id, evidence=r.evidence, attempts=r.attempts) for r in rows]
+
+    async def finish(
+        self,
+        case_id: UUID,
+        *,
+        status: str,
+        summary: dict[str, Any] | None,
+        evidence_refs: list[str],
+        llm_model: str | None,
+        prompt_version: str,
+        attempts: int,
+        last_error: str | None,
+    ) -> None:
+        await self._session.execute(
+            update(InvestigationCaseRow)
+            .where(InvestigationCaseRow.id == case_id)
+            .values(
+                status=status,
+                summary=summary,
+                evidence_refs=evidence_refs,
+                llm_model=llm_model,
+                prompt_version=prompt_version,
+                attempts=attempts,
+                last_error=last_error,
+                lease_until=None,
+                updated_at=func.now(),
+            )
+            .execution_options(synchronize_session=False)
+        )
+
+
+class SqlLlmUsageRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def reserve(
+        self,
+        *,
+        case_id: UUID | None,
+        provider: str,
+        model: str,
+        prompt_version: str,
+        max_cost_usd: float,
+        budget_usd: float,
+        daily_budget_usd: float,
+    ) -> UUID | None:
+        # One transaction-scoped lock: concurrent workers cannot both pass the check.
+        await self._session.execute(select(func.pg_advisory_xact_lock(_LLM_BUDGET_LOCK)))
+        cost = Decimal(str(max_cost_usd))
+        if await self.total_spend() + cost > Decimal(str(budget_usd)):
+            return None
+        today = await self._session.scalar(
+            select(func.coalesce(func.sum(LlmUsageRow.cost_usd), 0)).where(
+                LlmUsageRow.created_at
+                >= func.date_trunc("day", func.timezone("UTC", func.now())).op("AT TIME ZONE")(
+                    "UTC"
+                )
+            )
+        )
+        if Decimal(today or 0) + cost > Decimal(str(daily_budget_usd)):
+            return None
+        return await self._session.scalar(
+            pg_insert(LlmUsageRow)
+            .values(
+                case_id=case_id,
+                provider=provider,
+                model=model,
+                prompt_version=prompt_version,
+                cost_usd=Decimal(str(round(max_cost_usd, 8))),
+                outcome="reserved",
+            )
+            .returning(LlmUsageRow.id)
+        )
+
+    async def settle(
+        self,
+        usage_id: UUID,
+        *,
+        input_tokens: int,
+        output_tokens: int,
+        cost_usd: float,
+        outcome: str,
+    ) -> None:
+        await self._session.execute(
+            update(LlmUsageRow)
+            .where(LlmUsageRow.id == usage_id)
+            .values(
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                cost_usd=Decimal(str(round(cost_usd, 8))),
+                outcome=outcome,
+            )
+            .execution_options(synchronize_session=False)
+        )
+
+    async def total_spend(self) -> Decimal:
+        total = await self._session.scalar(select(func.coalesce(func.sum(LlmUsageRow.cost_usd), 0)))
+        return Decimal(total or 0)

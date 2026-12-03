@@ -1,7 +1,7 @@
 """Worker entrypoint: ``python -m apps.worker <role> [options]``.
 
 Roles: ``janitor`` (M1); ``outbox-publisher``, ``feature-updater``, ``replay-dlq``,
-``reconcile`` (M3).
+``reconcile`` (M3); ``investigator``, ``investigate-once``, ``case``, ``llm-spend`` (M4).
 Planned: investigator (M4), webhook-sender (M5), rag-ingest (M7).
 
 Kafka roles need confluent-kafka, which only loads on Linux on the primary dev PC:
@@ -16,6 +16,7 @@ import contextlib
 import signal
 import sys
 from collections.abc import Awaitable, Callable, Sequence
+from uuid import UUID
 
 from apps.worker.janitor import run_janitor
 from ledgerguard.config import Settings, get_settings
@@ -146,6 +147,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     janitor.add_argument("--interval", type=float, default=300.0, help="seconds between passes")
     janitor.add_argument("--batch-size", type=int, default=1000)
 
+    roles.add_parser("investigator", help="open cases from txn.events and summarise them (M4)")
+    once = roles.add_parser("investigate-once", help="summarise up to N open cases, then exit")
+    once.add_argument("--limit", type=int, default=3)
+    case = roles.add_parser("case", help="print the investigation case of a transaction")
+    case.add_argument("--transaction-id", type=UUID, required=True)
+    roles.add_parser("llm-spend", help="print cumulative recorded LLM spend (USD)")
     roles.add_parser("outbox-publisher", help="publish the transactional outbox to Kafka")
     roles.add_parser("feature-updater", help="consume txn.events into Redis velocity windows")
     reconcile = roles.add_parser("reconcile", help="compare outbox, topic and inbox counts")
@@ -173,6 +180,33 @@ def main(argv: Sequence[str] | None = None) -> None:
         asyncio.run(_until_signalled(lambda stop: _feature_updater(settings, stop)))
     elif args.role == "replay-dlq":
         asyncio.run(_replay(settings, None if args.all else args.event_id))
+    elif args.role == "investigator":
+        from apps.worker.investigator import run_investigator
+
+        configure_process_telemetry(settings, "ledgerguard-investigator")
+        asyncio.run(_until_signalled(lambda stop: run_investigator(settings, stop)))
+    elif args.role == "investigate-once":
+        from apps.worker.investigator import investigate_once
+
+        outcomes = asyncio.run(investigate_once(settings, args.limit))
+        for o in outcomes:
+            sys.stdout.write(f"{o.status} after {o.attempts} attempt(s) {o.error or ''}\n")
+        sys.stdout.write(f"{len(outcomes)} case(s) processed\n")
+    elif args.role == "case":
+        from apps.worker.investigator import show_case
+
+        asyncio.run(show_case(settings, args.transaction_id))
+    elif args.role == "llm-spend":
+        from apps.worker.investigator import llm_spend
+
+        async def spend() -> str:
+            engine = create_engine(settings)
+            try:
+                return await llm_spend(SqlAlchemyUnitOfWorkFactory(create_session_factory(engine)))
+            finally:
+                await engine.dispose()
+
+        sys.stdout.write(f"cumulative LLM spend: ${asyncio.run(spend())}\n")
     elif args.role == "reconcile":
         sys.exit(asyncio.run(_reconcile(settings, args.strict)))
 

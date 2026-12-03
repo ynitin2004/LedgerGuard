@@ -1,0 +1,31 @@
+# LLM cost ledger
+
+**Budget: $2.00 for the entire project** (user decision, 2026-12-03), enforced in code (ADR-035): every call reserves its worst-case cost in Postgres (`llm_usage`) before it is sent, under a lock, against the $2.00 all-time cap and a $0.25 per-day cap. Tests and CI use the mock LLM and cost $0.
+
+Numbers below come from the `llm_usage` table (`python -m apps.worker llm-spend`), priced at gpt-5.4-nano's published rates of $0.20 / $1.25 per 1M input / output tokens ([OpenAI model page](https://developers.openai.com/docs/models/gpt-5.4-nano)). The OpenAI billing dashboard is the final word; this ledger is designed to over-estimate rather than under-estimate.
+
+## Per phase
+| Phase | LLM cost | Cumulative | Remaining |
+|---|---|---|---|
+| M0–M3 | $0.000000 | $0.000000 | $2.000000 |
+| Pre-M4 key + model check | $0.000153 | $0.000153 | $1.999847 |
+| **M4 (AI investigator)** | **$0.005012** | **$0.005165** | **$1.994835** |
+
+## M4 calls (2026-12-03)
+| What | Model | Calls | Tokens in / out | Cost | How it was recorded |
+|---|---|---|---|---|---|
+| Model choice: gpt-5.4-nano vs gpt-4o-mini | both | 2 | 248 / 115 | $0.000153 | exact (from returned usage) |
+| Demo run 1, prompt `inv-v1` | gpt-5.4-nano | 4 | ≤ 2,940 / ≤ 1,600 | ≤ $0.002588 | **upper bound**: these calls hit the output cap before the billing fix recorded tokens on errors; back-filled at 735 in / 400 out each |
+| Diagnostic call | gpt-5.4-nano | 1 | 735 / 304 | $0.000527 | exact |
+| Demo run 2, prompt `inv-v2` (2 cases) | gpt-5.4-nano | 2 | 1,683 / 409 | $0.000848 | exact |
+| Demo run 3, prompt `inv-v3` (2 cases) | gpt-5.4-nano | 2 | 1,709 / 566 | $0.001049 | exact |
+| **Total** | | 11 + 1 back-fill row | | **$0.005165** | |
+
+**Unit cost (inv-v3):** about 750–925 input and 210–350 output tokens per case → **≈ $0.0004–0.0006 per case**, so the remaining budget covers roughly 3,500–4,500 investigations.
+
+## How spend is kept low
+- Mock LLM by default (`LG_LLM_PROVIDER=mock`); the real provider is opt-in.
+- Compact evidence JSON (no whitespace, rounded features, only the fields that matter).
+- Strict JSON-schema output (no reformatting retries), at most 2 attempts per case, 500 output tokens max, low reasoning effort.
+- Brevity rules in the prompt (2-sentence summary, ≤ 3 factors, short claims): output tokens cost 6× input tokens.
+- Only review/decline payments are investigated; approved ones never reach the LLM.

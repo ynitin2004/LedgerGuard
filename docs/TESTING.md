@@ -43,6 +43,11 @@ uv run python -m pytest -m "not integration"  # unit + property: 85 passed, 1 sk
 - `backend/tests/concurrency/test_idempotency_race.py`: 50 concurrent identical requests → 50×201 with identical bodies, 49 `Idempotent-Replayed`, 1 transaction row, 1 audit event; 20 concurrent different bodies on one key → 1×201 + 19×409, 1 row.
 - `backend/tests/integration/test_db_readiness.py` now round-trips `0002` too (downgrade to base, upgrade head).
 
+## M4 test inventory
+- `backend/tests/unit/test_investigation.py`: evidence IDs stable and unique; valid output accepted; fabricated IDs, empty or uncited factors, unknown actions, extra fields, over-long text and non-JSON rejected; JSON schema meets OpenAI strict-mode rules; prompt is compact and the cost estimate conservative; mock modes.
+- `backend/tests/integration/test_investigation.py` (real Postgres, mock LLM): cases only for review/decline and only once; valid summary cites real evidence and leaves the transaction and decision byte-identical; fabricated evidence rejected twice → `needs_review`; timeout → `needs_review`, payment untouched; total budget and daily cap block calls before they are made; billed errors recorded at real cost; abandoned leases reclaimed.
+- Real-LLM demo (not part of pytest): `backend/scripts/demo_investigation.py --real`, cost in docs/LLM_COSTS.md.
+
 ## M3 test inventory
 - `backend/tests/unit/test_events.py`: envelope round trip through a Kafka message; malformed headers, unknown schema, invalid or extra fields are poison; canonical JSON; poison → DLQ; retries up to 5 then DLQ; property: backoff is bounded full jitter.
 - `backend/tests/integration/test_outbox.py` (Postgres, in-memory broker, **runs on Windows**): the event commits with the payment and replays add none; 4 parallel publishers send each event exactly once (SKIP LOCKED); a publisher killed after send re-sends 10 of 50 events and the inbox turns 60 deliveries into 50 effects; failed deliveries stay unpublished with the error; handler failure rolls back the inbox row; batch processing dedupes within and across batches and rolls back on failure.

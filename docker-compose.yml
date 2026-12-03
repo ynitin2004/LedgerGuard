@@ -197,6 +197,26 @@ services:
       redpanda:
         condition: service_healthy
 
+  investigator:
+    profiles: ["workers", "bench"]
+    image: ledgerguard-app:local
+    command: ["/opt/venv/bin/python", "-m", "apps.worker", "investigator"]
+    environment:
+      <<: *app-env
+      # mock = $0. Set LG_LLM_PROVIDER=openai in .env for real summaries (budget-capped,
+      # ADR-035); the key comes from OPENAI_API_KEY in .env, never from this file.
+      LG_LLM_PROVIDER: ${LG_LLM_PROVIDER:-mock}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LG_LLM_BUDGET_USD: ${LG_LLM_BUDGET_USD:-2.00}
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+
   k6:
     profiles: ["bench"]
     image: grafana/k6:1.7.0

@@ -6,7 +6,7 @@ Everything in LedgerGuard's backend is one of these two programs. All the other 
 | Program | Entry file | Start it | What it does |
 |---|---|---|---|
 | **API server** | [`backend/apps/api/main.py`](../backend/apps/api/main.py) → `create_app()` | `./scripts/dev.ps1 api` (= `uvicorn --factory apps.api.main:create_app`, inside `backend/`) → http://127.0.0.1:8000, interactive docs at `/docs` | Receives HTTP requests (payments, reads), decides, answers |
-| **Worker** | [`backend/apps/worker/__main__.py`](../backend/apps/worker/__main__.py) | `python -m apps.worker <role>` inside `backend/`, or as containers: `./scripts/dev.ps1 workers-up` | Background jobs: `outbox-publisher`, `feature-updater`, `janitor`, `replay-dlq`, `reconcile` (M4 adds `investigator`) |
+| **Worker** | [`backend/apps/worker/__main__.py`](../backend/apps/worker/__main__.py) | `python -m apps.worker <role>` inside `backend/`, or as containers: `./scripts/dev.ps1 workers-up` | Background jobs: `outbox-publisher`, `feature-updater`, `investigator` (AI case summaries), `janitor`, `replay-dlq`, `reconcile`, `llm-spend` |
 
 Postgres, Redis, Redpanda and the observability stack run in Docker (`./scripts/dev.ps1 up`, defined in `docker-compose.yml`).
 
@@ -24,8 +24,9 @@ LedgerGuard/
 │   │   ├── domain/               pure rules about money, transactions, idempotency
 │   │   ├── risk/                 features, rules engine, ML scoring, policy (pure)
 │   │   ├── events/               event schemas, retry/DLQ routing (pure)
+│   │   ├── investigation/        AI case evidence, prompt, output schema + validator (pure)
 │   │   ├── application/          use cases: CreateTransaction, publish outbox, consume...
-│   │   ├── infrastructure/       Postgres (db/), Redis, Kafka adapters
+│   │   ├── infrastructure/       Postgres (db/), Redis, Kafka, LLM (llm.py) adapters
 │   │   ├── observability/        logs, correlation IDs, OpenTelemetry
 │   │   └── config.py             all settings (LG_* env vars, read from the root .env)
 │   ├── migrations/               database schema history (Alembic)
@@ -69,7 +70,7 @@ LedgerGuard/
 ## Where data lives
 | Data | Where |
 |---|---|
-| Payments, decisions, audit, outbox, idempotency, (M4) cases | Postgres (the source of truth) |
+| Payments, decisions, audit, outbox, idempotency, investigation cases, LLM usage | Postgres (the source of truth) |
 | Velocity windows, rate-limit counters | Redis (rebuildable cache; never authoritative) |
 | Events in flight | Redpanda topics `txn.events`, `.retry`, `.dlq` |
 | Rules, thresholds, model | Files in `backend/rules`, `backend/policy`, `backend/models` (model also stored in Postgres) |

@@ -6,13 +6,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="LG_",
+        populate_by_name=True,  # field names work in code/tests; env uses LG_ or aliases
         # Commands run inside backend/; the shared .env sits at the repo root (compose reads
         # it too). A backend/.env, if present, overrides it.
         env_file=("../.env", ".env"),
@@ -54,6 +55,28 @@ class Settings(BaseSettings):
     api_key_cache_ttl_s: float = Field(default=10.0, ge=0)
     # Requests per second per API client; 0 disables. Fails open when Redis is down.
     rate_limit_per_second: int = Field(default=1000, ge=0)
+
+    # --- AI investigation (M4). Default provider "mock" costs $0 (tests, CI, local).
+    llm_provider: Literal["mock", "openai"] = "mock"
+    llm_base_url: str = Field(
+        default="https://api.openai.com/v1",
+        validation_alias=AliasChoices("LG_LLM_BASE_URL", "OPENAI_BASE_URL"),
+    )
+    llm_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("LG_LLM_API_KEY", "OPENAI_API_KEY")
+    )
+    llm_model: str = "gpt-5.4-nano"
+    # USD per 1M tokens for llm_model (verify on the provider's pricing page).
+    llm_price_input_per_mtok: float = Field(default=0.20, ge=0)
+    llm_price_output_per_mtok: float = Field(default=1.25, ge=0)
+    # Hard cap on cumulative LLM spend for the whole project (user decision, ADR-035).
+    llm_budget_usd: float = Field(default=2.00, ge=0)
+    # Per-UTC-day cap (plan A12): a runaway (e.g. a backlog of old events) burns at most this.
+    llm_daily_budget_usd: float = Field(default=0.25, ge=0)
+    llm_max_output_tokens: int = Field(default=500, gt=0)
+    llm_max_attempts: int = Field(default=2, ge=1, le=3)
+    llm_timeout_s: float = Field(default=30.0, gt=0)
+    llm_reasoning_effort: str | None = "low"
 
     @property
     def owner_database_url(self) -> str:

@@ -58,6 +58,8 @@ GitHub Actions · Next.js dashboard (M9) · AWS EC2 (M10).
 - Risk assets are immutable once released: change backend/rules/policy => new `v<x.y>.yaml`; new model => new `vN` (ADR-020).
   `risk/` stays pure; features come from one function shared by serving, training and replay.
 - Never fabricate results: BENCHMARK.md and MODEL_CARD.md only hold numbers produced by repo scripts.
+- LLM: provider `mock` by default; real calls only when asked, announced with a cost estimate. Hard caps: $2 all-time,
+  $0.25/day (`llm_usage` ledger). Report phase + cumulative LLM cost after every phase (docs/LLM_COSTS.md).
 - Every benchmark reports **p50, p93, p97, p99** (user's standing rule). Events are at-least-once: every consumer
   handler must be idempotent and go through the inbox (`process_batch`/`process_once`).
 
@@ -85,6 +87,8 @@ uv sync --directory backend                # install locked deps into backend/.v
 ./scripts/dev.ps1 workers-up               # outbox-publisher + feature-updater containers (Kafka, M3)
 ./scripts/dev.ps1 reconcile                # outbox vs topic vs inbox counts; fails unless exactly-once
 ./scripts/dev.ps1 replay-dlq -EventId <id> # re-send a dead-lettered event (or -EventId all)
+uv run --directory backend python -m apps.worker llm-spend          # cumulative LLM spend (budget: $2 total)
+uv run --directory backend python scripts/demo_investigation.py      # M4 demo; --real uses OpenAI (costs money)
 ./scripts/dev.ps1 test-linux               # FULL suite in Linux (Kafka + sklearn tests skip on this PC)
 ./scripts/dev.ps1 worker-janitor           # purge expired idempotency keys (loop; --once via python -m)
 ./scripts/dev.ps1 test                     # pytest (unit + Testcontainers integration; needs Docker)
