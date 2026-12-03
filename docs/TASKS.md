@@ -9,7 +9,7 @@ Status: ✅ done · 🟡 in progress / partially verified · ⬜ not started
 | 1 | 2 | api_clients, transactions API, idempotency, audit, problem+json | ✅ done — verified locally and CI green (run 42166619870) |
 | 2 | 3–4 | Synthetic data, rules v1, features, LR model, policy, decisions endpoint, first k6 | ✅ done — verified locally and CI green (run 43839427935) |
 | 3 | 5 | Outbox, publisher, consumers + inbox, retry/DLQ, replay CLI | ✅ done — verified locally, Linux suite, chaos drills, CI green (run 43857220697) |
-| 4 | 6–7 | Investigator: evidence, LLM client, validation, cases | 🟡 implemented and verified (Windows + Linux suites, real LLM demo); CI pending |
+| 4 | 6–7 | Investigator: evidence, LLM client, validation, cases | ✅ done — Windows + Linux suites, real LLM demo ($0.005), CI green (run 47098088173) |
 | 5 | 8 | Supabase JWT, investigations API, webhooks | ⬜ |
 | 6 | 9–10 | Failure matrix, chaos, k6 suite, dashboards → **tag v0.1.0** | ⬜ |
 | 7 | 11 | RAG prerequisite: corpus, tsvector baseline, golden set | ⬜ |
@@ -93,7 +93,7 @@ Acceptance (plan v2): invalid or fabricated evidence IDs rejected in tests (mock
 - [x] Tests (mock LLM): fabricated IDs rejected, timeout leaves payment untouched, budget + daily caps block calls, billed errors costed, lease reclaim, idempotent cases
 - [x] Real demo (`scripts/demo_investigation.py --real`): 2 cases summarised correctly at ≈ $0.0005 each; LLM spend for M4 **$0.005012** (docs/LLM_COSTS.md)
 - [x] Backend moved under `backend/` + docs/CODEBASE_MAP.md (ADR-034)
-- [ ] CI green on GitHub
+- [x] CI green: https://github.com/ynitin2004/LedgerGuard/actions/runs/47098088173
 
 ## M5 — Analyst API and webhooks (planned)
 Acceptance (plan v2): negative auth tests (wrong role, wrong tenant); webhook retry schedule asserted; audit rows for every action.
