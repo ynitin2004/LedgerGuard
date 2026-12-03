@@ -13,7 +13,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="LG_",
-        env_file=".env",
+        # Commands run inside backend/; the shared .env sits at the repo root (compose reads
+        # it too). A backend/.env, if present, overrides it.
+        env_file=("../.env", ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )

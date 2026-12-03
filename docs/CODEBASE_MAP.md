@@ -1,0 +1,76 @@
+# Codebase map: where things live and how a request moves
+
+## The only two programs you run
+Everything in LedgerGuard's backend is one of these two programs. All the other Python files are a shared library that both import.
+
+| Program | Entry file | Start it | What it does |
+|---|---|---|---|
+| **API server** | [`backend/apps/api/main.py`](../backend/apps/api/main.py) → `create_app()` | `./scripts/dev.ps1 api` (= `uvicorn --factory apps.api.main:create_app`, inside `backend/`) → http://127.0.0.1:8000, interactive docs at `/docs` | Receives HTTP requests (payments, reads), decides, answers |
+| **Worker** | [`backend/apps/worker/__main__.py`](../backend/apps/worker/__main__.py) | `python -m apps.worker <role>` inside `backend/`, or as containers: `./scripts/dev.ps1 workers-up` | Background jobs: `outbox-publisher`, `feature-updater`, `janitor`, `replay-dlq`, `reconcile` (M4 adds `investigator`) |
+
+Postgres, Redis, Redpanda and the observability stack run in Docker (`./scripts/dev.ps1 up`, defined in `docker-compose.yml`).
+
+## Folder map
+```
+LedgerGuard/
+├── backend/                      everything Python (one uv project: pyproject.toml, uv.lock)
+│   ├── apps/                     the two PROGRAMS (thin: wiring + HTTP/CLI only)
+│   │   ├── api/main.py           API entry: builds the FastAPI app, connects DB/Redis
+│   │   ├── api/routers/          HTTP endpoints (transactions.py, health.py)
+│   │   ├── api/deps.py           auth (API key), rate limit, hands use cases to routes
+│   │   ├── api/problems.py       every error as RFC 9457 problem+json
+│   │   └── worker/               worker entry + loops (publisher, consumers, janitor)
+│   ├── packages/ledgerguard/src/ledgerguard/   the shared LIBRARY (all business logic)
+│   │   ├── domain/               pure rules about money, transactions, idempotency
+│   │   ├── risk/                 features, rules engine, ML scoring, policy (pure)
+│   │   ├── events/               event schemas, retry/DLQ routing (pure)
+│   │   ├── application/          use cases: CreateTransaction, publish outbox, consume...
+│   │   ├── infrastructure/       Postgres (db/), Redis, Kafka adapters
+│   │   ├── observability/        logs, correlation IDs, OpenTelemetry
+│   │   └── config.py             all settings (LG_* env vars, read from the root .env)
+│   ├── migrations/               database schema history (Alembic)
+│   ├── rules/ policy/ models/    versioned risk assets (YAML rules, thresholds, model JSON)
+│   ├── scripts/                  admin tools: create client, seed data, train/register model, replay check
+│   └── tests/                    unit/, integration/ (real Postgres/Redis/Redpanda), concurrency/
+├── frontend/                     Next.js analyst dashboard (M9, not created yet)
+├── infra/                        Dockerfiles + config for Postgres, OTel, Prometheus, Grafana
+├── docker-compose.yml            local stack (and the containerised API/workers profiles)
+├── load/                         k6 load test + committed benchmark results
+├── scripts/dev.ps1, Makefile     task runners: same targets on Windows and Linux
+└── docs/                         architecture, decisions (ADRs), tasks, benchmarks, this map
+```
+
+**Why "so many files":** the library is split by *job*, so each part can be tested on its own. `domain/`, `risk/` and `events/` never touch a database or network. That's what makes decisions replayable and the tests fast. `application/` holds the steps of each use case. `infrastructure/` is the only place that talks to Postgres, Redis or Kafka.
+
+## Life of one payment through the files
+`POST /v1/transactions`:
+1. `apps/api/main.py`: the app built by `create_app()` receives the request; `observability/correlation.py` tags it with a correlation ID.
+2. `apps/api/routers/transactions.py`: validates the JSON body (Pydantic) and the `Idempotency-Key` header.
+3. `apps/api/deps.py`: checks the `X-API-Key` (cached lookup) and the per-client rate limit (Redis).
+4. `application/transactions.py` → `CreateTransaction`: one database transaction, opened through `infrastructure/db/uow.py`:
+   - claim the idempotency key (`infrastructure/db/repositories.py`);
+   - read the customer's history and velocity windows (`infrastructure/redis.py`);
+   - compute features → rules → model → policy (`risk/features.py`, `rules.py`, `model.py`, `policy.py`, `engine.py`);
+   - insert the transaction, risk decision, audit event and **outbox event**, store the response, commit.
+5. The router returns the decision as JSON. Errors anywhere become problem+json (`apps/api/problems.py`).
+6. Later, in the worker: `apps/worker/events.py` publishes the outbox event to Redpanda; consumers (`application/events.py`) process it exactly once.
+
+## How the frontend will talk to the backend (M5 + M9)
+- **Protocol:** HTTPS + JSON REST under `/v1`. The API publishes its contract at `/openapi.json`; the frontend **generates a typed TypeScript client from it** (e.g. `openapi-typescript`), so both sides can't drift apart.
+- **Two kinds of callers, two kinds of auth:**
+  - *Merchants' servers* (machine to machine) send `X-API-Key`. An API key **never goes into a browser**.
+  - *Analysts in the browser* log in with Supabase Auth and send `Authorization: Bearer <JWT>`. The API verifies the token (issuer, audience, expiry) and reads the role (`analyst` / `admin`) from it (M5).
+- **CORS:** the API only accepts browser requests from the dashboard's own origin (an explicit allowlist, M5/M9).
+- **Errors:** always RFC 9457 problem+json with a `correlation_id`, so the UI can show one ID that support can trace through logs.
+- **Lists:** cursor pagination (`?cursor=&limit=`), which stays fast however deep you page.
+- **Live updates:** the case queue polls first (simple and robust); Server-Sent Events can be added later if the queue needs to be instant.
+- **Hosting:** the dashboard is static/edge-hosted (Vercel, M9) and calls the API directly. No server-side secrets live in the frontend.
+
+## Where data lives
+| Data | Where |
+|---|---|
+| Payments, decisions, audit, outbox, idempotency, (M4) cases | Postgres (the source of truth) |
+| Velocity windows, rate-limit counters | Redis (rebuildable cache; never authoritative) |
+| Events in flight | Redpanda topics `txn.events`, `.retry`, `.dlq` |
+| Rules, thresholds, model | Files in `backend/rules`, `backend/policy`, `backend/models` (model also stored in Postgres) |
+| Secrets | `.env` at the repo root (git-ignored) |

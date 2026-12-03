@@ -43,29 +43,29 @@ switch ($Target) {
         Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions image bench-up workers-up reconcile replay-dlq load test test-linux test-unit lint fmt typecheck check'
     }
     'env' { Initialize-Env }
-    'install' { Invoke-Step uv @('sync', '--frozen') }
+    'install' { Invoke-Step uv @('sync', '--frozen', '--directory', 'backend') }
     'up' { Initialize-Env; Invoke-Step docker @('compose', 'up', '-d', '--wait', '--wait-timeout', '180') }
     'down' { Invoke-Step docker @('compose', '--profile', 'bench', 'down') }
     'down-volumes' { Invoke-Step docker @('compose', '--profile', 'bench', 'down', '-v') }
     'ps' { Invoke-Step docker @('compose', 'ps') }
     'logs' { Invoke-Step docker @('compose', 'logs', '-f', '--tail', '100') }
     'db-role' { Initialize-Env; Invoke-Step docker @('compose', 'exec', '-T', 'postgres', 'sh', '/docker-entrypoint-initdb.d/10-app-role.sh') }
-    'migrate' { Initialize-Env; Invoke-Step uv @('run', 'python', '-m', 'alembic', '-c', 'migrations/alembic.ini', 'upgrade', 'head') }
+    'migrate' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'alembic', '-c', 'migrations/alembic.ini', 'upgrade', 'head') }
     'api' {
         Initialize-Env
-        Invoke-Step uv @('run', 'python', '-m', 'uvicorn', '--factory', 'apps.api.main:create_app', '--reload', '--host', '127.0.0.1', '--port', '8000')
+        Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'uvicorn', '--factory', 'apps.api.main:create_app', '--reload', '--host', '127.0.0.1', '--port', '8000')
     }
-    'worker-janitor' { Initialize-Env; Invoke-Step uv @('run', 'python', '-m', 'apps.worker', 'janitor') }
-    'api-client' { Initialize-Env; Invoke-Step uv @('run', 'python', 'scripts/create_api_client.py', '--name', $Name) }
+    'worker-janitor' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'apps.worker', 'janitor') }
+    'api-client' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/create_api_client.py', '--name', $Name) }
     'train' {
         # numpy cannot load on this PC (Application Control), so train in a Linux container (ADR-021).
         Invoke-Step docker @('build', '-q', '-t', 'ledgerguard-ml:local', 'infra/ml')
         Invoke-Step docker @('run', '--rm', '-v', "${PWD}:/repo", '-v', 'ledgerguard-uv-cache:/root/.cache/uv',
-            'ledgerguard-ml:local', 'uv', 'run', '--frozen', '--no-dev', '--group', 'ml', 'python', 'scripts/train_model.py')
+            '-w', '/repo/backend', 'ledgerguard-ml:local', 'uv', 'run', '--frozen', '--no-dev', '--group', 'ml', 'python', 'scripts/train_model.py')
     }
-    'register-model' { Initialize-Env; Invoke-Step uv @('run', 'python', 'scripts/register_model.py', 'models/lr-v1.json', '--activate') }
-    'seed' { Initialize-Env; Invoke-Step uv @('run', 'python', 'scripts/seed_history.py', '--name', $Name) }
-    'verify-decisions' { Initialize-Env; Invoke-Step uv @('run', 'python', 'scripts/verify_decisions.py') }
+    'register-model' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/register_model.py', 'models/lr-v1.json', '--activate') }
+    'seed' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/seed_history.py', '--name', $Name) }
+    'verify-decisions' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/verify_decisions.py') }
     'image' { Invoke-Step docker @('build', '-f', 'infra/api/Dockerfile', '-t', 'ledgerguard-app:local', '.') }
     'bench-up' {
         Initialize-Env
@@ -93,28 +93,28 @@ switch ($Target) {
         Invoke-Step docker @('compose', '--profile', 'bench', 'run', '--rm', '--no-deps', 'k6', 'run',
             '--summary-export', '/load/results/latest.json', '/load/transactions.js')
     }
-    'test' { Invoke-Step uv @('run', 'python', '-m', 'pytest') }
+    'test' { Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'pytest') }
     'test-linux' {
         # Kafka and numpy cannot load on this PC: run the whole suite in Linux (ADR-033).
         Invoke-Step docker @('build', '-q', '-t', 'ledgerguard-ml:local', 'infra/ml')
         Invoke-Step docker @('run', '--rm', '-v', "${PWD}:/repo", '-v', 'ledgerguard-uv-cache:/root/.cache/uv',
             '-v', '/var/run/docker.sock:/var/run/docker.sock', '-e', 'TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal',
-            '-e', 'TESTCONTAINERS_RYUK_DISABLED=true', 'ledgerguard-ml:local', 'uv', 'run', '--frozen', 'python', '-m', 'pytest', '-p', 'no:cacheprovider')
+            '-e', 'TESTCONTAINERS_RYUK_DISABLED=true', '-w', '/repo/backend', 'ledgerguard-ml:local', 'uv', 'run', '--frozen', 'python', '-m', 'pytest', '-p', 'no:cacheprovider')
     }
-    'test-unit' { Invoke-Step uv @('run', 'python', '-m', 'pytest', '-m', 'not integration') }
+    'test-unit' { Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'pytest', '-m', 'not integration') }
     'lint' {
-        Invoke-Step uv @('run', 'python', '-m', 'ruff', 'check', '.')
-        Invoke-Step uv @('run', 'python', '-m', 'ruff', 'format', '--check', '.')
+        Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'ruff', 'check', '.')
+        Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'ruff', 'format', '--check', '.')
     }
     'fmt' {
-        Invoke-Step uv @('run', 'python', '-m', 'ruff', 'check', '--fix', '.')
-        Invoke-Step uv @('run', 'python', '-m', 'ruff', 'format', '.')
+        Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'ruff', 'check', '--fix', '.')
+        Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'ruff', 'format', '.')
     }
-    'typecheck' { Invoke-Step uv @('run', 'python', '-m', 'mypy') }
+    'typecheck' { Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'mypy') }
     'check' {
-        Invoke-Step uv @('run', 'python', '-m', 'ruff', 'check', '.')
-        Invoke-Step uv @('run', 'python', '-m', 'ruff', 'format', '--check', '.')
-        Invoke-Step uv @('run', 'python', '-m', 'mypy')
-        Invoke-Step uv @('run', 'python', '-m', 'pytest')
+        Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'ruff', 'check', '.')
+        Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'ruff', 'format', '--check', '.')
+        Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'mypy')
+        Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'pytest')
     }
 }

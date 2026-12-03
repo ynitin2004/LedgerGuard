@@ -17,6 +17,9 @@ jobs:
     name: lint, typecheck, tests
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend  # all Python lives in backend/
     env:
       # No production credentials anywhere in CI. Settings used by tests are built
       # in tests/helpers.py; integration tests start their own Postgres container.
@@ -67,6 +70,7 @@ jobs:
         # The venv's python is used directly (not `uv run`): a lingering `uv run`
         # process holds uv's cache lock and makes setup-uv's post-job cache prune fail.
         run: |
+          cd backend
           .venv/bin/python -m uvicorn --factory apps.api.main:create_app --host 127.0.0.1 --port 8000 &
           API_PID=$!
           trap 'kill $API_PID 2>/dev/null || true' EXIT
@@ -77,6 +81,7 @@ jobs:
 
       - name: Transactions API against the real stack (app role, idempotency)
         run: |
+          cd backend
           .venv/bin/python -m uvicorn --factory apps.api.main:create_app --host 127.0.0.1 --port 8000 &
           API_PID=$!
           trap 'kill $API_PID 2>/dev/null || true' EXIT

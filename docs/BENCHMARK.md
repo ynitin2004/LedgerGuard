@@ -53,13 +53,13 @@ Raw k6 summaries: `load/benchmarks/2026-11-16-m2/run{1,2,3}.json`.
 **Method:**
 - Script: `load/transactions.js` (k6 `constant-arrival-rate`, 200 iterations/s for 60 s, 100–400 VUs), run as `docker compose --profile bench run --rm --no-deps k6 run --summary-export … /load/transactions.js`. That's what `make load` / `./scripts/dev.ps1 load` do.
 - API: `infra/api/Dockerfile` image, uvicorn with **4 workers**, compose profile `bench` (`make bench-up`). Postgres 16, Redis 7.4, Redpanda and the OTel collector come from `docker-compose.yml`. k6, API and data stores share one Docker network, so no host port forwarding is in the path.
-- Data: `scripts/seed_history.py --name k6 --customers 2000` seeded 93,504 history rows (30 days); k6 picks random customers `cus_00000..cus_01999`, random merchants, amounts 5.00–99.99 USD and a fresh Idempotency-Key per request.
+- Data: `backend/scripts/seed_history.py --name k6 --customers 2000` seeded 93,504 history rows (30 days); k6 picks random customers `cus_00000..cus_01999`, random merchants, amounts 5.00–99.99 USD and a fresh Idempotency-Key per request.
 - Runs back to back on one warm API container, after one warm-up run.
 - Code: commit `960d866` plus the M2 changes (committed together with these results).
 
 **Host:** Intel Core i7-14700 (20 cores / 28 threads), 15.7 GB RAM, Windows 11 Pro (build 26200), Docker Desktop 29.9.2 on WSL2 (kernel 5.15.167.4), Docker VM with 28 CPUs and 7.6 GiB RAM. Every service ran on this one machine.
 
-**Afterwards:** `scripts/verify_decisions.py` replayed all 143,464 decisions in the database (benchmark plus earlier runs) with 0 mismatches.
+**Afterwards:** `backend/scripts/verify_decisions.py` replayed all 143,464 decisions in the database (benchmark plus earlier runs) with 0 mismatches.
 
 **Caveats:**
 - The decision mix under this load is **not representative**: 92% decline. 200 RPS over 2,000 customers gives each customer several payments a minute, which is exactly the velocity pattern the rules flag. This benchmark measures latency and throughput, not fraud rates; see MODEL_CARD.md for those.

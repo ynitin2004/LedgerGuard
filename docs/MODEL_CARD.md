@@ -1,6 +1,6 @@
 # Model Card: LedgerGuard risk model `v1`
 
-> **Status: implemented (M2).** Every number below is copied from the output of `scripts/train_model.py`, which also stores it in `models/lr-v1.json` (`metrics`). A CI test retrains the model and fails if the coefficients or these metrics differ from the committed artifact (`tests/unit/test_model_training.py`).
+> **Status: implemented (M2).** Every number below is copied from the output of `backend/scripts/train_model.py`, which also stores it in `backend/models/lr-v1.json` (`metrics`). A CI test retrains the model and fails if the coefficients or these metrics differ from the committed artifact (`backend/tests/unit/test_model_training.py`).
 
 ## Intended use
 Score a simulated payment's fraud probability as **one input** to the decision policy, together with rules and explicit thresholds. The model never decides alone: `combined = clamp(model_score + Σ soft-rule weights, 0, 1)`, and hard rules decline regardless of the score.
@@ -40,7 +40,7 @@ Real payments, real customers, or any claim about real-world fraud performance. 
 
 Rule hits on the test set: AMOUNT_ZSCORE 248, NEW_MERCHANT 202, CATEGORY_SHIFT 101, REPEAT_FAIL_24H 87, VELOCITY_5M 82, VELOCITY_1H 30. HIGH_AMOUNT_ABS never fires on this data: it is a business limit at 10,000.00, not a pattern detector.
 
-**Reading these numbers:** the policy declines about 4 in 10 fraudulent payments, and 7 in 10 of its declines are fraud. Adding the review queue catches 64% of fraud, at the cost of sending 1.8% of legitimate payments to review. Thresholds (`policy/v1.0.yaml`: review 0.30, decline 0.80) and rule cut-offs were set from a profile of the generated data, not tuned on the test window.
+**Reading these numbers:** the policy declines about 4 in 10 fraudulent payments, and 7 in 10 of its declines are fraud. Adding the review queue catches 64% of fraud, at the cost of sending 1.8% of legitimate payments to review. Thresholds (`backend/policy/v1.0.yaml`: review 0.30, decline 0.80) and rule cut-offs were set from a profile of the generated data, not tuned on the test window.
 
 ## Limitations and risks
 - Synthetic patterns are cleaner than real fraud, so expect optimistic metrics. No concept drift and no adversarial adaptation.
@@ -52,9 +52,9 @@ Rule hits on the test set: AMOUNT_ZSCORE 248, NEW_MERCHANT 202, CATEGORY_SHIFT 1
 ```bash
 make train                    # Linux/macOS/CI (needs numpy)
 ./scripts/dev.ps1 train       # Windows: runs in a Linux container (numpy is blocked on the dev PC, ADR-021)
-make register-model           # register models/lr-v1.json and activate it
+make register-model           # register backend/models/lr-v1.json and activate it
 ```
 Training is deterministic: the same seed and locked dependency versions give the same coefficients and metrics. Only `training.trained_at` changes. A changed artifact must ship as a new version (`v2`): versions are immutable in the registry.
 
 ## Versioning
-`policy_version = rules@x.y+model@vN+thresholds@z` is stored on every decision. Replaying a stored feature snapshot with the same versions reproduces the decision. `scripts/verify_decisions.py` replayed all 143,464 decisions made during the M2 benchmark with **0 mismatches**.
+`policy_version = rules@x.y+model@vN+thresholds@z` is stored on every decision. Replaying a stored feature snapshot with the same versions reproduces the decision. `backend/scripts/verify_decisions.py` replayed all 143,464 decisions made during the M2 benchmark with **0 mismatches**.

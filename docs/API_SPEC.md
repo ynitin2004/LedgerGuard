@@ -30,7 +30,7 @@
 `200` for `ready` or `degraded`, `503` for `not_ready` (Postgres down or schema not at head). See ADR-011.
 
 ### Authentication (M1)
-`X-API-Key: lg_...` on every `/v1` request. Missing, unknown and revoked keys all get the same `401` problem (`urn:ledgerguard:problem:unauthenticated`, `WWW-Authenticate: ApiKey`). Keys are created with `scripts/create_api_client.py` and stored only as SHA-256 hashes.
+`X-API-Key: lg_...` on every `/v1` request. Missing, unknown and revoked keys all get the same `401` problem (`urn:ledgerguard:problem:unauthenticated`, `WWW-Authenticate: ApiKey`). Keys are created with `backend/scripts/create_api_client.py` and stored only as SHA-256 hashes.
 
 ### `POST /v1/transactions` (M1; evaluated by the risk engine since M2)
 Headers: `X-API-Key`, `Idempotency-Key` (required, 1–255 printable ASCII characters, no spaces).
@@ -76,7 +76,7 @@ Decision history for one transaction, oldest first. Decisions are never modified
                        "amount_zscore": 0.0, "is_new_merchant": 0, "category_share_30d": 1.0, "failed_24h": 0},
   "evidence_refs": ["92e5a229-…:VELOCITY_5M"], "created_at": "…"}]
 ```
-`feature_snapshot` plus the three versions reproduce `decision`, `score` and `model_score` exactly (`scripts/verify_decisions.py`). `evidence_refs` are the stable IDs the investigator (M4) may cite (plan A11).
+`feature_snapshot` plus the three versions reproduce `decision`, `score` and `model_score` exactly (`backend/scripts/verify_decisions.py`). `evidence_refs` are the stable IDs the investigator (M4) may cite (plan A11).
 
 ### Rate limiting (M2, ADR-025)
 Per API client, fixed one-second window, `LG_RATE_LIMIT_PER_SECOND` (default 1000). Applies to every `/v1` route. Fails open when Redis is unavailable.

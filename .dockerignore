@@ -1,5 +1,5 @@
 .git
-.venv
+**/.venv
 **/__pycache__
 **/*.pyc
 .mypy_cache
@@ -9,4 +9,5 @@
 .env
 load/results
 docs
-tests
+backend/tests
+.claude

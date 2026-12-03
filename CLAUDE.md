@@ -42,7 +42,7 @@ GitHub Actions · Next.js dashboard (M9) · AWS EC2 (M10).
 ## Architectural boundaries
 - `domain/` is pure: no I/O, no framework or infrastructure imports.
 - `application/` use cases depend on repository **protocols**; infrastructure implements them.
-- Routers translate HTTP ↔ use cases only. Resources are wired in `create_app()` lifespan / `apps/api/deps.py`.
+- Routers translate HTTP ↔ use cases only. Resources are wired in `create_app()` lifespan / `backend/apps/api/deps.py`.
 - Meaningful abstractions only. No DI frameworks, no speculative layers, no placeholder modules.
 
 ## Engineering standards
@@ -53,9 +53,9 @@ GitHub Actions · Next.js dashboard (M9) · AWS EC2 (M10).
 - Migrations: reviewed autogenerate, expand → contract, `upgrade`/`downgrade` round trip must pass.
 - Structured logs (structlog) with `correlation_id`; never log secrets, keys or prompts with evidence.
 - No hardcoded secrets (`.env` only, git-ignored). Use `127.0.0.1`, not `localhost`, in host URLs (ADR-009).
-- Runtime code connects as `ledgerguard_app` (`LG_DATABASE_URL`); migrations/admin as the owner. Every new table needs an
-  explicit GRANT in its migration (ADR-017). Errors are problem+json via `apps/api/problems.py`.
-- Risk assets are immutable once released: change rules/policy => new `v<x.y>.yaml`; new model => new `vN` (ADR-020).
+- Runtime code connects as `ledgerguard_app` (`LG_DATABASE_URL`); backend/migrations/admin as the owner. Every new table needs an
+  explicit GRANT in its migration (ADR-017). Errors are problem+json via `backend/apps/api/problems.py`.
+- Risk assets are immutable once released: change backend/rules/policy => new `v<x.y>.yaml`; new model => new `vN` (ADR-020).
   `risk/` stays pure; features come from one function shared by serving, training and replay.
 - Never fabricate results: BENCHMARK.md and MODEL_CARD.md only hold numbers produced by repo scripts.
 - Every benchmark reports **p50, p93, p97, p99** (user's standing rule). Events are at-least-once: every consumer
@@ -70,12 +70,12 @@ GitHub Actions · Next.js dashboard (M9) · AWS EC2 (M10).
 
 ## Commands (verified on Windows 11; `make <target>` is equivalent on Linux/CI)
 ```powershell
-uv sync                                    # install locked deps into .venv
+uv sync --directory backend                # install locked deps into backend/.venv
 ./scripts/dev.ps1 up                       # docker compose up -d --wait (creates .env if missing)
 ./scripts/dev.ps1 db-role                  # app-role login for volumes created before M1 (once)
 ./scripts/dev.ps1 migrate                  # alembic upgrade head, as the schema owner
 ./scripts/dev.ps1 api                      # uvicorn --factory apps.api.main:create_app --reload :8000
-./scripts/dev.ps1 register-model           # register models/lr-v1.json and activate it (needed for /readyz)
+./scripts/dev.ps1 register-model           # register backend/models/lr-v1.json and activate it (needed for /readyz)
 ./scripts/dev.ps1 api-client -Name demo    # create an API client, prints its key once
 ./scripts/dev.ps1 seed -Name demo          # new client + 30 days of synthetic history (prints its key)
 ./scripts/dev.ps1 train                    # retrain the model (Linux container on Windows, ADR-021)
@@ -93,7 +93,8 @@ uv sync                                    # install locked deps into .venv
 ./scripts/dev.ps1 typecheck                # mypy (strict)
 ./scripts/dev.ps1 down                     # stop stack (data kept); down-volumes deletes data
 ```
-New migration: `uv run python -m alembic -c migrations/alembic.ini revision --autogenerate -m "msg"`, then review it.
+New migration: `uv run --directory backend python -m alembic -c migrations/alembic.ini revision --autogenerate -m "msg"`, then review it.
+Python lives in `backend/` (run `uv` with `--directory backend`; `dev.ps1`/`make` do this for you). Map of the code: `docs/CODEBASE_MAP.md`.
 
 ## Supabase (MCP + skills, committed so every machine gets them)
 - `.mcp.json` configures the Supabase MCP server for this project; `.claude/skills/` holds the `supabase`,

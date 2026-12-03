@@ -14,14 +14,14 @@
 ## Database roles (implemented M1, ADR-017)
 | Role | Used by | Privileges |
 |---|---|---|
-| schema owner (`POSTGRES_USER`, `LG_MIGRATION_DATABASE_URL`) | Alembic, `scripts/create_api_client.py` | Everything (owns the tables) |
+| schema owner (`POSTGRES_USER`, `LG_MIGRATION_DATABASE_URL`) | Alembic, `backend/scripts/create_api_client.py` | Everything (owns the tables) |
 | `ledgerguard_app` (`LG_DATABASE_URL`) | API, workers | `USAGE` on schema; `SELECT` alembic_version, api_clients, model_registry; `SELECT, INSERT` transactions, audit_events, risk_decisions; `SELECT, INSERT, UPDATE, DELETE` idempotency_records; `SELECT, INSERT, UPDATE` outbox_events (publisher marks rows); `SELECT, INSERT` consumer_inbox. No DDL |
 
 Each migration grants exactly what the code it ships needs; there are no default privileges. The migration creates the role `NOLOGIN` if it is missing. The login password is per environment (local: `infra/postgres/init/10-app-role.sh` on a new volume, or `make db-role` / `./scripts/dev.ps1 db-role` on an existing one).
 
 ## Migration workflow
 1. Change or add ORM models (from M1) under `infrastructure/db/`.
-2. `uv run python -m alembic -c migrations/alembic.ini revision --autogenerate -m "<what>"`, then **review and edit** the generated file. Autogenerate is a draft.
+2. `uv run python -m alembic -c backend/migrations/alembic.ini revision --autogenerate -m "<what>"`, then **review and edit** the generated file. Autogenerate is a draft.
 3. Migrations must be backward compatible with the running code (expand → migrate → contract). There are no destructive changes in the same release that stops using a column.
 4. `upgrade head`, `downgrade -1` and `upgrade head` must all succeed (the integration test runs a full round trip).
 5. Each revision runs in its own transaction (`transaction_per_migration=True`).

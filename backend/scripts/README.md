@@ -1,6 +1,7 @@
-# scripts/
+# backend/scripts/
 
-- `dev.ps1`: Windows task runner, same targets as the `Makefile` (M0).
+Admin tools, run from `backend/` (or via `./scripts/dev.ps1` / `make` targets at the repo root). The Windows task runner itself is `scripts/dev.ps1` at the repo root.
+
 - `create_api_client.py`: create an API client and print its key once (owner connection, M1).
 - `train_model.py`: train the LR model on synthetic data and write `models/lr-v1.json` (M2; needs numpy).
 - `register_model.py`: register a model artifact in `model_registry`, optionally activating it (M2).

@@ -7,8 +7,8 @@ A simulated payment-risk intelligence platform. Each payment is decided by a det
 ## What this project demonstrates (target, by milestone)
 | Capability | Milestone |
 |---|---|
-| Concurrency-safe idempotency (PG unique key, no app locks): **50 concurrent same-key requests → 1 row**, [test](tests/concurrency/test_idempotency_race.py) | M1 ✅ |
-| Reproducible, versioned risk decisions (rules + LR model + policy): **143,464 of 143,464 replayed exactly** ([script](scripts/verify_decisions.py)); PR-AUC 0.536 on held-out synthetic data ([model card](docs/MODEL_CARD.md)) | M2 ✅ |
+| Concurrency-safe idempotency (PG unique key, no app locks): **50 concurrent same-key requests → 1 row**, [test](backend/tests/concurrency/test_idempotency_race.py) | M1 ✅ |
+| Reproducible, versioned risk decisions (rules + LR model + policy): **143,464 of 143,464 replayed exactly** ([script](backend/scripts/verify_decisions.py)); PR-AUC 0.536 on held-out synthetic data ([model card](docs/MODEL_CARD.md)) | M2 ✅ |
 | Hot path at **200 RPS, p99 42–59 ms** over 3 runs ([k6 script](load/transactions.js), [results](docs/BENCHMARK.md)) | M2 ✅ |
 | Transactional outbox → Redpanda → inbox-deduplicated consumers, retry/DLQ/replay: **publisher and consumer SIGKILLed under 200 RPS, 36,002 events reconciled exactly**; consumer 754 → 1,419 events/s from 1 → 3 replicas ([results](docs/BENCHMARK.md)) | M3 ✅ |
 | LLM investigations with structured output and evidence-ID validation | M4 |
@@ -20,10 +20,10 @@ A simulated payment-risk intelligence platform. Each payment is decided by a det
 Prerequisites: Docker Desktop, [uv](https://docs.astral.sh/uv/), git. uv uses Python 3.12 (`uv python install 3.12` if you don't have it).
 ```powershell
 git clone <repo> ledgerguard; cd ledgerguard
-uv sync
+uv sync --directory backend
 ./scripts/dev.ps1 up        # starts the stack; copies .env.example -> .env if missing
 ./scripts/dev.ps1 migrate
-./scripts/dev.ps1 register-model   # activates the risk model (models/lr-v1.json)
+./scripts/dev.ps1 register-model   # activates the risk model (backend/models/lr-v1.json)
 ./scripts/dev.ps1 test
 ./scripts/dev.ps1 api       # http://127.0.0.1:8000/docs
 ./scripts/dev.ps1 api-client -Name demo   # prints an API key once
@@ -48,17 +48,18 @@ Send it twice: the second response is identical and carries `Idempotent-Replayed
 
 ## Repository layout
 ```
-apps/api/                 FastAPI app factory, routers, dependency providers
-apps/worker/              worker entrypoint: python -m apps.worker janitor (M1); more roles M3+
-packages/ledgerguard/     core package (src layout): config, observability, infrastructure, ...
-migrations/               Alembic (async env), versions/
-rules/ policy/ models/    versioned decision assets: rules v1.0, thresholds v1.0, model v1 (JSON)
-tests/                    unit/ (incl. Hypothesis), integration/, concurrency/ (Testcontainers)
-load/                     k6 script + committed benchmark summaries
-infra/                    postgres init (app role), otel-collector, prometheus, grafana provisioning
-docs/                     PRD, architecture, data model, API, ADRs, testing, security, ...
-scripts/                  dev.ps1 (Windows task runner, mirrors Makefile), create_api_client.py
+backend/            all Python: one uv project (pyproject.toml, uv.lock)
+  apps/api/main.py    the API server (FastAPI)  <- `./scripts/dev.ps1 api`
+  apps/worker/        background workers (outbox publisher, consumers, janitor)
+  packages/ledgerguard/  shared library: domain, risk engine, events, database, Redis, Kafka
+  migrations/  rules/  policy/  models/  scripts/  tests/
+frontend/           Next.js analyst dashboard (M9)
+infra/              Dockerfiles and config for Postgres, OTel, Prometheus, Grafana
+load/               k6 load test + committed benchmark results
+docs/               architecture, ADRs, tasks, benchmarks
+scripts/dev.ps1     Windows task runner (same targets as the Makefile)
 ```
+Start with **[docs/CODEBASE_MAP.md](docs/CODEBASE_MAP.md)**: the two programs you run, the folder map, how one payment moves through the files, and how the frontend talks to the backend.
 
 ## Documentation
 [PRD](docs/PRD.md) · [Architecture](docs/ARCHITECTURE.md) · [Data model](docs/DATA_MODEL.md) · [API](docs/API_SPEC.md) · [Decisions](docs/DECISIONS.md) · [Testing](docs/TESTING.md) · [Security](docs/SECURITY.md) · [Observability](docs/OBSERVABILITY.md) · [Failure matrix](docs/FAILURE_MATRIX.md) · [Benchmarks](docs/BENCHMARK.md) · [Model card](docs/MODEL_CARD.md) · [Tasks](docs/TASKS.md)

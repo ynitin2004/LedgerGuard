@@ -1,6 +1,7 @@
 # App image (API + event workers) for local benchmarks and Linux-only dependencies (M2/M3). Runs on Linux, where
 # uvicorn's multi-worker mode and compiled wheels work (ADR-022). The production image
-# (non-root, hardened, built in CI) is M10. Build context: repository root.
+# (non-root, hardened, built in CI) is M10. Build context: repository root; the image's
+# /app mirrors backend/.
 FROM ghcr.io/astral-sh/uv:0.11.29 AS uv
 FROM python:3.12.10-slim-bookworm
 COPY --from=uv /uv /usr/local/bin/
@@ -9,15 +10,15 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
 
 # Dependencies first (cached layer), runtime only: no dev or ml groups.
-COPY pyproject.toml uv.lock ./
-COPY packages/ledgerguard/pyproject.toml packages/ledgerguard/pyproject.toml
+COPY backend/pyproject.toml backend/uv.lock ./
+COPY backend/packages/ledgerguard/pyproject.toml packages/ledgerguard/pyproject.toml
 RUN uv sync --frozen --no-default-groups --no-install-workspace
 
-COPY packages packages
-COPY apps apps
-COPY migrations migrations
-COPY rules rules
-COPY policy policy
+COPY backend/packages packages
+COPY backend/apps apps
+COPY backend/migrations migrations
+COPY backend/rules rules
+COPY backend/policy policy
 RUN uv sync --frozen --no-default-groups
 
 USER nobody

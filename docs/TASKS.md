@@ -38,7 +38,7 @@ Acceptance (plan v2): Hypothesis property tests; Testcontainers test where 50 co
 - [x] Migration `0002`: `api_clients`, `transactions`, `idempotency_records`, `audit_events` (reviewed autogenerate + hand-written grants); upgrade/downgrade round trip tested
 - [x] `ledgerguard_app` least-privilege role; API/workers connect as it; audit trail append-only (ADR-017)
 - [x] `domain/` (transaction invariants, canonical hashing, API keys) and `application/` (ports, use cases), SQLAlchemy repositories + Unit of Work
-- [x] `X-API-Key` auth (SHA-256 at rest); `scripts/create_api_client.py`
+- [x] `X-API-Key` auth (SHA-256 at rest); `backend/scripts/create_api_client.py`
 - [x] `POST /v1/transactions` with `Idempotency-Key`: replay, 409 on conflict, 24 h TTL, expired key = new
 - [x] `GET /v1/transactions/{id}` scoped to the calling client
 - [x] Audit event in the same transaction as the business write
@@ -51,15 +51,15 @@ Acceptance (plan v2): Hypothesis property tests; Testcontainers test where 50 co
 ## M2 — Risk decisioning
 Acceptance (plan v2): the replay test reproduces decisions; MODEL_CARD has a measured PR-AUC; k6 locally at 200 RPS with p99 < 100 ms, recorded in BENCHMARK.md.
 
-- [x] Synthetic generator (`ledgerguard/synthetic.py`) with three fraud patterns and legitimate noise; `scripts/seed_history.py`
+- [x] Synthetic generator (`ledgerguard/synthetic.py`) with three fraud patterns and legitimate noise; `backend/scripts/seed_history.py`
 - [x] Features (`risk/features.py`) shared by serving, training and replay; tenant-scoped history index
 - [x] Redis velocity windows with Postgres fallback and rebuild (ADR-023)
-- [x] Rules engine + `rules/v1.0.yaml` (7 rules), policy + `policy/v1.0.yaml`, engine with composite `policy_version` (ADR-020)
-- [x] LR model v1 trained on synthetic data (JSON artifact, pure-Python scoring); gradient boosting measured and not adopted; `model_registry` + `scripts/register_model.py`
+- [x] Rules engine + `backend/rules/v1.0.yaml` (7 rules), policy + `backend/policy/v1.0.yaml`, engine with composite `policy_version` (ADR-020)
+- [x] LR model v1 trained on synthetic data (JSON artifact, pure-Python scoring); gradient boosting measured and not adopted; `model_registry` + `backend/scripts/register_model.py`
 - [x] Migration `0003`: `risk_decisions` (append-only), `model_registry`, index swap (expand → contract), grants
 - [x] Decision written with the transaction in one DB transaction; `GET /v1/transactions/{id}/decisions`; `503` without a model; readiness requires the engine
 - [x] Rate limiting, fail-open (ADR-025); API-key lookup cache (ADR-024); bounded DB timeouts
-- [x] Replay: `scripts/verify_decisions.py` (143,464 / 143,464 matched) + integration and property tests
+- [x] Replay: `backend/scripts/verify_decisions.py` (143,464 / 143,464 matched) + integration and property tests
 - [x] MODEL_CARD with measured PR-AUC 0.5358 (policy: decline precision 0.72 / recall 0.41)
 - [x] k6 (`grafana/k6:1.7.0`, ADR-010) at 200 RPS: p99 44 / 42 / 59 ms over 3 runs, 0 errors (BENCHMARK.md, ADR-022)
 - [x] Tests: 111 passing locally (+1 ML test that runs in CI); CI registers the model, checks a decision and replays
@@ -138,7 +138,7 @@ Acceptance (plan v2): chunker comparison table; recall@6 improvement vs baseline
 ## M9 — Analyst dashboard (planned)
 Acceptance (plan v2): analyst end-to-end flow recorded in a demo video.
 
-- [ ] Next.js app (`apps/web`) with Supabase Auth login, case queue, case view with citations, actions
+- [ ] Next.js app (`backend/apps/web`) with Supabase Auth login, case queue, case view with citations, actions
 - [ ] Deployed to Vercel
 
 ## M10 — Deploy (planned)
@@ -150,7 +150,7 @@ Acceptance (plan v2): public URL; `docker compose up` on a clean box in < 5 min;
 
 ## Backlog items found during M0 planning (assigned)
 - [x] M1: create `ledgerguard_app` DB role (least privilege; needed for `REVOKE UPDATE, DELETE` on append-only tables)
-- [x] M1: idempotency janitor (delete expired rows) — runs as `apps/worker janitor`
+- [x] M1: idempotency janitor (delete expired rows) — runs as `backend/apps/worker janitor`
 - [x] M2: API rate limiting (plan A8: Redis-backed, fail-open); the alert comes with M6 (ADR-025)
 - [x] M2: API-key lookup cache, in-process (ADR-024). Redis cache of completed idempotent responses: **not needed**. Replays already cost one indexed read; revisit only if a benchmark shows replays matter
 - [x] M3: confluent-kafka is blocked on the primary dev PC; workers run in the app image (compose profile `workers`) and Kafka tests in `test-linux` (ADR-022/033)

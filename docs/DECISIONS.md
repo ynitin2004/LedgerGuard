@@ -26,7 +26,7 @@ Source of truth for scope: *LedgerGuard AI — Final Project Plan v2* (supersede
 
 ## ADR-001 Modular monolith + worker roles
 **Context.** The system needs a low-latency hot path plus several asynchronous consumers. Microservices would add network hops, deployment surface and distributed-transaction problems without benefit at portfolio scale.
-**Decision.** One importable core package (`packages/ledgerguard`), one API process (`apps/api`), one worker entrypoint whose role is chosen on the command line (`apps/worker`). Boundaries are enforced by package structure: `domain` has no I/O imports; `application` depends on repository protocols; routers call use cases only.
+**Decision.** One importable core package (`backend/packages/ledgerguard`), one API process (`backend/apps/api`), one worker entrypoint whose role is chosen on the command line (`backend/apps/worker`). Boundaries are enforced by package structure: `domain` has no I/O imports; `application` depends on repository protocols; routers call use cases only.
 **Consequences.** Simple deploys (one image, many roles); scaling is per role; module boundaries must be kept by review and import discipline rather than by the network.
 
 ## ADR-002 Redpanda instead of Apache Kafka
@@ -80,7 +80,7 @@ The app exports traces and metrics over OTLP/HTTP to the OpenTelemetry Collector
 The analyst role lives in `app_metadata.role` ∈ {analyst, admin}. The verifier is pluggable so local dev can mint JWTs with a dev secret (`scripts/mint_dev_jwt.py`, M5).
 
 ## ADR-015 Package layout and app factory
-`packages/ledgerguard` uses a `src/` layout (`packages/ledgerguard/src/ledgerguard/...`), so tests import the installed package, not the working tree by accident. The root project is a non-packaged uv workspace root holding `apps/` (run from the repo root). The API is built by `create_app()` and run with `uvicorn --factory`. No module-level app exists, so importing never reads settings or opens connections.
+`backend/packages/ledgerguard` uses a `src/` layout (`backend/packages/ledgerguard/src/ledgerguard/...`), so tests import the installed package, not the working tree by accident. The root project is a non-packaged uv workspace root holding `backend/apps/` (run from the repo root). The API is built by `create_app()` and run with `uvicorn --factory`. No module-level app exists, so importing never reads settings or opens connections.
 
 ## Notes on pinned images
 `redpandadata/console` is pinned to **v2.8.0**. A truncated v2.7.2 pull on the dev machine left corrupted layers, and v2.8.0 was verified intact. All images are pinned to exact tags in `docker-compose.yml`.
@@ -111,10 +111,10 @@ The analyst role lives in `app_metadata.role` ∈ {analyst, admin}. The verifier
 ## ADR-020 Rules as data, model as JSON, everything versioned
 **Context.** Plan s.7 needs reproducible decisions: the same snapshot + versions must give the same answer forever.
 **Decision.**
-- Rules are YAML data (`rules/v<version>.yaml`): `feature <op> value` conditions, all of which must hold. There is no expression language and no `eval`, so a rules file cannot run code. Policy thresholds live in `policy/v<version>.yaml`. The file name must equal the declared version, and released files are pinned by SHA-256 in a test, so editing a released version fails CI.
+- Rules are YAML data (`backend/rules/v<version>.yaml`): `feature <op> value` conditions, all of which must hold. There is no expression language and no `eval`, so a rules file cannot run code. Policy thresholds live in `backend/policy/v<version>.yaml`. The file name must equal the declared version, and released files are pinned by SHA-256 in a test, so editing a released version fails CI.
 - The model is exported as JSON (standardisation, coefficients, intercept, metrics) and stored whole in `model_registry.artifact` with its sha256. The API scores it in pure Python. There is no pickle (no code execution on load) and no numpy at runtime.
 - Scores are rounded to 5 decimals *before* the policy compares them, which is the precision stored in `numeric(6,5)`. Stored values therefore re-derive the same decision exactly.
-**Consequences.** `scripts/verify_decisions.py` can prove that every stored decision reproduces (143,464 of 143,464 did). Changing anything means a new version file or model version.
+**Consequences.** `backend/scripts/verify_decisions.py` can prove that every stored decision reproduces (143,464 of 143,464 did). Changing anything means a new version file or model version.
 
 ## ADR-021 Model training runs where numpy can load
 **Context.** On the primary dev PC, Windows Application Control blocks numpy's compiled core ("DLL load failed … Application Control policy"), so scikit-learn cannot run there. Same class of block as ADR-016/019.
@@ -184,3 +184,9 @@ These are **proposals**. Each is decided in M6 with a load test that shows the l
 
 ## ADR-033 Run the complete test suite in Linux from the Windows dev PC
 `make test-linux` / `./scripts/dev.ps1 test-linux` run pytest inside the pinned `infra/ml` image with the Docker socket mounted (`TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal`, Ryuk disabled). This is the only way to run the Kafka and scikit-learn tests on the primary PC (ADR-021/022). CI runs them natively on Linux.
+
+## ADR-034 All backend code under `backend/`
+**Context.** Python code, migrations, risk assets and tests sat at the repo root next to infra, docs and (from M9) the frontend, so it was hard to see what the backend is and where it starts.
+**Decision.** Everything Python moves into `backend/`, one uv project (`backend/pyproject.toml`, `backend/uv.lock`). The repo root keeps what spans the whole system: `docker-compose.yml`, `infra/`, `load/`, `docs/`, CI, task runners, `.env`. Task runners and CI run uv with `--directory backend`. Settings read the root `.env` (`env_file=("../.env", ".env")`). Docker images use the repo root as build context and copy from `backend/`, so the image layout (`/app`) is unchanged. `frontend/` arrives in M9 as a sibling.
+**Consequences.** Paths only; no code logic changed. Verified after the move: Windows suite 130 passed, Linux suite 130 passed, API ready against the local stack, both images build. Map of the code: `docs/CODEBASE_MAP.md`.
+

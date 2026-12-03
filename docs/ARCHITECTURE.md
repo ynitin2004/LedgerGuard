@@ -11,7 +11,7 @@ A modular monolith plus worker roles (ADR-001). One core package, one API proces
 
 ```mermaid
 flowchart LR
-  client[API client] -->|HTTPS + X-API-Key| api[apps/api FastAPI]
+  client[API client] -->|HTTPS + X-API-Key| api[backend/apps/api FastAPI]
   analyst[Analyst UI M9] -->|Supabase JWT| api
   api -->|one transaction| pg[(Postgres 16)]
   api -.->|features, cache| redis[(Redis)]
@@ -24,23 +24,23 @@ flowchart LR
   api & pub & fu & inv & wh -->|OTLP| otel[OTel Collector] --> prom[Prometheus] --> graf[Grafana]
 ```
 
-## Module boundaries (`packages/ledgerguard/src/ledgerguard/`)
+## Module boundaries (`backend/packages/ledgerguard/src/ledgerguard/`)
 | Module | Responsibility | May import | Status |
 |---|---|---|---|
 | `domain/` | Pure dataclasses/enums, state machines, Money, errors | stdlib only | **M1: transactions, canonical hashing, API keys** |
 | `risk/` | Features, rules, LR scoring, policy, engine, dataset builder (pure) | domain | **M2: implemented** |
 | `application/` | Use cases; depend on repository **protocols** (`ports.py`) | domain, risk, events | **M1: CreateTransaction, GetTransaction, authenticate, register client, janitor purge** |
-| `infrastructure/` | SQLAlchemy models/repositories/UoW, Redis, Kafka, LLM, auth | everything above | **M0: engine, migrations, probes. M1: models, repositories, UoW** |
-| `events/` | Versioned event schemas, envelope, retry/DLQ routing (pure) | — | **M3: implemented** (publisher/consumer use cases in `application/events.py`, Kafka adapter in `infrastructure/kafka.py`, worker loops in `apps/worker/events.py`) |
+| `infrastructure/` | SQLAlchemy backend/models/repositories/UoW, Redis, Kafka, LLM, auth | everything above | **M0: engine, migrations, probes. M1: models, repositories, UoW** |
+| `events/` | Versioned event schemas, envelope, retry/DLQ routing (pure) | — | **M3: implemented** (publisher/consumer use cases in `application/events.py`, Kafka adapter in `infrastructure/kafka.py`, worker loops in `backend/apps/worker/events.py`) |
 | `investigation/` | Evidence gatherer, prompts, output schema, validator | domain, application | Planned (M4) |
 | `rag/` | Chunkers, embedder, retriever, reranker, evals | — | Planned (M7–8) |
 | `observability/` | structlog, correlation IDs, OTel | — | **M0: implemented** |
 | `config.py` | Typed settings (`LG_*` env vars) | — | **M0: implemented** |
 
-Rules: `domain` never imports infrastructure. Routers call use cases only. Dependencies are wired in the app lifespan / `apps/api/deps.py` (no DI framework).
+Rules: `domain` never imports infrastructure. Routers call use cases only. Dependencies are wired in the app lifespan / `backend/apps/api/deps.py` (no DI framework).
 
 ## Composition root
-`apps/api/main.py:create_app()` configures logging and builds resources in the lifespan: the async engine, Unit of Work factory, use cases (M1), Redis client and readiness probes. Resources are stored on `app.state`, and `deps.py` hands them to routes. Tests inject fakes through `create_app(settings, probes=...)` instead of monkeypatching. `apps/api/problems.py` installs the RFC 9457 handlers. Workers have their own entrypoint, `python -m apps.worker <role>` (M1: `janitor`).
+`backend/apps/api/main.py:create_app()` configures logging and builds resources in the lifespan: the async engine, Unit of Work factory, use cases (M1), Redis client and readiness probes. Resources are stored on `app.state`, and `deps.py` hands them to routes. Tests inject fakes through `create_app(settings, probes=...)` instead of monkeypatching. `backend/apps/api/problems.py` installs the RFC 9457 handlers. Workers have their own entrypoint, `python -m apps.worker <role>` (M1: `janitor`).
 
 ## Unit of Work (M1)
 `SqlAlchemyUnitOfWork` is one `AsyncSession`, which means one database transaction. Repositories share its session. It is single use and rolls back on exit unless `commit()` was called, so business writes never autocommit. Use cases receive a `UnitOfWorkFactory` protocol and never see SQLAlchemy.
@@ -71,7 +71,7 @@ flowchart LR
 ```
 - One pure function computes features for serving, training (`risk/dataset.py`) and replay, so they cannot diverge.
 - The engine is an immutable `(rules, model, policy)` triple. `RiskEngineProvider` loads rules and policy from files and the active model from `model_registry`, lazily. A missing model makes `/readyz` 503 and `POST` 503 without writing anything; registering one makes the running API ready.
-- Training (`scripts/train_model.py`) happens offline on synthetic data. The artifact is JSON, registered with its sha256 (ADR-020/021).
+- Training (`backend/scripts/train_model.py`) happens offline on synthetic data. The artifact is JSON, registered with its sha256 (ADR-020/021).
 
 ## Cold path (M3 implemented; consumers M4–M5 planned)
 ```mermaid
