@@ -95,5 +95,10 @@ uv sync                                    # install locked deps into .venv
 ```
 New migration: `uv run python -m alembic -c migrations/alembic.ini revision --autogenerate -m "msg"`, then review it.
 
+## Supabase (MCP + skills, committed so every machine gets them)
+- `.mcp.json` configures the Supabase MCP server for this project; `.claude/skills/` holds the `supabase`,
+  `supabase-server` and `supabase-postgres-best-practices` skills. On a new machine: run `claude` in a regular terminal,
+  `/mcp` -> supabase -> Authenticate (one-time browser login). Never put Supabase keys or passwords in the repo.
+
 ## Local ports
 API 8000 · Postgres **55432** · Redis 6379 · Redpanda 19092 · Console 8080 · Prometheus 9090 · Grafana 3000 · OTLP 4317/4318
