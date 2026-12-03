@@ -10,7 +10,7 @@ Status: ✅ done · 🟡 in progress / partially verified · ⬜ not started
 | 2 | 3–4 | Synthetic data, rules v1, features, LR model, policy, decisions endpoint, first k6 | ✅ done — verified locally and CI green (run 43839427935) |
 | 3 | 5 | Outbox, publisher, consumers + inbox, retry/DLQ, replay CLI | ✅ done — verified locally, Linux suite, chaos drills, CI green (run 43857220697) |
 | 4 | 6–7 | Investigator: evidence, LLM client, validation, cases | ✅ done — Windows + Linux suites, real LLM demo ($0.005), CI green (run 47098088173) |
-| 5 | 8 | Supabase JWT, investigations API, webhooks | ⬜ |
+| 5 | 8 | Supabase JWT, investigations API, webhooks | 🟡 implemented and verified (Windows + Linux suites, benchmark); CI pending |
 | 6 | 9–10 | Failure matrix, chaos, k6 suite, dashboards → **tag v0.1.0** | ⬜ |
 | 7 | 11 | RAG prerequisite: corpus, tsvector baseline, golden set | ⬜ |
 | 8 | 12–13 | Chunkers, embeddings, pgvector (if justified), hybrid + rerank, evals CI | ⬜ |
@@ -95,15 +95,21 @@ Acceptance (plan v2): invalid or fabricated evidence IDs rejected in tests (mock
 - [x] Backend moved under `backend/` + docs/CODEBASE_MAP.md (ADR-034)
 - [x] CI green: https://github.com/ynitin2004/LedgerGuard/actions/runs/47098088173
 
-## M5 — Analyst API and webhooks (planned)
+## M5 — Analyst API and webhooks
 Acceptance (plan v2): negative auth tests (wrong role, wrong tenant); webhook retry schedule asserted; audit rows for every action.
 
-- [ ] Supabase JWT verifier (issuer, audience, expiry; role from `app_metadata`) + dev signer `scripts/mint_dev_jwt.py`
-- [ ] `/v1/investigations` list (filters, cursor pagination), get, actions (assign / approve / decline / escalate / note), all audited; `case_actions` append-only
-- [ ] Analyst overrides add a new `risk_decisions` row (never mutate)
-- [ ] Webhooks: register/list/delete, HMAC-SHA256 over `timestamp.body`, `webhook-sender` worker with backoff (max 5), deliveries table, SSRF protections, receiver stub
-- [ ] Admin endpoints (`/v1/admin/*`): API clients, model/policy activation
-- [ ] Tests + docs + ADRs; benchmark rerun if the hot path changed (p50/p93/p97/p99)
+- [x] Supabase JWT verifier (JWKS ES256/RS256 or HS256 dev secret; iss/aud/exp; role + tenant from `app_metadata`) + `scripts/mint_dev_jwt.py` (ADR-038)
+- [x] `/v1/investigations` list (filters, keyset cursor pagination), get (evidence, summary, actions, current decision), actions (assign / approve / decline / escalate / note), tenant-scoped
+- [x] Case state machine in the domain; invalid transitions → 409; `case_actions` append-only; audit row for every action
+- [x] Analyst overrides append a `risk_decisions` row + `transaction.decision_overridden` outbox event
+- [x] Webhooks: `/v1/webhook-endpoints` register/list/disable, derived HMAC secrets, SSRF guard, `webhook-sender` worker (fan-out consumer + sender), retry schedule 10 s / 1 min / 5 min / 30 min → dead, delivery log, `scripts/webhook_receiver.py` (ADR-037)
+- [x] Admin: `/v1/admin/api-clients` (create, list, revoke), `/v1/admin/models` (list, activate) with column-level grants
+- [x] Request size limit (413), CORS allowlist (blueprint gaps)
+- [x] Tests: 196 passing on Windows and Linux (wrong role/tenant, forged/expired/alg-none tokens, pagination, state machine, overrides, every action audited, SSRF, signature, retry schedule, admin)
+- [x] Benchmark rerun (hot path gained middleware): 200 RPS, p50 12.2–12.9 / p93 19.2–26.4 / p97 26.0–39.2 / p99 44.6–62.8 ms, 0 errors
+- [x] Packaging fix: `httpx` declared at runtime; CI imports every entrypoint in the production image
+- [x] LLM spend in M5: $0.00 (cumulative $0.005165)
+- [ ] CI green on GitHub
 
 ## M6 — Prove it, then tag v0.1.0 (planned)
 Acceptance (plan v2): every FAILURE_MATRIX row has a passing test or scripted demo; dashboards screenshot in README; **tag v0.1.0 = MVP**.

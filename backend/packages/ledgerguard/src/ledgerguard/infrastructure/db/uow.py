@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from ledgerguard.infrastructure.db.repositories import (
     SqlApiClientRepository,
     SqlAuditRepository,
+    SqlCaseActionRepository,
     SqlCaseRepository,
     SqlIdempotencyRepository,
     SqlInboxRepository,
@@ -18,6 +19,7 @@ from ledgerguard.infrastructure.db.repositories import (
     SqlOutboxRepository,
     SqlRiskDecisionRepository,
     SqlTransactionRepository,
+    SqlWebhookRepository,
 )
 
 
@@ -37,6 +39,8 @@ class SqlAlchemyUnitOfWork:
         self.inbox = SqlInboxRepository(self._session)
         self.cases = SqlCaseRepository(self._session)
         self.llm_usage = SqlLlmUsageRepository(self._session)
+        self.case_actions = SqlCaseActionRepository(self._session)
+        self.webhooks = SqlWebhookRepository(self._session)
 
     async def commit(self) -> None:
         await self._session.commit()

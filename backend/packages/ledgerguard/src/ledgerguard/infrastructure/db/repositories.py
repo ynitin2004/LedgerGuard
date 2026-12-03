@@ -14,15 +14,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ledgerguard.application.ports import (
     ApiClient,
     AuditEvent,
+    CaseActionRecord,
+    CaseFilters,
+    CaseRecord,
     ClaimResult,
     CustomerHistory,
+    DueDelivery,
     EvidenceFacts,
     IdempotencyRecord,
     LeasedCase,
+    ModelSummary,
     OutboxBacklog,
     OutboxMessage,
     RiskDecisionRecord,
     StoredRiskDecision,
+    WebhookEndpoint,
 )
 from ledgerguard.domain.transactions import (
     Decision,
@@ -34,6 +40,7 @@ from ledgerguard.events.schemas import Envelope
 from ledgerguard.infrastructure.db.models import (
     ApiClientRow,
     AuditEventRow,
+    CaseActionRow,
     ConsumerInboxRow,
     IdempotencyRecordRow,
     InvestigationCaseRow,
@@ -42,6 +49,8 @@ from ledgerguard.infrastructure.db.models import (
     OutboxEventRow,
     RiskDecisionRow,
     TransactionRow,
+    WebhookDeliveryRow,
+    WebhookEndpointRow,
 )
 from ledgerguard.investigation.evidence import (
     DecisionFacts,
@@ -89,6 +98,20 @@ class SqlApiClientRepository:
             )
         )
         return _to_client(row) if row else None
+
+    async def list_all(self) -> list[ApiClient]:
+        rows = await self._session.scalars(select(ApiClientRow).order_by(ApiClientRow.created_at))
+        return [_to_client(r) for r in rows]
+
+    async def set_status(self, client_id: UUID, status: str) -> bool:
+        result = await self._session.execute(
+            update(ApiClientRow)
+            .where(ApiClientRow.id == client_id)
+            .values(status=status)
+            .returning(ApiClientRow.id)
+            .execution_options(synchronize_session=False)
+        )
+        return result.first() is not None
 
     async def add(self, *, tenant_id: UUID, name: str, key_hash: str) -> ApiClient:
         row = await self._session.scalar(
@@ -319,6 +342,30 @@ class SqlRiskDecisionRepository:
             stmt = stmt.limit(limit)
         return list((await self._session.scalars(stmt)).all())
 
+    async def add_override(
+        self, original: StoredRiskDecision, decision: str, actor_id: str
+    ) -> UUID:
+        new_id = await self._session.scalar(
+            pg_insert(RiskDecisionRow)
+            .values(
+                transaction_id=original.transaction_id,
+                rules_version=original.rules_version,
+                model_version=original.model_version,
+                thresholds_version=original.thresholds_version,
+                policy_version=f"{original.policy_version}+analyst_override",
+                decision=decision,
+                score=original.score,
+                model_score=original.model_score,
+                reason_codes=[*original.reason_codes, "ANALYST_OVERRIDE"],
+                feature_snapshot=original.feature_snapshot,
+                evidence_refs=[f"override:{original.id}:{actor_id}"],
+            )
+            .returning(RiskDecisionRow.id)
+        )
+        assert new_id is not None  # noqa: S101 - INSERT ... RETURNING
+        decision_id: UUID = new_id
+        return decision_id
+
 
 class SqlModelRegistryRepository:
     def __init__(self, session: AsyncSession) -> None:
@@ -370,6 +417,14 @@ class SqlModelRegistryRepository:
             .values(active=False)
             .execution_options(synchronize_session=False)
         )
+
+    async def list_models(self) -> list[ModelSummary]:
+        rows = await self._session.scalars(
+            select(ModelRegistryRow).order_by(ModelRegistryRow.created_at)
+        )
+        return [
+            ModelSummary(r.model_version, r.algo, r.trained_at, r.active, r.metrics) for r in rows
+        ]
 
 
 def _to_model(row: ModelRegistryRow) -> LogisticModel:
@@ -626,6 +681,59 @@ class SqlCaseRepository:
         )
         return [LeasedCase(id=r.id, evidence=r.evidence, attempts=r.attempts) for r in rows]
 
+    async def list_for_tenant(
+        self,
+        tenant_id: UUID | None,
+        filters: CaseFilters,
+        after: tuple[int, datetime, UUID] | None,
+        limit: int,
+    ) -> list[CaseRecord]:
+        c = InvestigationCaseRow
+        stmt = select(c)
+        if tenant_id is not None:
+            stmt = stmt.join(ApiClientRow, ApiClientRow.id == c.client_id).where(
+                ApiClientRow.tenant_id == tenant_id
+            )
+        if filters.status:
+            stmt = stmt.where(c.status == filters.status)
+        if filters.priority:
+            stmt = stmt.where(c.priority == filters.priority)
+        if filters.created_from:
+            stmt = stmt.where(c.created_at >= filters.created_from)
+        if filters.created_to:
+            stmt = stmt.where(c.created_at < filters.created_to)
+        if after is not None:
+            stmt = stmt.where(tuple_(c.priority, c.created_at, c.id) > tuple_(*after))
+        rows = await self._session.scalars(
+            stmt.order_by(c.priority, c.created_at, c.id).limit(limit)
+        )
+        return [_to_case(r) for r in rows]
+
+    async def get_for_tenant(
+        self, case_id: UUID, tenant_id: UUID | None, *, for_update: bool = False
+    ) -> CaseRecord | None:
+        c = InvestigationCaseRow
+        stmt = select(c).where(c.id == case_id)
+        if tenant_id is not None:
+            stmt = stmt.join(ApiClientRow, ApiClientRow.id == c.client_id).where(
+                ApiClientRow.tenant_id == tenant_id
+            )
+        if for_update:
+            stmt = stmt.with_for_update(of=c)
+        row = await self._session.scalar(stmt)
+        return _to_case(row) if row else None
+
+    async def set_status(self, case_id: UUID, status: str, assigned_to: str | None) -> None:
+        values: dict[str, Any] = {"status": status, "updated_at": func.now()}
+        if assigned_to is not None:
+            values["assigned_to"] = assigned_to
+        await self._session.execute(
+            update(InvestigationCaseRow)
+            .where(InvestigationCaseRow.id == case_id)
+            .values(**values)
+            .execution_options(synchronize_session=False)
+        )
+
     async def finish(
         self,
         case_id: UUID,
@@ -723,3 +831,196 @@ class SqlLlmUsageRepository:
     async def total_spend(self) -> Decimal:
         total = await self._session.scalar(select(func.coalesce(func.sum(LlmUsageRow.cost_usd), 0)))
         return Decimal(total or 0)
+
+
+def _to_case(r: InvestigationCaseRow) -> CaseRecord:
+    return CaseRecord(
+        id=r.id,
+        transaction_id=r.transaction_id,
+        client_id=r.client_id,
+        decision=r.decision,
+        priority=r.priority,
+        status=r.status,
+        summary=r.summary,
+        evidence_refs=list(r.evidence_refs),
+        evidence=list(r.evidence),
+        llm_model=r.llm_model,
+        prompt_version=r.prompt_version,
+        attempts=r.attempts,
+        last_error=r.last_error,
+        assigned_to=r.assigned_to,
+        created_at=r.created_at,
+        updated_at=r.updated_at,
+    )
+
+
+class SqlCaseActionRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, record: CaseActionRecord) -> None:
+        await self._session.execute(
+            pg_insert(CaseActionRow).values(
+                case_id=record.case_id,
+                actor_id=record.actor_id,
+                actor_role=record.actor_role,
+                action=record.action,
+                note=record.note,
+                from_status=record.from_status,
+                to_status=record.to_status,
+                correlation_id=record.correlation_id,
+            )
+        )
+
+    async def list_for_case(self, case_id: UUID) -> list[CaseActionRecord]:
+        rows = await self._session.scalars(
+            select(CaseActionRow)
+            .where(CaseActionRow.case_id == case_id)
+            .order_by(CaseActionRow.created_at, CaseActionRow.id)
+        )
+        return [
+            CaseActionRecord(
+                r.case_id,
+                r.actor_id,
+                r.actor_role,
+                r.action,
+                r.note,
+                r.from_status,
+                r.to_status,
+                r.correlation_id,
+                r.created_at,
+            )
+            for r in rows
+        ]
+
+
+def _to_endpoint(r: WebhookEndpointRow) -> WebhookEndpoint:
+    return WebhookEndpoint(r.id, r.client_id, r.url, list(r.events), r.status, r.created_at)
+
+
+class SqlWebhookRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def create_endpoint(
+        self, *, client_id: UUID, url: str, events: list[str]
+    ) -> WebhookEndpoint:
+        row = await self._session.scalar(
+            pg_insert(WebhookEndpointRow)
+            .values(client_id=client_id, url=url, events=events)
+            .returning(WebhookEndpointRow)
+        )
+        assert row is not None  # noqa: S101 - INSERT ... RETURNING
+        return _to_endpoint(row)
+
+    async def list_endpoints(self, client_id: UUID) -> list[WebhookEndpoint]:
+        rows = await self._session.scalars(
+            select(WebhookEndpointRow)
+            .where(WebhookEndpointRow.client_id == client_id)
+            .order_by(WebhookEndpointRow.created_at)
+        )
+        return [_to_endpoint(r) for r in rows]
+
+    async def disable_endpoint(self, endpoint_id: UUID, client_id: UUID) -> bool:
+        result = await self._session.execute(
+            update(WebhookEndpointRow)
+            .where(WebhookEndpointRow.id == endpoint_id, WebhookEndpointRow.client_id == client_id)
+            .values(status="disabled")
+            .returning(WebhookEndpointRow.id)
+            .execution_options(synchronize_session=False)
+        )
+        return result.first() is not None
+
+    async def active_endpoints_for(self, client_id: UUID, event_type: str) -> list[WebhookEndpoint]:
+        w = WebhookEndpointRow
+        rows = await self._session.scalars(
+            select(w).where(
+                w.client_id == client_id, w.status == "active", w.events.contains([event_type])
+            )
+        )
+        return [_to_endpoint(r) for r in rows]
+
+    async def create_delivery(
+        self,
+        *,
+        endpoint_id: UUID,
+        event_id: UUID,
+        event_type: str,
+        attempt: int,
+        payload: dict[str, Any],
+        delay_s: float,
+    ) -> bool:
+        created = await self._session.scalar(
+            pg_insert(WebhookDeliveryRow)
+            .values(
+                endpoint_id=endpoint_id,
+                event_id=event_id,
+                event_type=event_type,
+                attempt=attempt,
+                payload=payload,
+                next_retry_at=func.now() + literal(timedelta(seconds=delay_s), Interval()),
+            )
+            .on_conflict_do_nothing(index_elements=["endpoint_id", "event_id", "attempt"])
+            .returning(WebhookDeliveryRow.id)
+        )
+        return created is not None
+
+    async def lease_due(self, *, limit: int, lease_s: float) -> list[DueDelivery]:
+        d, w = WebhookDeliveryRow, WebhookEndpointRow
+        due = (
+            select(d.id)
+            .where(
+                ((d.status == "pending") & (d.next_retry_at <= func.now()))
+                | ((d.status == "sending") & (d.lease_until < func.now()))  # abandoned
+            )
+            .order_by(d.next_retry_at)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+        leased = await self._session.execute(
+            update(d)
+            .where(d.id.in_(due))
+            .values(
+                status="sending",
+                lease_until=func.now() + literal(timedelta(seconds=lease_s), Interval()),
+            )
+            .returning(d.id, d.endpoint_id, d.event_id, d.event_type, d.attempt, d.payload)
+            .execution_options(synchronize_session=False)
+        )
+        rows = leased.all()
+        if not rows:
+            return []
+        urls = dict(
+            (
+                await self._session.execute(
+                    select(w.id, w.url).where(w.id.in_([r.endpoint_id for r in rows]))
+                )
+            ).all()
+        )
+        return [
+            DueDelivery(
+                r.id,
+                r.endpoint_id,
+                urls[r.endpoint_id],
+                r.event_id,
+                r.event_type,
+                r.attempt,
+                r.payload,
+            )
+            for r in rows
+        ]
+
+    async def record_result(
+        self, delivery_id: UUID, *, status: str, http_status: int | None, error: str | None
+    ) -> None:
+        await self._session.execute(
+            update(WebhookDeliveryRow)
+            .where(WebhookDeliveryRow.id == delivery_id)
+            .values(
+                status=status,
+                http_status=http_status,
+                last_error=(error or None) and error[:500],
+                lease_until=None,
+            )
+            .execution_options(synchronize_session=False)
+        )

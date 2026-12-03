@@ -1,6 +1,6 @@
 # Data Model
 
-> **Implemented:** `0001` baseline (M0). `0002` (M1): `api_clients`, `transactions`, `idempotency_records`, `audit_events` and the `ledgerguard_app` role with its grants. `0003` (M2): `risk_decisions`, `model_registry`, tenant-scoped history index. `0004` (M3): `outbox_events`, `consumer_inbox`. `0005` (M4): `investigation_cases`, `llm_usage`.
+> **Implemented:** `0001` baseline (M0). `0002` (M1): `api_clients`, `transactions`, `idempotency_records`, `audit_events` and the `ledgerguard_app` role with its grants. `0003` (M2): `risk_decisions`, `model_registry`, tenant-scoped history index. `0004` (M3): `outbox_events`, `consumer_inbox`. `0005` (M4): `investigation_cases`, `llm_usage`. `0006` (M5): `case_actions`, `webhook_endpoints`, `webhook_deliveries`, case status `escalated`, admin column grants.
 > Tables marked with a later milestone are **Planned**. They are listed so reviews can check migrations against the agreed design.
 
 ## Conventions
@@ -39,9 +39,9 @@ Each migration grants exactly what the code it ships needs; there are no default
 | `consumer_inbox` | PK (consumer_name, event_id), processed_at | **M3 ✅** |
 | `investigation_cases` | id, transaction_id FK **UNIQUE**, client_id FK, decision CHECK (review/decline), priority (1 decline, 2 review), status CHECK (`open → summarizing → summarized / needs_review`, `closed`), evidence jsonb (the pack), summary jsonb (validated output), evidence_refs jsonb, llm_model, prompt_version, attempts, last_error, lease_until, assigned_to, created_at, updated_at; idx (status, priority, created_at) | **M4 ✅** |
 | `llm_usage` | id, case_id FK, provider, model, prompt_version, input_tokens, output_tokens, cost_usd numeric(12,8), outcome CHECK (reserved/ok/invalid/timeout/error), created_at. SUM(cost_usd) = project LLM spend (ADR-035) | **M4 ✅** |
-| `case_actions` | id, case_id FK, actor_id, action, note, correlation_id; append-only | M5 |
-| `webhook_endpoints` | id, client_id FK, url, secret_hash, events text[], status | M5 |
-| `webhook_deliveries` | id, endpoint_id FK, event_id, attempt, status, http_status, next_retry_at, last_error; UNIQUE (endpoint_id, event_id, attempt) | M5 |
+| `case_actions` | id, case_id FK, actor_id, actor_role, action CHECK, note, from_status, to_status, correlation_id, created_at; idx (case_id, created_at); **append-only** | **M5 ✅** |
+| `webhook_endpoints` | id, client_id FK, url, events text[], status CHECK (active/disabled), created_at. **No secret stored** (derived, ADR-037) | **M5 ✅** |
+| `webhook_deliveries` | id, endpoint_id FK, event_id, event_type, attempt, status CHECK (pending/sending/succeeded/failed/dead), payload jsonb, http_status, last_error, next_retry_at, lease_until, created_at; UNIQUE (endpoint_id, event_id, attempt); idx (status, next_retry_at) | **M5 ✅** |
 | `documents`, `chunks` (embedding vector(1024), tsv tsvector), `eval_runs` | — | M7–8 (pgvector only if ADR-006 gate passes) |
 
 ## Key invariants (enforced from M1)

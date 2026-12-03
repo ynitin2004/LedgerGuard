@@ -206,3 +206,18 @@ These are **proposals**. Each is decided in M6 with a load test that shows the l
 - **Prompt injection.** Evidence is delimited data, the model is told it is untrusted, it has no tools, identifiers in evidence are restricted to `[A-Za-z0-9_-]` by the API, and only validated, citation-checked output is kept.
 - **Token efficiency.** Compact JSON, rounded features, a short system prompt with brevity rules (2-sentence summary, ≤ 3 factors), low reasoning effort, 500-token output cap. Prompt versions are recorded per case (`inv-v3` adds one sentence on score semantics after `inv-v2` misread a low model score as the reason for a review).
 
+## ADR-037 Webhooks: derived secrets, SSRF guard, fixed retry schedule
+- **Signing:** `LedgerGuard-Signature: t=<unix>,v1=HMAC-SHA256(secret, "<t>.<raw body>")`; receivers verify in constant time and reject timestamps older than 5 minutes (replay). Each request also carries `LedgerGuard-Event-Id` (dedup key), `-Event-Type` and `-Attempt`.
+- **Secrets are derived, not stored:** `secret = HMAC(LG_WEBHOOK_MASTER_KEY, endpoint_id)`, shown once at registration. The database holds no signing secret (the plan's `secret_hash` cannot sign; this keeps the "nothing secret at rest" intent). Rotation = register a new endpoint; master-key rotation re-keys all endpoints (planned with KMS in M10).
+- **SSRF:** https only; no credentials in URLs; every resolved address must be public (no loopback/private/link-local/metadata/reserved), checked at registration **and before every send**; redirects are never followed. Residual risk (DNS rebinding between check and connect) is closed by an egress proxy in M10. `LG_WEBHOOK_ALLOW_INSECURE` exists only for the local receiver stub.
+- **Delivery:** one `webhook_deliveries` row per attempt (UNIQUE endpoint, event, attempt) = the delivery log; fixed schedule 10 s, 1 min, 5 min, 30 min, then `dead` after attempt 5 (deterministic, so it is asserted in tests); leases with SKIP LOCKED let several senders run.
+
+## ADR-038 Analyst access: Supabase JWT, tenant scoping, state machine, overrides as rows
+- **Auth:** `Authorization: Bearer <Supabase access token>`, verified against Supabase's JWKS (ES256/RS256) or, locally, an HS256 dev secret (`scripts/mint_dev_jwt.py`). Required claims: exp, sub, iss, aud. Role (`analyst`/`admin`) and `tenant_id` are read only from `app_metadata` (admin-controlled); `user_metadata` is ignored. Analysts must have a tenant; admins may be cross-tenant. Merchant API keys are never analyst credentials.
+- **Tenant isolation:** every case query joins `api_clients.tenant_id`; another tenant's case is a 404, never a 403.
+- **State machine in the domain** (`domain/cases.py`): assign/note anywhere open, escalate once, approve/decline close the case, closed allows only notes; invalid transitions are 409.
+- **Overrides never mutate:** approve/decline append a `risk_decisions` row (`policy_version` + `+analyst_override`, reason `ANALYST_OVERRIDE`) and emit `transaction.decision_overridden` through the outbox, so merchants hear about it via webhooks. Every action writes `case_actions` (append-only) and `audit_events` in the same transaction.
+- **Admin API, least privilege kept:** column-level grants only: INSERT `api_clients` + UPDATE `api_clients.status`, UPDATE `model_registry.active`. Key hashes, artifacts and decisions stay immutable for the app role.
+- **HTTP edge:** request bodies over 64 KiB are rejected with 413 before parsing; CORS allowlist (`LG_CORS_ORIGINS`) for the M9 dashboard.
+- **Packaging guard:** M5 found `httpx` used at runtime but declared only as a dev dependency (tests passed; the production image failed). CI now imports every entrypoint inside the production image.
+

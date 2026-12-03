@@ -16,7 +16,7 @@ LedgerGuard/
 ├── backend/                      everything Python (one uv project: pyproject.toml, uv.lock)
 │   ├── apps/                     the two PROGRAMS (thin: wiring + HTTP/CLI only)
 │   │   ├── api/main.py           API entry: builds the FastAPI app, connects DB/Redis
-│   │   ├── api/routers/          HTTP endpoints (transactions.py, health.py)
+│   │   ├── api/routers/          HTTP endpoints: transactions, investigations, webhooks, admin, health
 │   │   ├── api/deps.py           auth (API key), rate limit, hands use cases to routes
 │   │   ├── api/problems.py       every error as RFC 9457 problem+json
 │   │   └── worker/               worker entry + loops (publisher, consumers, janitor)
@@ -56,7 +56,7 @@ LedgerGuard/
 5. The router returns the decision as JSON. Errors anywhere become problem+json (`apps/api/problems.py`).
 6. Later, in the worker: `apps/worker/events.py` publishes the outbox event to Redpanda; consumers (`application/events.py`) process it exactly once.
 
-## How the frontend will talk to the backend (M5 + M9)
+## How the frontend talks to the backend (implemented in M5; dashboard in M9)
 - **Protocol:** HTTPS + JSON REST under `/v1`. The API publishes its contract at `/openapi.json`; the frontend **generates a typed TypeScript client from it** (e.g. `openapi-typescript`), so both sides can't drift apart.
 - **Two kinds of callers, two kinds of auth:**
   - *Merchants' servers* (machine to machine) send `X-API-Key`. An API key **never goes into a browser**.

@@ -1,0 +1,245 @@
+"""Analyst use cases (M5): case queue, case detail, case actions, admin operations.
+
+Every action runs in one database transaction that locks the case row, checks the state
+machine, appends a ``case_actions`` row and an ``audit_events`` row, and for approve /
+decline appends a new ``risk_decisions`` row plus a ``transaction.decision_overridden``
+outbox event (merchants learn about it through webhooks). Nothing is ever updated in
+place except the case's own status.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+from uuid import UUID, uuid4
+
+from ledgerguard.application.ports import (
+    ApiClient,
+    AuditEvent,
+    CaseActionRecord,
+    CaseFilters,
+    CaseRecord,
+    ModelSummary,
+    Principal,
+    UnitOfWorkFactory,
+)
+from ledgerguard.domain.cases import next_status, override_decision
+from ledgerguard.domain.pagination import InvalidCursorError, decode_cursor, encode_cursor
+from ledgerguard.events.schemas import Envelope, TransactionDecisionOverriddenV1
+
+
+class CaseNotFoundError(Exception):
+    """No case with this id is visible to the caller (missing or another tenant's)."""
+
+
+def case_view(c: CaseRecord, *, detail: bool = False) -> dict[str, Any]:
+    view: dict[str, Any] = {
+        "id": str(c.id),
+        "transaction_id": str(c.transaction_id),
+        "decision": c.decision,
+        "priority": c.priority,
+        "status": c.status,
+        "assigned_to": c.assigned_to,
+        "summary": c.summary,
+        "created_at": c.created_at.isoformat(),
+        "updated_at": c.updated_at.isoformat(),
+    }
+    if detail:
+        view |= {
+            "evidence": c.evidence,
+            "evidence_refs": c.evidence_refs,
+            "llm_model": c.llm_model,
+            "prompt_version": c.prompt_version,
+            "attempts": c.attempts,
+            "last_error": c.last_error,
+        }
+    return view
+
+
+def action_view(a: CaseActionRecord) -> dict[str, Any]:
+    return {
+        "action": a.action,
+        "actor_id": a.actor_id,
+        "actor_role": a.actor_role,
+        "note": a.note,
+        "from_status": a.from_status,
+        "to_status": a.to_status,
+        "created_at": a.created_at.isoformat() if a.created_at else None,
+    }
+
+
+class ListCases:
+    def __init__(self, uow_factory: UnitOfWorkFactory) -> None:
+        self._uow_factory = uow_factory
+
+    async def __call__(
+        self, principal: Principal, filters: CaseFilters, cursor: str | None, limit: int
+    ) -> tuple[list[dict[str, Any]], str | None]:
+        after = None
+        if cursor:
+            c = decode_cursor(cursor)
+            try:
+                after = (int(c["p"]), datetime.fromisoformat(c["t"]), UUID(c["i"]))
+            except (KeyError, ValueError) as exc:
+                raise InvalidCursorError("malformed cursor") from exc
+        async with self._uow_factory() as uow:
+            rows = await uow.cases.list_for_tenant(principal.tenant_id, filters, after, limit + 1)
+        page, more = rows[:limit], len(rows) > limit
+        next_cursor = (
+            encode_cursor({"p": page[-1].priority, "t": page[-1].created_at, "i": page[-1].id})
+            if more
+            else None
+        )
+        return [case_view(c) for c in page], next_cursor
+
+
+class GetCase:
+    def __init__(self, uow_factory: UnitOfWorkFactory) -> None:
+        self._uow_factory = uow_factory
+
+    async def __call__(self, principal: Principal, case_id: UUID) -> dict[str, Any]:
+        async with self._uow_factory() as uow:
+            case = await uow.cases.get_for_tenant(case_id, principal.tenant_id)
+            if case is None:
+                raise CaseNotFoundError(str(case_id))
+            actions = await uow.case_actions.list_for_case(case_id)
+            decisions = await uow.risk_decisions.list_for_transaction(case.transaction_id)
+        view = case_view(case, detail=True)
+        view["actions"] = [action_view(a) for a in actions]
+        view["current_decision"] = decisions[-1].decision if decisions else case.decision
+        return view
+
+
+class ApplyCaseAction:
+    def __init__(self, uow_factory: UnitOfWorkFactory) -> None:
+        self._uow_factory = uow_factory
+
+    async def __call__(
+        self,
+        principal: Principal,
+        case_id: UUID,
+        *,
+        action: str,
+        note: str | None,
+        assignee: str | None,
+        correlation_id: str | None,
+    ) -> dict[str, Any]:
+        async with self._uow_factory() as uow:
+            case = await uow.cases.get_for_tenant(case_id, principal.tenant_id, for_update=True)
+            if case is None:
+                raise CaseNotFoundError(str(case_id))
+            new_status = next_status(case.status, action)  # raises InvalidTransitionError
+            metadata: dict[str, Any] = {"from": case.status, "to": new_status}
+            override = override_decision(action)
+            if override is not None:
+                history = await uow.risk_decisions.list_for_transaction(case.transaction_id)
+                latest = history[-1]
+                decision_id = await uow.risk_decisions.add_override(
+                    latest, override, principal.user_id
+                )
+                metadata |= {
+                    "previous_decision": latest.decision,
+                    "decision": override,
+                    "risk_decision_id": str(decision_id),
+                }
+                event = TransactionDecisionOverriddenV1(
+                    transaction_id=case.transaction_id,
+                    client_id=case.client_id,
+                    case_id=case.id,
+                    previous_decision=latest.decision,
+                    decision=override,
+                    risk_decision_id=decision_id,
+                    actor_id=principal.user_id,
+                    created_at=datetime.now().astimezone(),
+                )
+                await uow.outbox.add(
+                    Envelope(
+                        event_id=uuid4(),
+                        event_type="transaction.decision_overridden",
+                        schema_version=1,
+                        aggregate_id=str(case.transaction_id),
+                        payload=event.model_dump(mode="json"),
+                        correlation_id=correlation_id,
+                    ),
+                    aggregate_type="transaction",
+                )
+            assigned = (assignee or principal.user_id) if action == "assign" else None
+            if assigned:
+                metadata["assigned_to"] = assigned
+            await uow.cases.set_status(case.id, new_status, assigned)
+            await uow.case_actions.add(
+                CaseActionRecord(
+                    case_id=case.id,
+                    actor_id=principal.user_id,
+                    actor_role=principal.role,
+                    action=action,
+                    note=note,
+                    from_status=case.status,
+                    to_status=new_status,
+                    correlation_id=correlation_id,
+                )
+            )
+            await uow.audit.add(
+                AuditEvent(
+                    actor=f"user:{principal.user_id}",
+                    action=f"case.{action}",
+                    resource_type="investigation_case",
+                    resource_id=str(case.id),
+                    correlation_id=correlation_id,
+                    metadata=metadata,
+                )
+            )
+            await uow.commit()
+        return await GetCase(self._uow_factory)(principal, case_id)
+
+
+# --- admin ---------------------------------------------------------------------------------
+
+
+async def list_clients(uow_factory: UnitOfWorkFactory) -> list[ApiClient]:
+    async with uow_factory() as uow:
+        return await uow.api_clients.list_all()
+
+
+async def set_client_status(
+    uow_factory: UnitOfWorkFactory,
+    principal: Principal,
+    client_id: UUID,
+    status: str,
+    correlation_id: str | None,
+) -> bool:
+    async with uow_factory() as uow:
+        found = await uow.api_clients.set_status(client_id, status)
+        if found:
+            await uow.audit.add(
+                AuditEvent(
+                    f"user:{principal.user_id}",
+                    f"api_client.{status}",
+                    "api_client",
+                    str(client_id),
+                    correlation_id,
+                )
+            )
+            await uow.commit()
+    return found
+
+
+async def list_models(uow_factory: UnitOfWorkFactory) -> list[ModelSummary]:
+    async with uow_factory() as uow:
+        return await uow.models.list_models()
+
+
+async def activate_model(
+    uow_factory: UnitOfWorkFactory, principal: Principal, version: str, correlation_id: str | None
+) -> bool:
+    async with uow_factory() as uow:
+        if await uow.models.get(version) is None:
+            return False
+        await uow.models.activate(version)
+        await uow.audit.add(
+            AuditEvent(
+                f"user:{principal.user_id}", "model.activate", "model", version, correlation_id
+            )
+        )
+        await uow.commit()
+    return True

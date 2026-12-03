@@ -18,12 +18,17 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from ledgerguard.application.analyst import CaseNotFoundError
 from ledgerguard.application.ports import RiskEngineUnavailableError
 from ledgerguard.application.transactions import (
     IdempotencyKeyReusedError,
     TransactionNotFoundError,
 )
+from ledgerguard.application.webhooks import WebhookEndpointNotFoundError
+from ledgerguard.domain.cases import InvalidTransitionError
+from ledgerguard.domain.pagination import InvalidCursorError
 from ledgerguard.domain.transactions import InvalidTransactionError
+from ledgerguard.infrastructure.url_safety import UnsafeUrlError
 from ledgerguard.observability.correlation import HEADER_NAME
 from ledgerguard.observability.logging import get_logger
 
@@ -174,6 +179,19 @@ async def _engine_unavailable(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+def _simple(status: int, name: str, title: str, *, detail: bool = False) -> Any:
+    async def handler(request: Request, exc: Exception) -> JSONResponse:
+        return problem_response(
+            request,
+            status=status,
+            problem_type=URN + name,
+            title=title,
+            detail=str(exc) if detail else None,
+        )
+
+    return handler
+
+
 async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
     log.exception("api.unhandled_error", path=request.url.path)
     # No exception text in the response: it may contain internals.
@@ -188,4 +206,16 @@ def install_problem_handlers(app: FastAPI) -> None:
     app.add_exception_handler(TransactionNotFoundError, _not_found)
     app.add_exception_handler(InvalidTransactionError, _invalid_transaction)
     app.add_exception_handler(RiskEngineUnavailableError, _engine_unavailable)
+    app.add_exception_handler(CaseNotFoundError, _simple(404, "case-not-found", "Case not found"))
+    app.add_exception_handler(
+        WebhookEndpointNotFoundError, _simple(404, "not-found", "Webhook endpoint not found")
+    )
+    app.add_exception_handler(
+        InvalidTransitionError,
+        _simple(409, "case-transition-invalid", "Action not allowed", detail=True),
+    )
+    app.add_exception_handler(InvalidCursorError, _simple(400, "invalid-cursor", "Invalid cursor"))
+    app.add_exception_handler(
+        UnsafeUrlError, _simple(422, "unsafe-webhook-url", "Webhook URL not allowed", detail=True)
+    )
     app.add_exception_handler(Exception, _unhandled)

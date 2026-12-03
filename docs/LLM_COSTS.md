@@ -9,7 +9,8 @@ Numbers below come from the `llm_usage` table (`python -m apps.worker llm-spend`
 |---|---|---|---|
 | M0–M3 | $0.000000 | $0.000000 | $2.000000 |
 | Pre-M4 key + model check | $0.000153 | $0.000153 | $1.999847 |
-| **M4 (AI investigator)** | **$0.005012** | **$0.005165** | **$1.994835** |
+| M4 (AI investigator) | $0.005012 | $0.005165 | $1.994835 |
+| **M5 (analyst API, webhooks)** | **$0.000000** | **$0.005165** | **$1.994835** |
 
 ## M4 calls (2026-12-03)
 | What | Model | Calls | Tokens in / out | Cost | How it was recorded |

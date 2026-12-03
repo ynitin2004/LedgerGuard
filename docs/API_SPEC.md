@@ -2,6 +2,7 @@
 
 > **Implemented:** M0 `GET /healthz`, `GET /readyz`, correlation-ID header, OpenAPI at `/docs` and `/openapi.json`.
 > M1 `POST /v1/transactions`, `GET /v1/transactions/{id}`, API-key auth, idempotency, RFC 9457 errors.
+> M5 `/v1/investigations` (analyst JWT), `/v1/webhook-endpoints` (API key), `/v1/admin/*` (admin JWT), 413 body limit, CORS. Full request/response schemas: `/openapi.json`.
 > M2 risk decision on every `POST`, `GET /v1/transactions/{id}/decisions`, rate limiting (`429`), `503` when no risk engine is available.
 > Endpoints under **Planned** are the agreed contract, not yet code.
 
@@ -80,6 +81,19 @@ Decision history for one transaction, oldest first. Decisions are never modified
 
 ### Rate limiting (M2, ADR-025)
 Per API client, fixed one-second window, `LG_RATE_LIMIT_PER_SECOND` (default 1000). Applies to every `/v1` route. Fails open when Redis is unavailable.
+
+### Analyst API (M5): `Authorization: Bearer <Supabase JWT>`
+| Method & path | Who | What |
+|---|---|---|
+| `GET /v1/investigations?status=&priority=&created_from=&created_to=&cursor=&limit=` | analyst (own tenant), admin (all) | Case queue, priority then oldest first; `next_cursor` for the next page (keyset, constant cost) |
+| `GET /v1/investigations/{id}` | same | Case with evidence, AI summary, actions history, current decision. Another tenant's case = 404 |
+| `POST /v1/investigations/{id}/actions` `{action, note?, assignee?}` | same | `assign` / `note` / `escalate` / `approve` / `decline`; invalid in the current state = 409 `case-transition-invalid`; approve/decline add an override decision and a `transaction.decision_overridden` event |
+
+### Webhooks (M5): `X-API-Key`
+`POST /v1/webhook-endpoints {url, events}` → 201 with the signing `secret` **once**; `GET` lists (no secrets); `DELETE /{id}` disables. Events: `transaction.evaluated`, `transaction.decision_overridden`. Delivery body: `{"id", "type", "data"}`; headers `LedgerGuard-Signature: t=..,v1=..`, `LedgerGuard-Event-Id`, `-Event-Type`, `-Attempt`. Unsafe URLs = 422 `unsafe-webhook-url`. Retries: 10 s, 1 min, 5 min, 30 min, then dead (ADR-037).
+
+### Admin (M5): admin JWT
+`POST/GET /v1/admin/api-clients`, `POST /v1/admin/api-clients/{id}/revoke`, `GET /v1/admin/models`, `POST /v1/admin/models/{version}/activate` (takes effect on API restart). All audited.
 
 ## Planned
 | Method & path | Auth | Purpose | Milestone |

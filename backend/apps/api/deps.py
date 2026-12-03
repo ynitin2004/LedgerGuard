@@ -7,14 +7,15 @@ replace what is on ``app.state`` instead of patching modules.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 from fastapi import Depends, Request, Security
-from fastapi.security import APIKeyHeader
+from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 
 from apps.api.problems import URN, ProblemError
 from ledgerguard.application.api_clients import CachingAuthenticator
-from ledgerguard.application.ports import ApiClient, UnitOfWorkFactory
+from ledgerguard.application.ports import ApiClient, Principal, UnitOfWorkFactory
 from ledgerguard.application.transactions import (
     CreateTransaction,
     GetTransaction,
@@ -22,6 +23,7 @@ from ledgerguard.application.transactions import (
 )
 from ledgerguard.config import Settings
 from ledgerguard.infrastructure.health import Probe
+from ledgerguard.infrastructure.jwt_auth import AuthenticationError, JwtVerifier
 from ledgerguard.infrastructure.redis import RedisRateLimiter
 from ledgerguard.observability.logging import get_logger
 
@@ -100,3 +102,40 @@ def get_get_transaction(request: Request) -> GetTransaction:
 def get_list_decisions(request: Request) -> ListDecisions:
     use_case: ListDecisions = request.app.state.list_decisions
     return use_case
+
+
+# --- Analysts (M5): Supabase JWT -----------------------------------------------------------
+bearer = HTTPBearer(auto_error=False)
+
+
+async def get_principal(
+    request: Request, credentials: Annotated[HTTPAuthorizationCredentials | None, Security(bearer)]
+) -> Principal:
+    verifier: JwtVerifier | None = getattr(request.app.state, "jwt_verifier", None)
+    if credentials is None or verifier is None:
+        raise ProblemError(
+            401,
+            URN + "unauthenticated",
+            "Missing or invalid analyst token",
+            detail="Send a Supabase access token as 'Authorization: Bearer <token>'.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    try:
+        return verifier.verify(credentials.credentials)
+    except AuthenticationError as exc:
+        raise ProblemError(
+            401,
+            URN + "unauthenticated",
+            "Missing or invalid analyst token",
+            detail=str(exc),
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+
+def require_roles(*roles: str) -> Callable[..., Awaitable[Principal]]:
+    async def dependency(principal: Annotated[Principal, Depends(get_principal)]) -> Principal:
+        if principal.role not in roles:
+            raise ProblemError(403, URN + "forbidden", "Your role cannot do this")
+        return principal
+
+    return dependency

@@ -23,10 +23,11 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import CHAR, JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, CHAR, JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -244,7 +245,8 @@ class InvestigationCaseRow(Base):
     __tablename__ = "investigation_cases"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('open', 'summarizing', 'summarized', 'needs_review', 'closed')",
+            "status IN ('open', 'summarizing', 'summarized', 'needs_review', 'escalated', "
+            "'closed')",
             name="status",
         ),
         CheckConstraint("decision IN ('review', 'decline')", name="decision"),
@@ -300,4 +302,78 @@ class LlmUsageRow(Base):
     output_tokens: Mapped[int] = mapped_column(nullable=False, server_default="0")
     cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 8), nullable=False)
     outcome: Mapped[str] = mapped_column(Text, nullable=False, server_default="reserved")
+    created_at: Mapped[datetime] = _created_at()
+
+
+class CaseActionRow(Base):
+    """Analyst actions on a case. Append-only for the app role (M5)."""
+
+    __tablename__ = "case_actions"
+    __table_args__ = (
+        CheckConstraint(
+            "action IN ('assign', 'approve', 'decline', 'escalate', 'note')", name="action"
+        ),
+        Index("ix_case_actions_case_id_created_at", "case_id", "created_at"),
+    )
+
+    id: Mapped[UUID] = _uuid_pk()
+    case_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("investigation_cases.id"), nullable=False
+    )
+    actor_id: Mapped[str] = mapped_column(Text, nullable=False)
+    actor_role: Mapped[str] = mapped_column(Text, nullable=False)
+    action: Mapped[str] = mapped_column(Text, nullable=False)
+    note: Mapped[str | None] = mapped_column(Text)
+    from_status: Mapped[str] = mapped_column(Text, nullable=False)
+    to_status: Mapped[str] = mapped_column(Text, nullable=False)
+    correlation_id: Mapped[str | None] = mapped_column(String(128))
+    created_at: Mapped[datetime] = _created_at()
+
+
+class WebhookEndpointRow(Base):
+    """A merchant's webhook URL. The signing secret is derived, never stored (ADR-037)."""
+
+    __tablename__ = "webhook_endpoints"
+    __table_args__ = (
+        CheckConstraint("status IN ('active', 'disabled')", name="status"),
+        Index("ix_webhook_endpoints_client_id", "client_id"),
+    )
+
+    id: Mapped[UUID] = _uuid_pk()
+    client_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("api_clients.id"), nullable=False
+    )
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    events: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="active")
+    created_at: Mapped[datetime] = _created_at()
+
+
+class WebhookDeliveryRow(Base):
+    """One row per delivery attempt; the history is the delivery log (plan s.6)."""
+
+    __tablename__ = "webhook_deliveries"
+    __table_args__ = (
+        UniqueConstraint("endpoint_id", "event_id", "attempt"),
+        CheckConstraint(
+            "status IN ('pending', 'sending', 'succeeded', 'failed', 'dead')", name="status"
+        ),
+        Index("ix_webhook_deliveries_status_next_retry_at", "status", "next_retry_at"),
+    )
+
+    id: Mapped[UUID] = _uuid_pk()
+    endpoint_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("webhook_endpoints.id"), nullable=False
+    )
+    event_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    event_type: Mapped[str] = mapped_column(Text, nullable=False)
+    attempt: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    http_status: Mapped[int | None] = mapped_column(SmallInteger)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    next_retry_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created_at()

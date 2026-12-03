@@ -217,6 +217,22 @@ services:
       redpanda:
         condition: service_healthy
 
+  webhook-sender:
+    profiles: ["workers", "bench"]
+    image: ledgerguard-app:local
+    command: ["/opt/venv/bin/python", "-m", "apps.worker", "webhook-sender"]
+    environment:
+      <<: *app-env
+      LG_WEBHOOK_MASTER_KEY: ${LG_WEBHOOK_MASTER_KEY:?set in .env}
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+
   k6:
     profiles: ["bench"]
     image: grafana/k6:1.7.0

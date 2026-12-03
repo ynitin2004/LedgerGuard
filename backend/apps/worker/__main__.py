@@ -1,7 +1,8 @@
 """Worker entrypoint: ``python -m apps.worker <role> [options]``.
 
 Roles: ``janitor`` (M1); ``outbox-publisher``, ``feature-updater``, ``replay-dlq``,
-``reconcile`` (M3); ``investigator``, ``investigate-once``, ``case``, ``llm-spend`` (M4).
+``reconcile`` (M3); ``investigator``, ``investigate-once``, ``case``, ``llm-spend`` (M4);
+``webhook-sender`` (M5).
 Planned: investigator (M4), webhook-sender (M5), rag-ingest (M7).
 
 Kafka roles need confluent-kafka, which only loads on Linux on the primary dev PC:
@@ -153,6 +154,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     case = roles.add_parser("case", help="print the investigation case of a transaction")
     case.add_argument("--transaction-id", type=UUID, required=True)
     roles.add_parser("llm-spend", help="print cumulative recorded LLM spend (USD)")
+    roles.add_parser("webhook-sender", help="fan out events to webhook endpoints and deliver (M5)")
     roles.add_parser("outbox-publisher", help="publish the transactional outbox to Kafka")
     roles.add_parser("feature-updater", help="consume txn.events into Redis velocity windows")
     reconcile = roles.add_parser("reconcile", help="compare outbox, topic and inbox counts")
@@ -185,6 +187,11 @@ def main(argv: Sequence[str] | None = None) -> None:
 
         configure_process_telemetry(settings, "ledgerguard-investigator")
         asyncio.run(_until_signalled(lambda stop: run_investigator(settings, stop)))
+    elif args.role == "webhook-sender":
+        from apps.worker.webhook_sender import run_webhook_sender
+
+        configure_process_telemetry(settings, "ledgerguard-webhook-sender")
+        asyncio.run(_until_signalled(lambda stop: run_webhook_sender(settings, stop)))
     elif args.role == "investigate-once":
         from apps.worker.investigator import investigate_once
 

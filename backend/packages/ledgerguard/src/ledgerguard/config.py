@@ -78,6 +78,24 @@ class Settings(BaseSettings):
     llm_timeout_s: float = Field(default=30.0, gt=0)
     llm_reasoning_effort: str | None = "low"
 
+    # --- Analyst auth (M5): Supabase JWTs. JWKS for a real project, shared secret for dev.
+    jwt_issuer: str = "ledgerguard-dev"
+    jwt_audience: str = "authenticated"
+    jwt_secret: SecretStr | None = None
+    supabase_jwks_url: str | None = None
+
+    # --- HTTP edge (M5)
+    # Browser origins allowed to call the API (the analyst dashboard, M9). Empty = none.
+    cors_origins: list[str] = Field(default_factory=list)
+    # Request bodies above this are rejected with 413 before parsing.
+    max_body_bytes: int = Field(default=64 * 1024, gt=0)
+
+    # --- Webhooks (M5). Per-endpoint signing secrets are derived from this key, never stored.
+    webhook_master_key: SecretStr | None = None
+    webhook_timeout_s: float = Field(default=5.0, gt=0)
+    # Local only: allow http:// and private/loopback hosts (the receiver stub). Never in prod.
+    webhook_allow_insecure: bool = False
+
     @property
     def owner_database_url(self) -> str:
         return self.migration_database_url or self.database_url

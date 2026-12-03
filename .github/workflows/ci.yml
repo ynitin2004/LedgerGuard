@@ -111,6 +111,14 @@ jobs:
           cat /tmp/reconcile.txt
           grep -q RECONCILED: /tmp/reconcile.txt
 
+      - name: Production image imports every entrypoint
+        # Tests run with dev dependencies installed; this catches a runtime import that is
+        # only declared as a dev dependency (M5 found httpx missing this way).
+        run: >-
+          docker run --rm --entrypoint /opt/venv/bin/python ledgerguard-app:local -c
+          "import apps.api.main, apps.worker.__main__, apps.worker.events,
+          apps.worker.investigator, apps.worker.webhook_sender, apps.worker.janitor"
+
       - name: Service logs on failure
         if: failure()
         run: docker compose --profile workers ps && docker compose --profile workers logs --tail 80

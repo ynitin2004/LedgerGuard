@@ -8,21 +8,26 @@ settings or open connections (tests and tooling import it freely).
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import timedelta
+from functools import partial
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
+from apps.api.middleware import BodySizeLimitMiddleware
 from apps.api.problems import install_problem_handlers
-from apps.api.routers import health, transactions
+from apps.api.routers import admin, health, investigations, transactions, webhooks
 from ledgerguard import __version__
+from ledgerguard.application.analyst import ApplyCaseAction, GetCase, ListCases
 from ledgerguard.application.api_clients import CachingAuthenticator
 from ledgerguard.application.transactions import (
     CreateTransaction,
     GetTransaction,
     ListDecisions,
 )
+from ledgerguard.application.webhooks import RegisterWebhookEndpoint
 from ledgerguard.config import Settings, get_settings
 from ledgerguard.infrastructure.db.engine import create_engine, create_session_factory
 from ledgerguard.infrastructure.db.migrations import expected_head
@@ -34,13 +39,31 @@ from ledgerguard.infrastructure.health import (
     redis_probe,
     risk_engine_probe,
 )
+from ledgerguard.infrastructure.jwt_auth import JwtVerifier
 from ledgerguard.infrastructure.redis import RedisRateLimiter, RedisVelocityStore, create_redis
 from ledgerguard.infrastructure.risk_engine_provider import RiskEngineProvider
+from ledgerguard.infrastructure.url_safety import check_webhook_url
 from ledgerguard.observability.correlation import CorrelationIdMiddleware
 from ledgerguard.observability.logging import configure_logging, get_logger
 from ledgerguard.observability.tracing import configure_telemetry
 
 log = get_logger(__name__)
+
+
+def make_jwt_verifier(settings: Settings) -> JwtVerifier | None:
+    if not settings.jwt_secret and not settings.supabase_jwks_url:
+        return None  # analyst endpoints answer 401 until auth is configured
+    return JwtVerifier(
+        issuer=settings.jwt_issuer,
+        audience=settings.jwt_audience,
+        secret=settings.jwt_secret.get_secret_value() if settings.jwt_secret else None,
+        jwks_url=settings.supabase_jwks_url,
+    )
+
+
+def webhook_url_checker(settings: Settings) -> Callable[[str], str]:
+    insecure = settings.webhook_allow_insecure
+    return partial(check_webhook_url, allow_insecure=insecure, allow_private=insecure)
 
 
 def create_app(settings: Settings | None = None, probes: list[Probe] | None = None) -> FastAPI:
@@ -80,6 +103,19 @@ def create_app(settings: Settings | None = None, probes: list[Probe] | None = No
         )
         app.state.get_transaction = GetTransaction(uow_factory)
         app.state.list_decisions = ListDecisions(uow_factory)
+        # M5: analyst API, webhooks, admin
+        app.state.list_cases = ListCases(uow_factory)
+        app.state.get_case = GetCase(uow_factory)
+        app.state.apply_case_action = ApplyCaseAction(uow_factory)
+        app.state.register_webhook = (
+            RegisterWebhookEndpoint(
+                uow_factory,
+                settings.webhook_master_key.get_secret_value(),
+                webhook_url_checker(settings),
+            )
+            if settings.webhook_master_key
+            else None
+        )
         app.state.engine = engine
         app.state.probes = [
             postgres_probe(engine, expected_head(settings.alembic_ini_path)),
@@ -97,9 +133,24 @@ def create_app(settings: Settings | None = None, probes: list[Probe] | None = No
             log.info("api.shutdown")
 
     app = FastAPI(title="LedgerGuard AI", version=__version__, lifespan=lifespan)
+    # Starlette runs the LAST added middleware first: CORS, then correlation IDs, then the
+    # body size limit (which can therefore report the correlation ID).
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
     app.add_middleware(CorrelationIdMiddleware)
+    if settings.cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_origins,
+            allow_methods=["GET", "POST", "DELETE"],
+            allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Correlation-ID"],
+            expose_headers=["X-Correlation-ID"],
+        )
+    app.state.jwt_verifier = make_jwt_verifier(settings)
     install_problem_handlers(app)
     app.include_router(health.router)
     app.include_router(transactions.router)
+    app.include_router(investigations.router)
+    app.include_router(webhooks.router)
+    app.include_router(admin.router)
     configure_telemetry(app, settings)
     return app

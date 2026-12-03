@@ -69,6 +69,10 @@ class ApiClientRepository(Protocol):
 
     async def add(self, *, tenant_id: UUID, name: str, key_hash: str) -> ApiClient: ...
 
+    async def list_all(self) -> list[ApiClient]: ...
+
+    async def set_status(self, client_id: UUID, status: str) -> bool: ...
+
 
 @dataclass(frozen=True, slots=True)
 class CustomerHistory:
@@ -132,6 +136,12 @@ class RiskDecisionRepository(Protocol):
 
     async def transaction_ids(self, limit: int | None) -> list[UUID]: ...
 
+    async def add_override(
+        self, original: StoredRiskDecision, decision: str, actor_id: str
+    ) -> UUID:
+        """New decision row copying the original's versions and snapshot (never an update)."""
+        ...
+
 
 class ModelRegistryRepository(Protocol):
     async def get_active(self) -> LogisticModel | None: ...
@@ -143,6 +153,8 @@ class ModelRegistryRepository(Protocol):
     ) -> None: ...
 
     async def activate(self, model_version: str) -> None: ...
+
+    async def list_models(self) -> list[ModelSummary]: ...
 
 
 class VelocityStore(Protocol):
@@ -280,6 +292,22 @@ class CaseRepository(Protocol):
         """Claim open (or abandoned) cases for summarising: FOR UPDATE SKIP LOCKED."""
         ...
 
+    async def list_for_tenant(
+        self,
+        tenant_id: UUID | None,
+        filters: CaseFilters,
+        after: tuple[int, datetime, UUID] | None,
+        limit: int,
+    ) -> list[CaseRecord]:
+        """Queue order (priority, created_at, id); tenant None = all tenants (admin)."""
+        ...
+
+    async def get_for_tenant(
+        self, case_id: UUID, tenant_id: UUID | None, *, for_update: bool = False
+    ) -> CaseRecord | None: ...
+
+    async def set_status(self, case_id: UUID, status: str, assigned_to: str | None) -> None: ...
+
     async def finish(
         self,
         case_id: UUID,
@@ -322,6 +350,128 @@ class LlmUsageRepository(Protocol):
     ) -> None: ...
 
     async def total_spend(self) -> Decimal: ...
+
+
+# --- M5: analyst API, webhooks, admin -------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Principal:
+    """An authenticated analyst or admin (from a verified JWT). tenant_id None = all tenants."""
+
+    user_id: str
+    role: str
+    tenant_id: UUID | None
+
+
+@dataclass(frozen=True, slots=True)
+class CaseRecord:
+    id: UUID
+    transaction_id: UUID
+    client_id: UUID
+    decision: str
+    priority: int
+    status: str
+    summary: dict[str, Any] | None
+    evidence_refs: list[str]
+    evidence: list[dict[str, Any]]
+    llm_model: str | None
+    prompt_version: str | None
+    attempts: int
+    last_error: str | None
+    assigned_to: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class CaseFilters:
+    status: str | None = None
+    priority: int | None = None
+    created_from: datetime | None = None
+    created_to: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CaseActionRecord:
+    case_id: UUID
+    actor_id: str
+    actor_role: str
+    action: str
+    note: str | None
+    from_status: str
+    to_status: str
+    correlation_id: str | None
+    created_at: datetime | None = None
+
+
+class CaseActionRepository(Protocol):
+    async def add(self, record: CaseActionRecord) -> None: ...
+
+    async def list_for_case(self, case_id: UUID) -> list[CaseActionRecord]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class WebhookEndpoint:
+    id: UUID
+    client_id: UUID
+    url: str
+    events: list[str]
+    status: str
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class DueDelivery:
+    id: UUID
+    endpoint_id: UUID
+    url: str
+    event_id: UUID
+    event_type: str
+    attempt: int
+    payload: dict[str, Any]
+
+
+class WebhookRepository(Protocol):
+    async def create_endpoint(
+        self, *, client_id: UUID, url: str, events: list[str]
+    ) -> WebhookEndpoint: ...
+
+    async def list_endpoints(self, client_id: UUID) -> list[WebhookEndpoint]: ...
+
+    async def disable_endpoint(self, endpoint_id: UUID, client_id: UUID) -> bool: ...
+
+    async def active_endpoints_for(
+        self, client_id: UUID, event_type: str
+    ) -> list[WebhookEndpoint]: ...
+
+    async def create_delivery(
+        self,
+        *,
+        endpoint_id: UUID,
+        event_id: UUID,
+        event_type: str,
+        attempt: int,
+        payload: dict[str, Any],
+        delay_s: float,
+    ) -> bool:
+        """Schedule an attempt; False if it already exists (idempotent)."""
+        ...
+
+    async def lease_due(self, *, limit: int, lease_s: float) -> list[DueDelivery]: ...
+
+    async def record_result(
+        self, delivery_id: UUID, *, status: str, http_status: int | None, error: str | None
+    ) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class ModelSummary:
+    model_version: str
+    algo: str
+    trained_at: datetime
+    active: bool
+    metrics: dict[str, Any]
 
 
 class RiskEngineSource(Protocol):
@@ -390,6 +540,12 @@ class UnitOfWork(Protocol):
 
     @property
     def llm_usage(self) -> LlmUsageRepository: ...
+
+    @property
+    def case_actions(self) -> CaseActionRepository: ...
+
+    @property
+    def webhooks(self) -> WebhookRepository: ...
 
     async def commit(self) -> None: ...
 

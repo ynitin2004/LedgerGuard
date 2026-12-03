@@ -11,5 +11,5 @@ One entrypoint, `python -m apps.worker <role>`, whose role is chosen on the comm
 | `reconcile` | Outbox vs topic vs inbox counts; `--strict` exits 1 unless exactly-once holds | **Implemented (M3)** |
 | `investigator` | Opens a case per review/decline event (inbox) and summarises open cases with the LLM (leases, budget caps) | **Implemented (M4)** |
 | `investigate-once` / `case` / `llm-spend` | Summarise N open cases and exit / print a case / print cumulative LLM spend | **Implemented (M4)** |
-| `webhook-sender` | Signed webhook deliveries | Planned (M5) |
+| `webhook-sender` | Fans out `transaction.*` events to endpoints (inbox) and delivers signed requests with retries (10 s, 1 min, 5 min, 30 min, then dead) | **Implemented (M5)** |
 | `rag-ingest` | Corpus ingestion | Planned (M7) |

@@ -15,6 +15,15 @@ Every hot-path run reports **p50, p93, p97 and p99** (plus p90/p95/max), on ever
 
 ## Results
 
+### 2026-12-03: M5 hot path, 200 RPS (body-size + CORS middleware added)
+| Run | Requests | RPS | Errors | **p50** | **p93** | **p97** | **p99** | max |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 12,002 | 200.0 | 0 | **12.48 ms** | **21.50** | **31.00** | **57.27** | 137.83 |
+| 2 | 12,002 | 200.0 | 0 | **12.90 ms** | **26.42** | **39.21** | **62.78** | 189.84 |
+| 3 | 12,002 | 200.0 | 0 | **12.19 ms** | **19.23** | **26.02** | **44.62** | 132.82 |
+
+Same method and host as M3, API + outbox-publisher + feature-updater containers. Within run-to-run noise of M3 (p50 ≈ 12.8–13.0, p99 52–56 ms): the middleware is not measurable at this rate. Summaries: `load/benchmarks/2026-12-03-m5/`.
+
 ### 2026-11-16: M3 hot path, 200 RPS (outbox write + both workers running)
 | Run | Requests | RPS | Errors | **p50** | p90 | **p93** | p95 | **p97** | **p99** | max |
 |---|---|---|---|---|---|---|---|---|---|---|

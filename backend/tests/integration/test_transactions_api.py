@@ -282,13 +282,16 @@ def test_expired_key_is_treated_as_new_and_janitor_purges(db: Database) -> None:
         "UPDATE audit_events SET actor = 'tampered'",
         "DELETE FROM audit_events",
         "TRUNCATE audit_events",
-        "INSERT INTO api_clients (tenant_id, name, key_hash) "
-        "VALUES (gen_random_uuid(), 'x', repeat('a', 64))",
+        # M5 grants INSERT + UPDATE(status) on api_clients for the admin API; nothing else.
+        "UPDATE api_clients SET key_hash = repeat('b', 64)",
+        "DELETE FROM api_clients",
         "CREATE TABLE sneaky (id int)",
         # M2: decisions are append-only; only admins register or activate models.
         "UPDATE risk_decisions SET decision = 'approve'",
         "DELETE FROM risk_decisions",
-        "UPDATE model_registry SET active = false",
+        "UPDATE model_registry SET artifact = '{}'",  # only `active` may change (M5)
+        "UPDATE case_actions SET note = 'tampered'",
+        "DELETE FROM case_actions",
         "INSERT INTO model_registry (model_version, algo, trained_at, metrics, artifact_path, "
         "artifact, artifact_sha256) VALUES ('v9', 'x', now(), '{}', 'x', '{}', repeat('a', 64))",
     ],

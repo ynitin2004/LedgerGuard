@@ -41,8 +41,24 @@ class TransactionEvaluatedV1(BaseModel):
     created_at: datetime
 
 
+class TransactionDecisionOverriddenV1(BaseModel):
+    """An analyst replaced a decision (a new risk_decisions row; the old one is kept)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    transaction_id: UUID
+    client_id: UUID
+    case_id: UUID
+    previous_decision: str
+    decision: str
+    risk_decision_id: UUID
+    actor_id: str
+    created_at: datetime
+
+
 SCHEMAS: dict[tuple[str, int], type[BaseModel]] = {
     ("transaction.evaluated", 1): TransactionEvaluatedV1,
+    ("transaction.decision_overridden", 1): TransactionDecisionOverriddenV1,
 }
 
 
