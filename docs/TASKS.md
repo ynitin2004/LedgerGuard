@@ -171,7 +171,7 @@ Provisional targets on Golden v2 (all 60): recall@6 ≥ 0.85, MRR ≥ 0.93, hit@
 - [x] Golden v2: 60 questions by a separate agent (corpus only), hashed (`dcdc44c7…`) and committed before any pipeline change; pinned by a unit test
 - [x] Frozen M8 pipeline on v2 (first of the two v2 runs): recall@6 0.914, hit@6 0.967, MRR 0.901. M8 latency re-measured in the 4-CPU container: p99 3,499 ms (ONNX threads oversubscribed the CPU quota)
 - [x] Stage profiling (embed / lexical / dense / fuse / rerank) in `Retriever.search`; cold start reported separately; retrieval image `infra/rag/Dockerfile`, compose `rag-bench`
-- [ ] Weighted title field for chunk lexical search
+- [x] Weighted title field for chunk lexical search (migration 0010): v1 recall 0.853 → 0.867, MRR 0.939 → 0.942, misses 17 → 15; policy +4.0, past cases −1.0 (within guard). Gate baseline 0.8667
 - [ ] Soft, confidence-aware routing by document kind (tuned on v1)
 - [x] Reranker optimisation within the quality guard: 2 ONNX threads, 15 candidates, int8 MiniLM-L-6 → container p99 **173 ms** (v1 recall 0.853, MRR 0.939). Rejected: int8 at 20 candidates (past-case MRR −3.1), 10 and 12 candidates (definitions −9.1 / −4.5). Already one batch; truncation not needed (chunks ≤ 80 words)
 - [ ] Long-running internal retrieval service (container)

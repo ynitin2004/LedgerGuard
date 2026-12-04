@@ -1175,6 +1175,7 @@ class SqlChunkRepository:
                 "kind": c.kind,
                 "ordinal": c.ordinal,
                 "text": c.text,
+                "title": c.title,
                 "content_sha256": c.content_sha256,
                 "embedding": embeddings[i] if embeddings is not None else None,
                 "embedding_model": embedding_model if embeddings is not None else None,
@@ -1187,7 +1188,14 @@ class SqlChunkRepository:
                 index_elements=[ChunkRow.chunker, ChunkRow.chunk_id],
                 set_={
                     col: stmt.excluded[col]
-                    for col in ("text", "content_sha256", "embedding", "embedding_model", "kind")
+                    for col in (
+                        "text",
+                        "title",
+                        "content_sha256",
+                        "embedding",
+                        "embedding_model",
+                        "kind",
+                    )
                 },
             ),
             values,

@@ -32,6 +32,7 @@ class Chunk:
     kind: str
     ordinal: int
     text: str  # header + body piece
+    title: str = ""  # the document's title, weighted above the text in lexical search
 
     @property
     def content_sha256(self) -> str:
@@ -164,7 +165,7 @@ def cosine(a: Sequence[float], b: Sequence[float]) -> float:
 def chunk_document(doc: SourceDocument, chunker: Chunker) -> list[Chunk]:
     header = f"{KIND_LABEL[doc.kind]}: {doc.title}."
     return [
-        Chunk(f"{doc.source_key}#{i}", doc.source_key, doc.kind, i, f"{header} {piece}")
+        Chunk(f"{doc.source_key}#{i}", doc.source_key, doc.kind, i, f"{header} {piece}", doc.title)
         for i, piece in enumerate(chunker.split(doc.body))
         if piece.strip()
     ]

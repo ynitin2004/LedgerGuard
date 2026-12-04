@@ -247,3 +247,16 @@ def test_search_reports_stage_timings(db: Database, ingested: int) -> None:
     assert asyncio.run(stages("lexical")) == {"lexical"}
     assert asyncio.run(stages("dense")) == {"embed", "dense"}
     assert asyncio.run(stages("hybrid_rerank")) == {"embed", "dense", "lexical", "fuse", "rerank"}
+
+
+def test_chunks_carry_their_document_title_weighted_in_search(db: Database, ingested: int) -> None:
+    rows = asyncio.run(
+        owner_query(
+            db,
+            "SELECT count(*) FILTER (WHERE c.title <> d.title), "
+            "count(*) FILTER (WHERE NOT c.tsv @@ to_tsquery('english', 'card')) "
+            "FROM chunks c JOIN documents d USING (source_key) "
+            "WHERE d.title ILIKE '%card testing%'",
+        )
+    )
+    assert rows == [(0, 0)]  # every chunk of a "card testing" document matches via its title
