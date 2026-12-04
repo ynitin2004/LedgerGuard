@@ -1,0 +1,54 @@
+name: evals
+
+# M8 regression gate (ADR-041): the selected RAG pipeline (recursive chunks, hybrid
+# lexical + dense retrieval fused with RRF, cross-encoder rerank) must keep recall@6 on
+# the frozen golden set within 3 points of evals/baseline.json. Local models only
+# (fastembed, ONNX on CPU); no LLM calls and no secrets.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  retrieval-gate:
+    name: retrieval recall gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      LG_RAG_MODEL_CACHE_DIR: ${{ github.workspace }}/.cache/fastembed
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Cache embedding and reranker models
+        uses: actions/cache@v6
+        with:
+          path: .cache/fastembed
+          key: fastembed-${{ hashFiles('backend/evals/baseline.json') }}
+
+      - name: Postgres (compose service, creates the app role)
+        run: cp .env.example .env && docker compose up -d --wait --wait-timeout 120 postgres
+
+      - name: Install, migrate
+        run: make install migrate
+
+      - name: Ingest corpus and recursive chunks with embeddings (owner)
+        run: make ingest-corpus ARGS="--chunkers recursive"
+
+      - name: Recall gate (fails on a drop of more than 3 points)
+        run: make eval-rag
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

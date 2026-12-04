@@ -1,0 +1,586 @@
+{
+  "date": "2026-12-04T08:54:28+00:00",
+  "provider": "openai",
+  "model": "gpt-5.4-nano",
+  "prompt_versions": [
+    "rag-answer-v1",
+    "rag-judge-v1"
+  ],
+  "split": "test",
+  "questions": 30,
+  "k": 6,
+  "phase_cost_usd": 0.03850735,
+  "cumulative_llm_cost_usd": 0.0436725,
+  "configs": [
+    {
+      "config": "none/lexical",
+      "answers": 30,
+      "failed": 0,
+      "abstentions": 1,
+      "claims": 76,
+      "faithfulness": 0.9868,
+      "unsupported_claim_rate": 0.0132,
+      "fully_faithful_answers": 0.9655,
+      "out_of_context_citation_rate": 0.0,
+      "cost_usd": 0.0186793,
+      "stopped": null,
+      "per_question": [
+        {
+          "question_id": "Q02",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 8,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q04",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 4,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q06",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 7,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q08",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q10",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 2,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q12",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q14",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q16",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q18",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 7,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q20",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q22",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q24",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 11,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q26",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q28",
+          "answerable": false,
+          "claims": 0,
+          "supported": 0,
+          "citations": 0,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q30",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q32",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 2,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q34",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 7,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q36",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 7,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q38",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q40",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q42",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q44",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q46",
+          "answerable": true,
+          "claims": 3,
+          "supported": 2,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q48",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 5,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q50",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q52",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 16,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q54",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q56",
+          "answerable": true,
+          "claims": 1,
+          "supported": 1,
+          "citations": 1,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q58",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q60",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 2,
+          "out_of_context_citations": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "config": "recursive/hybrid_rerank",
+      "answers": 30,
+      "failed": 0,
+      "abstentions": 0,
+      "claims": 84,
+      "faithfulness": 0.9405,
+      "unsupported_claim_rate": 0.0595,
+      "fully_faithful_answers": 0.8333,
+      "out_of_context_citation_rate": 0.0,
+      "cost_usd": 0.01982805,
+      "stopped": null,
+      "per_question": [
+        {
+          "question_id": "Q02",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 5,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q04",
+          "answerable": true,
+          "claims": 3,
+          "supported": 2,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q06",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 8,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q08",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 5,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q10",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q12",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 4,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q14",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 4,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q16",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q18",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 7,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q20",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 2,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q22",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q24",
+          "answerable": true,
+          "claims": 3,
+          "supported": 2,
+          "citations": 9,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q26",
+          "answerable": true,
+          "claims": 3,
+          "supported": 2,
+          "citations": 4,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q28",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 2,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q30",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 4,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q32",
+          "answerable": true,
+          "claims": 1,
+          "supported": 1,
+          "citations": 1,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q34",
+          "answerable": true,
+          "claims": 3,
+          "supported": 2,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q36",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 5,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q38",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 9,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q40",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q42",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 18,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q44",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q46",
+          "answerable": true,
+          "claims": 3,
+          "supported": 2,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q48",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q50",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 10,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q52",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 12,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q54",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q56",
+          "answerable": true,
+          "claims": 1,
+          "supported": 1,
+          "citations": 1,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q58",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        },
+        {
+          "question_id": "Q60",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null
+        }
+      ]
+    }
+  ]
+}

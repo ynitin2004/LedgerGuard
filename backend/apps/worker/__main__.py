@@ -2,8 +2,7 @@
 
 Roles: ``janitor`` (M1); ``outbox-publisher``, ``feature-updater``, ``replay-dlq``,
 ``reconcile`` (M3); ``investigator``, ``investigate-once``, ``case``, ``llm-spend`` (M4);
-``webhook-sender`` (M5).
-Planned: investigator (M4), webhook-sender (M5), rag-ingest (M7).
+``webhook-sender`` (M5); ``rag-ingest`` (M8).
 
 Kafka roles need confluent-kafka, which only loads on Linux on the primary dev PC:
 run them with ``docker compose --profile workers up`` (ADR-022).
@@ -157,6 +156,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     case.add_argument("--transaction-id", type=UUID, required=True)
     roles.add_parser("llm-spend", help="print cumulative recorded LLM spend (USD)")
     roles.add_parser("webhook-sender", help="fan out events to webhook endpoints and deliver (M5)")
+    ingest = roles.add_parser(
+        "rag-ingest", help="sync the retrieval corpus, chunks and embeddings (owner, M8)"
+    )
+    ingest.add_argument("--chunkers", nargs="+", default=None, help="default: all")
+    ingest.add_argument("--no-embed", action="store_true", help="lexical chunks only")
     roles.add_parser("outbox-publisher", help="publish the transactional outbox to Kafka")
     roles.add_parser("feature-updater", help="consume txn.events into Redis velocity windows")
     reconcile = roles.add_parser("reconcile", help="compare outbox, topic and inbox counts")
@@ -216,6 +220,15 @@ def main(argv: Sequence[str] | None = None) -> None:
                 await engine.dispose()
 
         sys.stdout.write(f"cumulative LLM spend: ${asyncio.run(spend())}\n")
+    elif args.role == "rag-ingest":
+        from apps.worker.rag import rag_ingest
+        from ledgerguard.application.retrieval import CHUNKERS
+
+        lines = asyncio.run(
+            rag_ingest(settings, args.chunkers or CHUNKERS, embed=not args.no_embed)
+        )
+        for line in lines:
+            sys.stdout.write(line + "\n")
     elif args.role == "reconcile":
         sys.exit(asyncio.run(_reconcile(settings, args.strict)))
 

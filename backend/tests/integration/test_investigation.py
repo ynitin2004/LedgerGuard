@@ -345,3 +345,37 @@ def test_abandoned_lease_is_picked_up_again(db: Database) -> None:
         assert {(await case(db, t))["status"] for t in txns} == {"summarized"}
 
     asyncio.run(scenario())
+
+
+def test_cases_carry_citable_handbook_excerpts(db: Database) -> None:
+    """M8: with the corpus ingested, the evidence pack gets the top handbook chunks for the
+    rules that fired (``kb:<chunk_id>``), and a summary may cite them."""
+    from pathlib import Path
+
+    from ledgerguard.application.corpus import sync_corpus
+    from ledgerguard.application.retrieval import sync_chunks
+    from ledgerguard.infrastructure.rag_assets import load_corpus
+    from ledgerguard.rag.chunking import RecursiveChunker
+
+    docs = load_corpus(Path(__file__).resolve().parents[2])
+
+    async def scenario() -> None:
+        engine = create_async_engine(db.owner_url)
+        try:
+            owner = SqlAlchemyUnitOfWorkFactory(create_session_factory(engine))
+            await sync_corpus(owner, docs, corpus_version="1.0")
+            await sync_chunks(owner, docs, RecursiveChunker(), None)  # lexical only
+        finally:
+            await engine.dispose()
+        await reset_open(db)
+        txns = await make_cases(db, "cus_kb")
+        await summarize(db, MockLLMClient("valid"))
+        for txn in txns:
+            c = await case(db, txn)
+            kb = [e for e in c["evidence"] if e["kind"] == "policy"]
+            assert len(kb) == 2
+            assert all(e["id"].startswith("kb:handbook/H-") for e in kb)
+            assert c["status"] == "summarized"
+            assert any(r.startswith("kb:") for r in c["refs"])
+
+    asyncio.run(scenario())

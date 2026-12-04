@@ -124,9 +124,10 @@ jobs:
         run: make verify-decisions
 
       - name: Retrieval corpus ingests idempotently and the eval runs (M7)
+        # Lexical chunks only here; embeddings and the M8 gate run in evals.yml.
         run: |
-          make ingest-corpus
-          make ingest-corpus | tee ingest.txt
+          make ingest-corpus ARGS="--no-embed --chunkers none"
+          make ingest-corpus ARGS="--no-embed --chunkers none" | tee ingest.txt
           grep -q "0 inserted, 0 updated, 0 deleted, 350 unchanged" ingest.txt
           make eval-retrieval
 

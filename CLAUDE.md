@@ -87,6 +87,10 @@ uv sync --directory backend                # install locked deps into backend/.v
 ./scripts/dev.ps1 workers-up               # outbox-publisher + feature-updater containers (Kafka, M3)
 ./scripts/dev.ps1 reconcile                # outbox vs topic vs inbox counts; fails unless exactly-once
 ./scripts/dev.ps1 replay-dlq -EventId <id> # re-send a dead-lettered event (or -EventId all)
+./scripts/dev.ps1 ingest-corpus            # rag-ingest: corpus + chunks + embeddings for every chunker (idempotent)
+./scripts/dev.ps1 eval-rag                 # M8 gate: recursive/hybrid_rerank recall@6 vs backend/evals/baseline.json
+./scripts/dev.ps1 eval-rag-matrix          # 16 chunker x retriever configs -> evals/results/m8-matrix.json
+uv run --directory backend python scripts/eval_faithfulness.py   # faithfulness (mock $0; LG_LLM_PROVIDER=openai costs ~$0.04)
 uv run --directory backend python -m apps.worker llm-spend          # cumulative LLM spend (budget: $2 total)
 uv run --directory backend python scripts/demo_investigation.py      # M4 demo; --real uses OpenAI (costs money)
 uv run --directory backend python scripts/mint_dev_jwt.py --role analyst --tenant-id <uuid>   # dev analyst token

@@ -20,8 +20,9 @@ from ledgerguard.investigation.evidence import (
     PaymentFacts,
     PriorPayment,
 )
+from ledgerguard.rag.chunking import Chunk
 from ledgerguard.rag.corpus import SourceDocument
-from ledgerguard.rag.search import SearchHit, SearchMode
+from ledgerguard.rag.search import ChunkHit, IndexedChunk, SearchHit, SearchMode
 from ledgerguard.risk.engine import RiskEngine, RiskOutcome
 from ledgerguard.risk.features import FeatureSnapshot, HistoryItem, VelocityCounts
 from ledgerguard.risk.model import LogisticModel
@@ -546,6 +547,51 @@ class DocumentRepository(Protocol):
         ...
 
 
+class ChunkRepository(Protocol):
+    """Retrieval chunks per chunker (M8). Writes are owner-only; reads run as the app role."""
+
+    async def content_hashes(self, chunker: str) -> dict[str, str]:
+        """chunk_id -> content_sha256 for one chunker."""
+        ...
+
+    async def upsert(
+        self,
+        chunker: str,
+        chunks: list[Chunk],
+        embeddings: list[list[float]] | None,
+        embedding_model: str | None,
+    ) -> None: ...
+
+    async def delete(self, chunker: str, chunk_ids: list[str]) -> None: ...
+
+    async def search(
+        self, query: str, *, chunker: str, k: int, kind: str | None = None
+    ) -> list[ChunkHit]:
+        """Lexical: the M7 ``or`` tsquery over chunk text, ranked by ts_rank_cd; ``kind``
+        restricts to one document kind (e.g. ``handbook``)."""
+        ...
+
+    async def load_index(self, chunker: str, embedding_model: str) -> list[IndexedChunk]:
+        """Every chunk of ``chunker`` embedded with ``embedding_model``."""
+        ...
+
+
+class Embedder(Protocol):
+    @property
+    def model(self) -> str: ...
+
+    def embed_passages(self, texts: list[str]) -> list[list[float]]: ...
+
+    def embed_query(self, text: str) -> list[float]: ...
+
+
+class Reranker(Protocol):
+    @property
+    def model(self) -> str: ...
+
+    def score(self, query: str, texts: list[str]) -> list[float]: ...
+
+
 class UnitOfWork(Protocol):
     """One database transaction. Nothing is committed unless ``commit()`` is called."""
 
@@ -587,6 +633,9 @@ class UnitOfWork(Protocol):
 
     @property
     def documents(self) -> DocumentRepository: ...
+
+    @property
+    def chunks(self) -> ChunkRepository: ...
 
     async def commit(self) -> None: ...
 

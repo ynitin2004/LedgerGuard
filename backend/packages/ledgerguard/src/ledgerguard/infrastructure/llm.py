@@ -96,8 +96,10 @@ class OpenAIChatClient:
 class MockLLMClient:
     """Deterministic stand-in. Modes simulate the failure paths the tests need.
 
-    - ``valid``: a correct summary citing real evidence IDs from the prompt
-    - ``fabricate``: cites an evidence ID that does not exist
+    - ``valid``: a correct summary citing real evidence IDs from the prompt (and, for the
+      M8 ``rag_answer`` / ``claim_judgement`` schemas, a one-claim answer citing the top
+      chunk and a judge that supports every claim)
+    - ``fabricate``: cites an evidence ID (or chunk ID) that does not exist
     - ``invalid_json``: returns non-JSON text
     - ``timeout``: raises LLMTimeoutError
     - ``truncated``: a billed response with unusable content (LLMError with tokens)
@@ -130,10 +132,24 @@ class MockLLMClient:
             )
         if self.mode == "invalid_json":
             return self._response("Sure! Here is a summary of the case.")
+        if json_schema.get("name") == "rag_answer":  # M8 faithfulness eval
+            context = json.loads(user)["context"]
+            cited = [context[0]["id"]] if context else []
+            if self.mode == "fabricate":
+                cited.append("handbook/H-99#0")
+            claims = [{"claim": "Mock answer from the top chunk.", "chunk_ids": cited}]
+            return self._response(
+                json.dumps({"answerable": bool(context), "claims": claims if context else []})
+            )
+        if json_schema.get("name") == "claim_judgement":
+            items = json.loads(user)["claims"]
+            verdicts = [{"claim_index": c["claim_index"], "supported": True} for c in items]
+            return self._response(json.dumps({"verdicts": verdicts}))
         evidence = json.loads(user)["evidence"]
         rules = [e for e in evidence if e.get("kind") == "rule_hit"]
         scores = next(e for e in evidence if e.get("kind") == "scores")
         cite = [r["id"] for r in rules] or [scores["id"]]
+        cite += [e["id"] for e in evidence if e.get("kind") == "policy"][:1]
         if self.mode == "fabricate":
             cite = [*cite, "txn:00000000-0000-0000-0000-00000000dead"]
         drivers = ", ".join(r["rule"] for r in rules) or "the model score"

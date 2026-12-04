@@ -62,7 +62,7 @@ async def run_investigator(settings: Settings, stop: asyncio.Event) -> None:
     llm = make_llm(settings)
     try:
         factory = SqlAlchemyUnitOfWorkFactory(create_session_factory(engine))
-        opener = CaseOpener()
+        opener = CaseOpener(chunker=settings.rag_chunker)
         consumer = ConsumerRunner(
             opener.name,
             opener,

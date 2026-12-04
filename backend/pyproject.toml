@@ -9,7 +9,7 @@ dependencies = ["ledgerguard"]
 package = false
 # ml: training only (scripts/train_model.py, CI). The API never imports numpy/sklearn;
 # Windows Application Control blocks numpy on the primary dev PC (ADR-021).
-default-groups = ["dev", "ml"]
+default-groups = ["dev", "ml", "rag"]
 
 [tool.uv.workspace]
 members = ["packages/ledgerguard"]
@@ -33,6 +33,9 @@ dev = [
 ml = [
     "numpy>=2.5.5",
     "scikit-learn>=1.9.1",
+]
+rag = [
+    "fastembed>=0.7",
 ]
 
 # ---------------------------------------------------------------- ruff

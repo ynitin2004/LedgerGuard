@@ -83,6 +83,14 @@ class Settings(BaseSettings):
     llm_timeout_s: float = Field(default=30.0, gt=0)
     llm_reasoning_effort: str | None = "low"
 
+    # --- Retrieval (M8, ADR-041). Local fastembed models; the API never loads them.
+    rag_embedding_model: str = "BAAI/bge-small-en-v1.5"
+    rag_reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
+    rag_model_cache_dir: Path | None = None
+    # The shipped pipeline (chosen on the dev split of the golden set, ADR-041).
+    rag_chunker: Literal["none", "fixed", "recursive", "semantic"] = "recursive"
+    rag_retriever: Literal["lexical", "dense", "hybrid", "hybrid_rerank"] = "hybrid_rerank"
+
     # --- Analyst auth (M5): Supabase JWTs. JWKS for a real project, shared secret for dev.
     jwt_issuer: str = "ledgerguard-dev"
     jwt_audience: str = "authenticated"

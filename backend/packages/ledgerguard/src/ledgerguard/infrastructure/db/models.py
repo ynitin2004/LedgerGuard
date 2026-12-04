@@ -13,12 +13,14 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
+    REAL,
     BigInteger,
     CheckConstraint,
     Computed,
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     PrimaryKeyConstraint,
     SmallInteger,
@@ -420,3 +422,33 @@ class DocumentRow(Base):
     )
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _created_at()
+
+
+class ChunkRow(Base):
+    """Retrieval chunks (M8): one row per chunk per chunker, so chunkers can be compared
+    side by side. ``tsv`` serves lexical search; ``embedding`` (a plain ``real[]``, no
+    pgvector: ADR-040) is loaded into memory for dense search. Owner writes, app reads.
+    """
+
+    __tablename__ = "chunks"
+    __table_args__ = (
+        PrimaryKeyConstraint("chunker", "chunk_id"),
+        Index("ix_chunks_tsv", "tsv", postgresql_using="gin"),
+        Index("ix_chunks_source_key", "source_key"),
+    )
+
+    chunker: Mapped[str] = mapped_column(Text, nullable=False)
+    chunk_id: Mapped[str] = mapped_column(Text, nullable=False)
+    source_key: Mapped[str] = mapped_column(
+        Text, ForeignKey("documents.source_key", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    content_sha256: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    tsv: Mapped[str] = mapped_column(
+        TSVECTOR, Computed("to_tsvector('english'::regconfig, text)", persisted=True)
+    )
+    embedding: Mapped[list[float] | None] = mapped_column(ARRAY(REAL))
+    embedding_model: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created_at()

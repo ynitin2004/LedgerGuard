@@ -6,9 +6,11 @@ IDs the model may cite:
 - ``<risk_decision_id>:FEATURES``    the feature snapshot the decision used
 - ``txn:<uuid>``                     the payment itself, or an earlier one by the customer
 - ``merchant:<merchant_id>:<hash>``  this client's stats for the merchant (hash of the stats)
+- ``kb:<chunk_id>``                  a fraud-handbook excerpt retrieved for the case (M8)
 
 Values are copied from the database; nothing here is free text written by end users
-beyond identifiers that the API restricts to ``[A-Za-z0-9_-]``.
+beyond identifiers that the API restricts to ``[A-Za-z0-9_-]``. Handbook excerpts are
+repository-controlled text (the corpus), truncated to keep the prompt small.
 """
 
 from __future__ import annotations
@@ -53,6 +55,20 @@ class PriorPayment:
 
 
 @dataclass(frozen=True, slots=True)
+class PolicyExcerpt:
+    chunk_id: str
+    text: str
+
+
+POLICY_EXCERPT_CHARS = 400
+
+
+def policy_query(decision: DecisionFacts) -> str:
+    """Retrieval query for the handbook: the rules that fired and the decision."""
+    return " ".join([*decision.reason_codes, decision.decision])
+
+
+@dataclass(frozen=True, slots=True)
 class MerchantStats:
     merchant_id: str
     client_payments_30d: int
@@ -69,6 +85,7 @@ def build_evidence(
     decision: DecisionFacts,
     prior: list[PriorPayment],
     merchant: MerchantStats,
+    policy: list[PolicyExcerpt] | None = None,
 ) -> list[dict[str, Any]]:
     d = decision.risk_decision_id
     items: list[dict[str, Any]] = [
@@ -118,6 +135,10 @@ def build_evidence(
     items.append(
         {"id": f"merchant:{merchant.merchant_id}:{digest}", "kind": "merchant_stats", **stats}
     )
+    items += [
+        {"id": f"kb:{p.chunk_id}", "kind": "policy", "text": p.text[:POLICY_EXCERPT_CHARS]}
+        for p in policy or []
+    ]
     return items
 
 

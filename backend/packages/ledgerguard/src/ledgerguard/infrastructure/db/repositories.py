@@ -41,6 +41,7 @@ from ledgerguard.infrastructure.db.models import (
     ApiClientRow,
     AuditEventRow,
     CaseActionRow,
+    ChunkRow,
     ConsumerInboxRow,
     DocumentRow,
     IdempotencyRecordRow,
@@ -59,8 +60,9 @@ from ledgerguard.investigation.evidence import (
     PaymentFacts,
     PriorPayment,
 )
+from ledgerguard.rag.chunking import Chunk
 from ledgerguard.rag.corpus import SourceDocument
-from ledgerguard.rag.search import SearchHit, SearchMode
+from ledgerguard.rag.search import ChunkHit, IndexedChunk, SearchHit, SearchMode
 from ledgerguard.risk.engine import RiskOutcome
 from ledgerguard.risk.features import HISTORY_WINDOW, HistoryItem
 from ledgerguard.risk.model import LogisticModel
@@ -1133,3 +1135,94 @@ class SqlDocumentRepository:
         )
         result = await self._session.execute(sql, {"q": query, "keys": source_keys})
         return float(result.scalar_one())
+
+
+_CHUNK_SEARCH = text(
+    "SELECT chunk_id, source_key, kind, text, ts_rank_cd(tsv, q) AS score "
+    "FROM chunks, (SELECT replace(plainto_tsquery('english', :q)::text, ' & ', ' | ')::tsquery"
+    " AS q) AS query WHERE chunker = :chunker AND tsv @@ q "
+    "AND (CAST(:kind AS text) IS NULL OR kind = :kind) "
+    "ORDER BY score DESC, chunk_id LIMIT :k"
+)
+
+
+class SqlChunkRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def content_hashes(self, chunker: str) -> dict[str, str]:
+        rows = await self._session.execute(
+            select(ChunkRow.chunk_id, ChunkRow.content_sha256).where(ChunkRow.chunker == chunker)
+        )
+        return {chunk_id: sha for chunk_id, sha in rows.all()}
+
+    async def upsert(
+        self,
+        chunker: str,
+        chunks: list[Chunk],
+        embeddings: list[list[float]] | None,
+        embedding_model: str | None,
+    ) -> None:
+        if not chunks:
+            return
+        if embeddings is not None and len(embeddings) != len(chunks):
+            raise ValueError("one embedding per chunk")
+        values = [
+            {
+                "chunker": chunker,
+                "chunk_id": c.chunk_id,
+                "source_key": c.source_key,
+                "kind": c.kind,
+                "ordinal": c.ordinal,
+                "text": c.text,
+                "content_sha256": c.content_sha256,
+                "embedding": embeddings[i] if embeddings is not None else None,
+                "embedding_model": embedding_model if embeddings is not None else None,
+            }
+            for i, c in enumerate(chunks)
+        ]
+        stmt = pg_insert(ChunkRow)
+        await self._session.execute(
+            stmt.on_conflict_do_update(
+                index_elements=[ChunkRow.chunker, ChunkRow.chunk_id],
+                set_={
+                    col: stmt.excluded[col]
+                    for col in ("text", "content_sha256", "embedding", "embedding_model", "kind")
+                },
+            ),
+            values,
+        )
+
+    async def delete(self, chunker: str, chunk_ids: list[str]) -> None:
+        if chunk_ids:
+            await self._session.execute(
+                delete(ChunkRow).where(
+                    ChunkRow.chunker == chunker, ChunkRow.chunk_id.in_(chunk_ids)
+                )
+            )
+
+    async def search(
+        self, query: str, *, chunker: str, k: int, kind: str | None = None
+    ) -> list[ChunkHit]:
+        rows = await self._session.execute(
+            _CHUNK_SEARCH, {"q": query, "chunker": chunker, "k": k, "kind": kind}
+        )
+        return [ChunkHit(cid, key, kind, txt, float(s)) for cid, key, kind, txt, s in rows.all()]
+
+    async def load_index(self, chunker: str, embedding_model: str) -> list[IndexedChunk]:
+        rows = await self._session.execute(
+            select(
+                ChunkRow.chunk_id,
+                ChunkRow.source_key,
+                ChunkRow.kind,
+                ChunkRow.text,
+                ChunkRow.embedding,
+            )
+            .where(ChunkRow.chunker == chunker, ChunkRow.embedding_model == embedding_model)
+            .order_by(ChunkRow.chunk_id)
+        )
+        return [
+            IndexedChunk(cid, key, kind, txt, tuple(vec))
+            for cid, key, kind, txt, vec in rows.all()
+            if vec is not None
+        ]

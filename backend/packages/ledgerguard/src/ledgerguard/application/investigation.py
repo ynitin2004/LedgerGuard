@@ -25,7 +25,12 @@ from ledgerguard.application.ports import (
     UnitOfWorkFactory,
 )
 from ledgerguard.events.schemas import Envelope, TransactionEvaluatedV1
-from ledgerguard.investigation.evidence import build_evidence, evidence_ids
+from ledgerguard.investigation.evidence import (
+    PolicyExcerpt,
+    build_evidence,
+    evidence_ids,
+    policy_query,
+)
 from ledgerguard.investigation.prompt import (
     PROMPT_VERSION,
     SYSTEM_PROMPT,
@@ -43,9 +48,19 @@ INVESTIGATED_DECISIONS = {"review": 2, "decline": 1}  # decision -> priority (1 
 
 
 class CaseOpener:
-    """Consumer handler: one case per review/decline transaction (idempotent)."""
+    """Consumer handler: one case per review/decline transaction (idempotent).
+
+    M8: the evidence pack also gets the top ``policy_excerpts`` fraud-handbook chunks for
+    the rules that fired. Retrieval here is lexical (Postgres only, inside the inbox
+    transaction, no models in the worker image); if the corpus is not ingested the case
+    simply has no policy items.
+    """
 
     name = "investigator"
+
+    def __init__(self, *, chunker: str = "recursive", policy_excerpts: int = 2) -> None:
+        self._chunker = chunker
+        self._policy_excerpts = policy_excerpts
 
     async def __call__(self, event: BaseModel, envelope: Envelope, uow: UnitOfWork) -> None:
         if not isinstance(event, TransactionEvaluatedV1):
@@ -56,7 +71,18 @@ class CaseOpener:
         facts = await uow.cases.gather_evidence(event.transaction_id, event.risk_decision_id)
         if facts is None:
             raise LookupError(f"transaction {event.transaction_id} or its decision not found")
-        evidence = build_evidence(facts.payment, facts.decision, facts.prior, facts.merchant)
+        policy: list[PolicyExcerpt] = []
+        if self._policy_excerpts:
+            hits = await uow.chunks.search(
+                policy_query(facts.decision),
+                chunker=self._chunker,
+                k=self._policy_excerpts,
+                kind="handbook",
+            )
+            policy = [PolicyExcerpt(h.chunk_id, h.text) for h in hits]
+        evidence = build_evidence(
+            facts.payment, facts.decision, facts.prior, facts.merchant, policy
+        )
         await uow.cases.open_case(
             transaction_id=event.transaction_id,
             client_id=event.client_id,

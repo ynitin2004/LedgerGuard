@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-PROMPT_VERSION = "inv-v3"
+PROMPT_VERSION = "inv-v4"  # v4 (M8): handbook excerpts as citable "policy" items
 
 SYSTEM_PROMPT = (
     "You assist a payment-fraud analyst. Summarise why this payment got its risk decision, "
@@ -19,6 +19,8 @@ SYSTEM_PROMPT = (
     "You do not decide; recommend an action and state your confidence. "
     "model_score is the ML fraud probability (0-1, higher = riskier); rule hits can drive "
     "the decision even when model_score is low. "
+    "Items of kind policy are fraud-handbook excerpts: cite their ids when a risk factor or "
+    "the recommended action follows a handbook rule. "
     "Amounts are minor units (cents). Be brief: summary at most 2 sentences, at most 3 risk "
     "factors, each claim under 20 words."
 )
