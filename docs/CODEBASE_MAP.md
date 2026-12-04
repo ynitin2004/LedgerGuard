@@ -19,23 +19,23 @@ LedgerGuard/
 │   │   ├── api/routers/          HTTP endpoints: transactions, investigations, webhooks, admin, health
 │   │   ├── api/deps.py           auth (API key), rate limit, hands use cases to routes
 │   │   ├── api/problems.py       every error as RFC 9457 problem+json
-│   │   └── worker/               worker entry + loops (publisher, consumers, janitor)
+│   │   └── worker/               worker entry + loops (publisher, consumers, janitor), rag.py (rag-ingest, retriever wiring)
 │   ├── packages/ledgerguard/src/ledgerguard/   the shared LIBRARY (all business logic)
 │   │   ├── domain/               pure rules about money, transactions, idempotency
 │   │   ├── risk/                 features, rules engine, ML scoring, policy (pure)
 │   │   ├── events/               event schemas, retry/DLQ routing (pure)
 │   │   ├── investigation/        AI case evidence, prompt, output schema + validator (pure)
-│   │   ├── rag/                  retrieval corpus, case-note generator, eval metrics (pure, M7)
+│   │   ├── rag/                  corpus, chunkers, dense index + RRF, eval + faithfulness metrics (pure, M7/M8)
 │   │   ├── application/          use cases: CreateTransaction, publish outbox, consume...
-│   │   ├── infrastructure/       Postgres (db/), Redis, Kafka, LLM (llm.py) adapters
+│   │   ├── infrastructure/       Postgres (db/), Redis, Kafka, LLM (llm.py), fastembed (embeddings.py) adapters
 │   │   ├── observability/        logs, correlation IDs, OpenTelemetry, metrics + stage timing
 │   │   └── config.py             all settings (LG_* env vars, read from the root .env)
 │   ├── migrations/               database schema history (Alembic)
 │   ├── rules/ policy/ models/    versioned risk assets (YAML rules, thresholds, model JSON)
 │   ├── corpus/                   retrieval corpus: handbook.md, glossary.md (case notes are generated)
-│   ├── evals/                    golden_v1.yaml (60 questions) + results/ (eval reports, JSON)
+│   ├── evals/                    golden_v1.yaml (60 questions), baseline.json (CI gate) + results/ (eval reports, JSON)
 │   ├── scripts/                  admin tools: create client, seed data, train/register model, replay check,
-│   │                             ingest_corpus.py + eval_retrieval.py (M7)
+│   │                             ingest_corpus.py + eval_retrieval.py (M7), eval_rag.py + eval_faithfulness.py (M8)
 │   └── tests/                    unit/, integration/ (real Postgres/Redis/Redpanda), concurrency/
 ├── frontend/                     Next.js analyst dashboard (M9, not created yet)
 ├── infra/                        Dockerfiles + config: Postgres, OTel, Prometheus (+ alert rules),

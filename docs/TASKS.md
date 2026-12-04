@@ -152,13 +152,18 @@ Acceptance (plan v2): BENCHMARK shows tsvector baseline numbers → ADR "pgvecto
 - [x] LLM spend in M7: $0.00 (cumulative $0.005165)
 - [x] CI green (run 47295247015)
 
-## M8 — Retrieval (planned)
+## M8 — Retrieval (done 2026-12-04)
 Acceptance (plan v2): chunker comparison table; recall@6 improvement vs baseline recorded; CI fails on a > 3-point regression; faithfulness + unsupported-claim rate measured.
 
-- [ ] Chunkers (fixed / recursive / semantic) behind one interface
-- [ ] Embeddings via AgentRouter (+ fastembed fallback in CI); pgvector HNSW only if M7 justifies it
-- [ ] Hybrid retrieval (RRF) + cross-encoder rerank; investigator cites chunk IDs
-- [ ] `evals.yml` CI gate; `rag-ingest` worker role
+- [x] Chunkers: none / fixed / recursive / semantic behind one `Chunker` interface (`rag/chunking.py`). `chunks` table (migration 0009, app role read-only, cascades with its document)
+- [x] Embeddings: local fastembed `bge-small-en-v1.5` everywhere (ADR-042, a deviation from "AgentRouter" approved by the user). pgvector not used (ADR-040); exact cosine runs in memory
+- [x] Hybrid retrieval (RRF k=60) + cross-encoder rerank over the top 20 (`application/retrieval.py`). 16-configuration comparison table in BENCHMARK.md. **Selected recursive/hybrid_rerank: held-out recall@6 0.817 vs 0.772 for M7 (+4.5 points); all 60: 0.853 vs 0.800**
+- [x] Investigator cites chunk IDs: the top 2 handbook chunks for the fired rules become `kb:<chunk_id>` evidence (prompt `inv-v4`, lexical at case-open, ADR-043)
+- [x] `evals.yml` CI gate (fails if recall@6 drops > 3 points below `evals/baseline.json`); `rag-ingest` worker role (`ingest-corpus` calls it). CI stack smoke test ingests lexically
+- [x] Faithfulness measured with real calls (gpt-5.4-nano, held-out 30): **0.941** for the selected pipeline (unsupported-claim rate 0.059), 0.987 for none/lexical; 0 citations outside the retrieved set
+- [x] Tests: 13 unit (chunkers, RRF, dense index, faithfulness metrics, mock schemas, kb evidence) + 8 integration (chunk sync, 4 retrievers as the app role, kind filter, grants, cascade, ledgered eval calls, kb citations in cases); 251 total pass
+- [x] LLM spend in M8: **$0.038507** (cumulative $0.043673 of $2.00)
+- [ ] CI green
 
 ## M9 — Analyst dashboard (planned)
 Acceptance (plan v2): analyst end-to-end flow recorded in a demo video.

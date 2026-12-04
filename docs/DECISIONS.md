@@ -263,3 +263,54 @@ Revisit when any of these happens:
 - Real or LLM-paraphrased notes replace the templates.
 - The corpus passes ~10 k documents.
 - A second, independently written golden set disagrees.
+
+## ADR-041 M8 retrieval pipeline: settings and selection rule fixed before measuring
+**Status:** Accepted 2026-12-04. The rules below were fixed before the first run; the outcome at the end comes from `evals/results/m8-matrix.json` and `m8-faithfulness.json`.
+
+**Candidates.** The four chunkers are none (whole document, the M7 unit), fixed, recursive and semantic. The four retrievers are:
+- **lexical:** Postgres `tsvector`, the M7 `or` variant, run over chunks.
+- **dense:** local `BAAI/bge-small-en-v1.5` (fastembed, 384-d), cosine similarity scored in memory, no pgvector (ADR-040).
+- **hybrid:** reciprocal rank fusion of lexical and dense, k = 60.
+- **hybrid + rerank:** cross-encoder `Xenova/ms-marco-MiniLM-L-6-v2` over the top 20 fused chunks.
+
+Every chunk carries a header with its document kind and title. Chunk scores are rolled up to documents (best chunk wins), and documents are scored against the same golden set v1 as M7.
+
+**Fixed settings (not tuned on the golden set):**
+- fixed: 60 words, 15 overlap
+- recursive: at most 80 words, split at paragraph, then sentence, then word
+- semantic: split between sentences whose embedding similarity is below that document's 25th percentile, at most 80 words
+
+**Selection.** The golden set is split by ID: odd = dev (30 questions), even = held-out test (30). The shipped configuration is the best on **dev** by recall@6, with MRR breaking ties. The report shows dev, held-out and all 60 for every configuration; the held-out numbers are the ones to quote.
+
+**Gate.** CI (`evals.yml`) fails if the shipped configuration's recall@6 on all 60 questions drops more than **3 points** below the committed baseline.
+
+**Faithfulness.** Real LLM calls on `gpt-5.4-nano`, up to $0.15 approved by the user on 2026-12-04, through the `llm_usage` ledger and its caps. For each question, the LLM answers from the top-6 chunks, citing chunk IDs; a judge call labels each claim as supported or not by the cited chunks. Reported:
+- faithfulness = supported / all claims
+- unsupported-claim rate
+- citations outside the retrieved set (checked deterministically)
+
+**Outcome (2026-12-04).** Full table in BENCHMARK.md (M8).
+- **Selected on dev: recursive chunks + hybrid + rerank.** recall@6 held-out **0.817** (M7 `or` baseline on the same 30 questions: 0.772, so **+4.5 points**); all 60: 0.853 vs 0.800 (+5.3); MRR 0.936 vs 0.812. Misses fell from 22 to 17; "other kind in the top 6" misses from 20 to 15.
+- **The reranker is the lever.** For every chunker, rerank adds 6–9 points on all 60 over hybrid. Dense alone is no better than lexical (0.753 vs 0.767 with recursive chunks), and hybrid without rerank adds about 2 points.
+- **The chunker barely matters on this corpus.** Documents are short (65 words on average, header included), so recursive produces 368 chunks for 350 documents. With rerank, none, fixed and recursive tie on all 60 (0.853) and semantic is at 0.844. Recursive won on dev MRR.
+- **Cost of the win: latency.** The cross-encoder over 20 candidates takes p50 742 / p99 922 ms on this CPU, against 7 / 48 ms for lexical. Fine for analyst questions; it is never on the payment path.
+- **Faithfulness** (held-out 30, gpt-5.4-nano answering and judging, $0.0385): none/lexical 0.987 (1 unsupported claim of 76); recursive/hybrid_rerank 0.941 (5 of 84). No citation outside the retrieved set in either. The gap is 6 claims in total, too few to call a difference. Answers from shorter chunks made more claims, and a claim judged only against an 80-word excerpt has less text to be supported by. Recorded, not tuned: the golden set and prompts stay frozen.
+- **Deviation from the plan as written:** faithfulness ran on the 30 held-out questions, not all 60, to stay well inside the approved $0.15. The gate baseline is `evals/baseline.json` (recall@6 0.8528 on all 60, with the corpus and golden-set SHA-256 and both model names).
+
+## ADR-042 Local fastembed models instead of AgentRouter embeddings (M8)
+**Status:** Accepted 2026-12-04 (user decision: "Local fastembed").
+
+The plan named AgentRouter for embeddings with fastembed as the CI fallback. We use fastembed everywhere: `BAAI/bge-small-en-v1.5` (384-d) for embeddings and `Xenova/ms-marco-MiniLM-L-6-v2` as the cross-encoder, both ONNX on CPU.
+- **Why:** $0 per embedding; identical vectors on every machine and in CI, so the recall gate is reproducible; no API key in CI; 350 documents need no hosted service. The $2 LLM budget stays for generation.
+- **Where it runs:** the `rag` dependency group (`fastembed>=0.7`). The API image is built with `--no-default-groups` and never imports it. The hot path does not retrieve.
+- **Models** download once into `LG_RAG_MODEL_CACHE_DIR` (cached by `actions/cache` in `evals.yml`). Changing a model changes the stored `embedding_model`, forces a re-ingest, and needs a new baseline.
+
+## ADR-043 Policy excerpts in investigations: lexical retrieval at case-open time (M8)
+**Status:** Accepted 2026-12-04.
+
+The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt `inv-v4`). `CaseOpener` retrieves the top 2 **handbook** chunks for the rules that fired (`"<reason codes> <decision>"`) when it opens a case.
+- **Lexical only.** That retrieval runs inside the consumer's inbox transaction, in the app image, which has no fastembed. One indexed `tsvector` query keeps it fast and deterministic. Rule codes appear verbatim in the handbook, so lexical retrieval finds the right section. The hybrid + rerank pipeline is for free-text analyst questions (M9).
+- **Degrades gracefully:** if the corpus is not ingested, the case simply has no policy items.
+- **Bounded:** each excerpt is truncated to 400 characters, so the prompt grows by about 200 tokens.
+- The excerpts come from the corpus, which is repository-controlled and read-only for the app role. The output contract is unchanged: every cited ID must exist in the evidence pack.
+

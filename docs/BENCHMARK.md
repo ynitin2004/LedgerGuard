@@ -16,6 +16,60 @@ Every hot-path run reports **p50, p93, p97 and p99** (plus p90/p95/max), on ever
 
 ## Results
 
+### 2026-12-04: M8 retrieval (chunkers × retrievers, rerank, faithfulness; ADR-041)
+`scripts/eval_rag.py --out evals/results/m8-matrix.json` (3 latency samples per question, 180 per configuration), same host as M7 with the compose stack running. Same corpus 1.0 (SHA-256 `2cadd6e2…`) and golden set v1 (`479d126e…`) as M7. Chunks per chunker: none 350, fixed 515, recursive 368, semantic 984. Every configuration retrieves 30 chunks, which are rolled up to documents (best chunk wins) and scored with M7's recall@6. Models: `BAAI/bge-small-en-v1.5` embeddings and the `Xenova/ms-marco-MiniLM-L-6-v2` cross-encoder (fastembed, CPU, ADR-042). Dev = odd question IDs, held-out = even IDs; the selection rule (best dev recall@6, then MRR) was fixed in ADR-041 before the run.
+
+Latency (ms) is one full retrieval from the host process: Postgres round trip, query embedding, in-memory cosine, RRF and rerank, as the configuration needs.
+
+| Chunker / retriever | **recall@6 held-out** | recall@6 dev | recall@6 all 60 | hit@6 all | MRR all | Misses | **p50** | **p93** | **p97** | **p99** | max |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| none/lexical | 0.733 | 0.794 | 0.764 | 0.917 | 0.819 | 26 | 6.24 | 10.89 | 13.82 | 52.55 | 107.12 |
+| none/dense | 0.783 | 0.744 | 0.764 | 0.900 | 0.836 | 22 | 12.84 | 14.92 | 15.83 | 19.09 | 35.14 |
+| none/hybrid | 0.767 | 0.789 | 0.778 | 0.900 | 0.796 | 24 | 20.77 | 26.47 | 27.91 | 29.18 | 31.37 |
+| none/hybrid_rerank | 0.817 | 0.889 | 0.853 | 0.967 | 0.912 | 18 | 731.95 | 848.72 | 868.67 | 894.65 | 928.7 |
+| fixed/lexical | 0.728 | 0.767 | 0.747 | 0.867 | 0.762 | 26 | 7.73 | 14.2 | 19.38 | 35.27 | 42.09 |
+| fixed/dense | 0.789 | 0.706 | 0.747 | 0.883 | 0.826 | 24 | 17.69 | 19.83 | 21.18 | 21.8 | 22.77 |
+| fixed/hybrid | 0.739 | 0.800 | 0.769 | 0.883 | 0.808 | 23 | 26.62 | 34.62 | 37.24 | 44.1 | 52.23 |
+| fixed/hybrid_rerank | 0.833 | 0.872 | 0.853 | 0.950 | 0.933 | 18 | 693.18 | 833.78 | 853.58 | 914.99 | 932.68 |
+| recursive/lexical | 0.733 | 0.800 | 0.767 | 0.900 | 0.786 | 26 | 6.69 | 17.35 | 20.61 | 48.3 | 69.56 |
+| recursive/dense | 0.767 | 0.739 | 0.753 | 0.883 | 0.833 | 24 | 14.56 | 16.82 | 17.22 | 19.43 | 21.75 |
+| recursive/hybrid | 0.756 | 0.822 | 0.789 | 0.917 | 0.818 | 24 | 24.31 | 30.16 | 31.57 | 33.37 | 34.67 |
+| **recursive/hybrid_rerank** | **0.817** | 0.889 | 0.853 | 0.967 | 0.936 | 17 | 741.92 | 856.43 | 878.23 | 922.03 | 969.03 |
+| semantic/lexical | 0.667 | 0.806 | 0.736 | 0.867 | 0.778 | 27 | 12.16 | 22.62 | 24.44 | 50.91 | 118.32 |
+| semantic/dense | 0.711 | 0.778 | 0.744 | 0.867 | 0.817 | 23 | 30.3 | 33.18 | 33.89 | 34.56 | 34.95 |
+| semantic/hybrid | 0.806 | 0.817 | 0.811 | 0.900 | 0.832 | 18 | 42.31 | 54.88 | 58.44 | 59.92 | 60.57 |
+| semantic/hybrid_rerank | 0.806 | 0.883 | 0.844 | 0.933 | 0.908 | 16 | 647.44 | 774.19 | 791.16 | 817.93 | 838.02 |
+
+**M7 baseline on the same splits** (`or` tsvector over whole documents with the title weighted): held-out 0.772, dev 0.828, all 0.800, MRR 0.812.
+
+By question group, all 60 (recall@6):
+
+| Group | Questions | none/lexical | recursive/hybrid | **recursive/hybrid_rerank** |
+|---|---|---|---|---|
+| Policy (handbook) | 25 | 0.733 | 0.687 | **0.760** |
+| Definitions (glossary) | 11 | 0.682 | 0.818 | **0.909** |
+| Past cases by pattern | 16 | 0.750 | 0.823 | **0.885** |
+| One specific past case | 8 | 1.000 | 1.000 | **1.000** |
+| Misses (vocabulary / other kind in top 6) | | 26 (6 / 22) | 24 (6 / 19) | **17 (6 / 15)** |
+
+Reading it:
+- **Selected: recursive/hybrid_rerank.** Held-out recall@6 is 0.817 vs 0.772 for M7 (**+4.5 points**), all 60 is 0.853 vs 0.800, and MRR is 0.936 vs 0.812.
+- **The cross-encoder is what moves the numbers**, +6 to 9 points over hybrid for every chunker. Dense alone is roughly equal to lexical, and RRF hybrid adds a little.
+- **Chunking matters little here** (65 words per document on average). Semantic chunking makes 984 small chunks and is the weakest lexically.
+- **Lexical over chunks (0.764) is below M7's 0.800** because chunk text has no separately weighted title field. The header ("Handbook: <title>.") only partly makes up for it.
+- **Latency cost:** rerank runs at p50 742 / p93 856 / p97 878 / p99 922 ms, against 6.7 / 17.4 / 20.6 / 48.3 ms for lexical. That's acceptable for analyst questions, which are never on the payment path. Investigations use lexical retrieval (ADR-043).
+
+**CI gate** (`.github/workflows/evals.yml`, `make eval-rag`): ingests the recursive chunks with embeddings, then fails if recall@6 on all 60 drops more than 3 points below `evals/baseline.json` (0.8528; floor 0.823).
+
+**Faithfulness** (`scripts/eval_faithfulness.py --out evals/results/m8-faithfulness.json`, 30 held-out questions, top-6 chunks, gpt-5.4-nano answering and judging, prompts `rag-answer-v1` / `rag-judge-v1`):
+
+| Configuration | Answers | Claims | **Faithfulness** | **Unsupported-claim rate** | Answers fully supported | Citations outside the retrieved set | Abstained | LLM cost |
+|---|---|---|---|---|---|---|---|---|
+| none/lexical | 30 | 76 | **0.987** | **0.013** (1 claim) | 0.966 | 0.000 | 1 | $0.018679 |
+| recursive/hybrid_rerank | 30 | 84 | **0.941** | **0.059** (5 claims) | 0.833 | 0.000 | 0 | $0.019828 |
+
+Both configurations stay grounded. No citation names a chunk outside the context. The difference is 6 unsupported claims across 160, too few to rank the two. One plausible reading is that each claim is judged only against the chunks it cites, and an 80-word chunk gives the judge less supporting text than a whole document. 119 calls in total (60 answers, 59 judgements; one answer abstained), **$0.038507**, recorded in `llm_usage`.
+
 ### 2026-12-04: M7 retrieval baseline (Postgres `tsvector`, ADR-040)
 `scripts/eval_retrieval.py --repeat 50` at commit `541ebe1`, Postgres 16.10, same host as M6 (the compose stack and the bench API were running). Corpus 1.0: 350 documents (30 handbook sections, 20 glossary entries, 300 generated case notes), one row each in `documents`, with a stored weighted `tsvector` and a GIN index. Golden set: golden_v1.yaml (version 1.0, 60 questions), SHA-256 `479d126ecd3ff7a4…`, written before the first run. Full report: `backend/evals/results/m7-tsvector.json`.
 

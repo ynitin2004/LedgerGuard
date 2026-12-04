@@ -11,8 +11,9 @@ Numbers below come from the `llm_usage` table (`python -m apps.worker llm-spend`
 | Pre-M4 key + model check | $0.000153 | $0.000153 | $1.999847 |
 | M4 (AI investigator) | $0.005012 | $0.005165 | $1.994835 |
 | M5 (analyst API, webhooks) | $0.000000 | $0.005165 | $1.994835 |
-| **M6 (failure matrix, observability, scaling)** | **$0.000000** | **$0.005165** | **$1.994835** |
-| **M7 (corpus, tsvector baseline, golden set)** | **$0.000000** | **$0.005165** | **$1.994835** |
+| M6 (failure matrix, observability, scaling) | $0.000000 | $0.005165 | $1.994835 |
+| M7 (corpus, tsvector baseline, golden set) | $0.000000 | $0.005165 | $1.994835 |
+| **M8 (retrieval, faithfulness eval)** | **$0.038507** | **$0.043673** | **$1.956327** |
 
 ## M4 calls (2026-12-03)
 | What | Model | Calls | Tokens in / out | Cost | How it was recorded |
@@ -23,6 +24,17 @@ Numbers below come from the `llm_usage` table (`python -m apps.worker llm-spend`
 | Demo run 2, prompt `inv-v2` (2 cases) | gpt-5.4-nano | 2 | 1,683 / 409 | $0.000848 | exact |
 | Demo run 3, prompt `inv-v3` (2 cases) | gpt-5.4-nano | 2 | 1,709 / 566 | $0.001049 | exact |
 | **Total** | | 11 + 1 back-fill row | | **$0.005165** | |
+
+## M8 calls (2026-12-04)
+User-approved cap: $0.15 for the phase, enforced by the ledger. `eval_faithfulness.py` reserves against `min($2.00, spend so far + $0.15)`.
+
+| What | Model | Calls | Tokens in / out | Cost | How it was recorded |
+|---|---|---|---|---|---|
+| Faithfulness answers, `rag-answer-v1` (30 held-out questions × 2 configurations) | gpt-5.4-nano | 60 | 53,388 / 9,578 | $0.022650 | exact |
+| Faithfulness judge, `rag-judge-v1` | gpt-5.4-nano | 59 | 45,080 / 5,473 | $0.015857 | exact |
+| **Total** | | 119 | 98,468 / 15,051 | **$0.038507** | |
+
+Embeddings and reranking are local (fastembed, ADR-042) and cost $0. CI uses the mock LLM.
 
 **Unit cost (inv-v3):** about 750–925 input and 210–350 output tokens per case → **≈ $0.0004–0.0006 per case**, so the remaining budget covers roughly 3,500–4,500 investigations.
 

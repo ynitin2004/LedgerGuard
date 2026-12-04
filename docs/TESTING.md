@@ -10,7 +10,7 @@
 | Concurrency | `backend/tests/concurrency/` (marker `integration`) | Docker | **M1: 50 concurrent same-key → 1 row; 20 different bodies → 1×201 + 19×409** |
 | Failure | `backend/tests/integration/test_failures.py`, `test_kafka_pipeline.py`, `scripts/chaos.py` | Docker | **M6: every FAILURE_MATRIX row has a test or the chaos drill** |
 | Contract | `backend/tests/contract/` | nothing | Planned (M3: event schema compatibility) |
-| Evals | `backend/scripts/eval_retrieval.py` + `backend/evals/golden_v1.yaml` | stack + ingested corpus | **M7: retrieval baseline (recall@6, hit@6, MRR, latency) runs in CI, no threshold yet.** M8: regression gate + faithfulness |
+| Evals | `backend/scripts/eval_retrieval.py`, `eval_rag.py`, `eval_faithfulness.py` + `backend/evals/golden_v1.yaml` | Postgres + ingested corpus (+ fastembed models for dense/rerank) | **M7: tsvector baseline runs in the CI stack job. M8: `evals.yml` fails if recall@6 of the shipped pipeline drops > 3 points below `evals/baseline.json`; faithfulness is run on demand (real LLM, costs money; mock = $0)** |
 | Load | `load/` (k6 via Docker), `scripts/scale_test.py` | stack | **M2: hot path. M6: hot, mixed, soak, chaos, scale (p50/p93/p97/p99)** |
 
 ## Principles
@@ -42,6 +42,12 @@ uv run python -m pytest -m "not integration"  # unit + property: 85 passed, 1 sk
 - `backend/tests/integration/test_transactions_api.py`: create + get; audit row and stored response written in the same transaction; replay (field order, currency case); 409; per-client key scoping and cross-client 404; 401 for missing, unknown and revoked keys; 422 for missing or invalid Idempotency-Key; expired key treated as new + janitor purge; app role cannot UPDATE/DELETE/TRUNCATE audit events, INSERT API clients or run DDL.
 - `backend/tests/concurrency/test_idempotency_race.py`: 50 concurrent identical requests → 50×201 with identical bodies, 49 `Idempotent-Replayed`, 1 transaction row, 1 audit event; 20 concurrent different bodies on one key → 1×201 + 19×409, 1 row.
 - `backend/tests/integration/test_db_readiness.py` now round-trips `0002` too (downgrade to base, upgrade head).
+
+## M8 test inventory
+- `backend/tests/unit/test_rag_m8.py`: every chunk carries its header and a stable `<source_key>#<n>` ID. Fixed windows overlap and cover the text. Recursive keeps paragraphs within 80 words. Semantic splits at the least similar sentence boundary. The dense index is exact cosine. RRF rewards agreement. Documents rank at their best chunk. Answer and judgement parsing: invalid JSON, wrong shape, missing verdicts. Claims citing unretrieved chunks are unsupported and are not sent to the judge. Faithfulness metrics, mock LLM answers for both RAG schemas, and `kb:` policy items in the evidence pack (truncated to 400 characters).
+- `backend/tests/integration/test_chunks.py` (Postgres, deterministic fake embedder and reranker, so no model download): chunk sync is idempotent and re-embeds only edited chunks. All four retrievers run as the app role; the reranker sees the top 20. The lexical kind filter works. The app role cannot update or delete chunks. Faithfulness calls are reserved and settled in `llm_usage` (`case_id` NULL), and an exhausted budget stops the run before a call. Deleting a document deletes its chunks.
+- `backend/tests/integration/test_investigation.py::test_cases_carry_citable_handbook_excerpts`: with the corpus ingested, every case gets 2 `kb:handbook/...` items and a valid summary cites one.
+- CI: `evals.yml` (ingest recursive chunks with embeddings, then the recall gate). The stack job ingests lexical-only (`--no-embed --chunkers none`).
 
 ## M7 test inventory
 - `backend/tests/unit/test_rag.py`: the corpus has 30 handbook sections, 20 glossary entries and 300 case notes (30 per scenario) and is reproducible from its seed; the golden set is pinned to the corpus digest, so any corpus change forces a re-check; the glossary defines every released reason code; no card-number-like digits or email addresses in any document (handbook H-18); malformed handbook/glossary sections are rejected; golden-set validation (wrong corpus, unknown document, both or neither label fields, duplicate IDs); recall@k (capped at k), hit@k, reciprocal rank, miss accounting, percentiles.
