@@ -163,7 +163,7 @@ Acceptance (plan v2): chunker comparison table; recall@6 improvement vs baseline
 - [x] Faithfulness measured with real calls (gpt-5.4-nano, held-out 30): **0.941** for the selected pipeline (unsupported-claim rate 0.059), 0.987 for none/lexical; 0 citations outside the retrieved set
 - [x] Tests: 13 unit (chunkers, RRF, dense index, faithfulness metrics, mock schemas, kb evidence) + 8 integration (chunk sync, 4 retrievers as the app role, kind filter, grants, cascade, ledgered eval calls, kb citations in cases); 251 total pass
 - [x] LLM spend in M8: **$0.038507** (cumulative $0.043673 of $2.00)
-- [ ] CI green
+- [x] CI green (ci run 47302777654, evals run 47302777577)
 
 ## M9 — Analyst dashboard (planned)
 Acceptance (plan v2): analyst end-to-end flow recorded in a demo video.
