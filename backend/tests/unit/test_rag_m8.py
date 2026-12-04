@@ -253,3 +253,49 @@ def test_golden_v2_is_frozen_and_valid() -> None:
         "case_pattern": 16,
         "case_specific": 8,
     }
+
+
+# --- soft routing (ADR-044 step 3) ----------------------------------------------------------
+
+
+def test_router_picks_the_nearest_kind_with_a_confidence() -> None:
+    from ledgerguard.rag.routing import KindRouter
+
+    router = KindRouter.from_descriptions(
+        [[1.0, 0.0], [0.9, 0.1], [0.0, 1.0]],
+        ["handbook", "handbook", "case_note"],
+        temperature=0.05,
+    )
+    route = router.route([1.0, 0.05])
+    assert route.kind == "handbook"
+    assert route.confidence > 0.99
+    symmetric = KindRouter({"handbook": [1.0, 0.0], "case_note": [0.0, 1.0]})
+    assert symmetric.route([1.0, 1.0]).confidence == pytest.approx(0.5)  # equidistant
+
+
+def test_router_boosts_only_when_confident_and_never_drops_hits() -> None:
+    from ledgerguard.rag.routing import KindRouter, Route
+
+    hits = [
+        ChunkHit("handbook/H-01#0", "handbook/H-01", "handbook", "a", 5.0),
+        ChunkHit("case-note/CN-0001#0", "case-note/CN-0001", "case_note", "b", 4.0),
+        ChunkHit("case-note/CN-0002#0", "case-note/CN-0002", "case_note", "c", 1.0),
+    ]
+    router = KindRouter({"handbook": [1.0], "case_note": [1.0]}, threshold=0.8, boost=2.0)
+    boosted = router.apply(Route("case_note", 0.9), hits)
+    assert [h.chunk_id for h in boosted] == [
+        "case-note/CN-0001#0",
+        "handbook/H-01#0",
+        "case-note/CN-0002#0",
+    ]
+    assert boosted[0].score == 6.0
+    assert router.apply(Route("case_note", 0.5), hits) == hits  # not confident: unchanged
+
+
+def test_router_descriptions_cover_every_kind() -> None:
+    from ledgerguard.rag.chunking import KIND_LABEL
+    from ledgerguard.rag.routing import description_items
+
+    texts, kinds = description_items()
+    assert set(kinds) == set(KIND_LABEL)
+    assert len(texts) == len(kinds) == len(set(texts))

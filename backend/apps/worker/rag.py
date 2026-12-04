@@ -95,4 +95,11 @@ async def load_retriever(
         embedder=embedder,
         reranker=reranker,
         candidates=settings.rag_rerank_candidates,
+        routing={
+            "temperature": settings.rag_routing_temperature,
+            "threshold": settings.rag_routing_threshold,
+            "boost": settings.rag_routing_boost,
+        }
+        if settings.rag_routing
+        else None,
     )

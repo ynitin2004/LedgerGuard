@@ -249,6 +249,30 @@ def test_search_reports_stage_timings(db: Database, ingested: int) -> None:
     assert asyncio.run(stages("hybrid_rerank")) == {"embed", "dense", "lexical", "fuse", "rerank"}
 
 
+def test_routed_pipeline_runs_and_reports_the_route_stage(db: Database, ingested: int) -> None:
+    async def run() -> tuple[list[str], set[str]]:
+        engine, uow = factory(db.app_url)
+        try:
+            retriever = await Retriever.load(
+                uow,
+                chunker="recursive",
+                retriever="hybrid_rerank",
+                embedder=FakeEmbedder(),
+                reranker=FakeReranker(),
+                routing={"temperature": 0.02, "threshold": 0.0, "boost": 2.0},
+            )
+            assert retriever.router is not None
+            timings: dict[str, float] = {}
+            hits = await retriever.search("have we seen similar past cases", 6, timings)
+            return [h.chunk_id for h in hits], set(timings)
+        finally:
+            await engine.dispose()
+
+    ids, stages = asyncio.run(run())
+    assert len(ids) == 6
+    assert "route" in stages
+
+
 def test_chunks_carry_their_document_title_weighted_in_search(db: Database, ingested: int) -> None:
     rows = asyncio.run(
         owner_query(

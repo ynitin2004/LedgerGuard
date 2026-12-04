@@ -29,6 +29,7 @@ from ledgerguard.rag.chunking import (
     chunk_corpus,
 )
 from ledgerguard.rag.corpus import SourceDocument
+from ledgerguard.rag.routing import KindRouter, description_items
 from ledgerguard.rag.search import ChunkHit, DenseIndex, reciprocal_rank_fusion
 
 ChunkerName = Literal["none", "fixed", "recursive", "semantic"]
@@ -97,6 +98,7 @@ class Retriever:
         reranker: Reranker | None = None,
         index: DenseIndex | None = None,
         candidates: int = 20,
+        router: KindRouter | None = None,
     ) -> None:
         if retriever != "lexical" and (embedder is None or index is None):
             raise ValueError(f"{retriever} needs an embedder and a dense index")
@@ -109,6 +111,7 @@ class Retriever:
         self._reranker = reranker
         self._index = index
         self._candidates = candidates
+        self.router = router if retriever == "hybrid_rerank" else None  # scores are logits
 
     @classmethod
     async def load(
@@ -120,7 +123,10 @@ class Retriever:
         embedder: Embedder | None = None,
         reranker: Reranker | None = None,
         candidates: int = 20,
+        routing: dict[str, float] | None = None,
     ) -> Retriever:
+        """``routing``: KindRouter parameters (temperature, threshold, boost) to enable soft
+        routing by document kind (hybrid_rerank only); None = off."""
         index = None
         if retriever != "lexical":
             if embedder is None:
@@ -129,6 +135,11 @@ class Retriever:
                 index = DenseIndex(await uow.chunks.load_index(chunker, embedder.model))
             if not len(index):
                 raise ValueError(f"no {embedder.model} embeddings for chunker {chunker!r}: ingest")
+        router = None
+        if routing is not None and retriever == "hybrid_rerank" and embedder is not None:
+            texts, kinds = description_items()
+            vectors = await asyncio.to_thread(lambda: [embedder.embed_query(t) for t in texts])
+            router = KindRouter.from_descriptions(vectors, kinds, **routing)
         return cls(
             uow_factory,
             chunker=chunker,
@@ -137,6 +148,7 @@ class Retriever:
             reranker=reranker,
             index=index,
             candidates=candidates,
+            router=router,
         )
 
     @property
@@ -152,7 +164,7 @@ class Retriever:
         depth = max(limit, self._candidates)
         if self.retriever == "lexical":
             return (await _timed(t, "lexical", self._lexical(query, depth)))[:limit]
-        dense = await self._dense(query, depth, t)
+        vector, dense = await self._dense(query, depth, t)
         if self.retriever == "dense":
             return dense[:limit]
         lexical = await _timed(t, "lexical", self._lexical(query, depth))
@@ -161,13 +173,20 @@ class Retriever:
         t["fuse"] = (time.perf_counter() - start) * 1000
         if self.retriever == "hybrid":
             return fused[:limit]
-        return (await _timed(t, "rerank", self._rerank(query, fused[: self._candidates])))[:limit]
+        ranked = await _timed(t, "rerank", self._rerank(query, fused[: self._candidates]))
+        if self.router is not None:
+            start = time.perf_counter()
+            ranked = self.router.apply(self.router.route(vector), ranked)
+            t["route"] = (time.perf_counter() - start) * 1000
+        return ranked[:limit]
 
     async def _lexical(self, query: str, k: int) -> list[ChunkHit]:
         async with self._uow_factory() as uow:
             return await uow.chunks.search(query, chunker=self.chunker, k=k)
 
-    async def _dense(self, query: str, k: int, timings: dict[str, float]) -> list[ChunkHit]:
+    async def _dense(
+        self, query: str, k: int, timings: dict[str, float]
+    ) -> tuple[list[float], list[ChunkHit]]:
         if self._embedder is None or self._index is None:
             raise RuntimeError("dense search needs an embedder and an index")
         vector = await _timed(
@@ -176,7 +195,7 @@ class Retriever:
         start = time.perf_counter()
         hits = self._index.search(vector, k)
         timings["dense"] = (time.perf_counter() - start) * 1000
-        return hits
+        return vector, hits
 
     async def _rerank(self, query: str, hits: list[ChunkHit]) -> list[ChunkHit]:
         if self._reranker is None:

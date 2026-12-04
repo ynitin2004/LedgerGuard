@@ -94,6 +94,12 @@ class Settings(BaseSettings):
     rag_model_threads: int | None = Field(default=2, ge=1)
     rag_rerank_candidates: int = Field(default=15, ge=1, le=100)  # fused chunks the reranker scores
     # The shipped pipeline (chosen on the dev split of the golden set, ADR-041).
+    # Soft routing by document kind (ADR-044 step 3). Tuned on golden v1 only: the centre of
+    # the grid region where no category lost recall or MRR (evals/results/m81-routing-grid).
+    rag_routing: bool = True
+    rag_routing_temperature: float = Field(default=0.02, gt=0)
+    rag_routing_threshold: float = Field(default=0.8, ge=0, le=1)
+    rag_routing_boost: float = Field(default=2.0, ge=0)
     rag_chunker: Literal["none", "fixed", "recursive", "semantic"] = "recursive"
     rag_retriever: Literal["lexical", "dense", "hybrid", "hybrid_rerank"] = "hybrid_rerank"
 
