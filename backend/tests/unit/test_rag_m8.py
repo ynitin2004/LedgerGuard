@@ -25,6 +25,7 @@ from ledgerguard.rag.answer import (
     GradedAnswer,
     InvalidOutputError,
     answer_message,
+    chunk_context,
     faithfulness_metrics,
     grade,
     judge_message,
@@ -194,7 +195,7 @@ def test_faithfulness_metrics() -> None:
 
 def test_mock_llm_answers_the_rag_schemas() -> None:
     llm = MockLLMClient()
-    user = answer_message("q?", [hit("a#0"), hit("b#0")])
+    user = answer_message("q?", chunk_context([hit("a#0"), hit("b#0")]))
     raw = asyncio.run(
         llm.complete(system="s", user=user, json_schema=ANSWER_SCHEMA, max_output_tokens=10)
     ).text
@@ -299,3 +300,13 @@ def test_router_descriptions_cover_every_kind() -> None:
     texts, kinds = description_items()
     assert set(kinds) == set(KIND_LABEL)
     assert len(texts) == len(kinds) == len(set(texts))
+
+
+def test_parent_context_gives_each_parent_document_once_in_rank_order() -> None:
+    from ledgerguard.rag.answer import parent_context
+
+    hits = [hit("b#2", "b"), hit("a#0", "a"), hit("b#0", "b"), hit("zzz#0", "zzz")]
+    items = parent_context(hits, {"a": "doc A", "b": "x" * 2000}, max_chars=100)
+    assert [i.id for i in items] == ["b", "a"]  # unknown parents are skipped
+    assert items[0].text == "x" * 100
+    assert items[1].text == "doc A"

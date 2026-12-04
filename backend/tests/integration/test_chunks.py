@@ -30,6 +30,7 @@ from ledgerguard.infrastructure.db.engine import create_session_factory
 from ledgerguard.infrastructure.db.uow import SqlAlchemyUnitOfWorkFactory
 from ledgerguard.infrastructure.llm import MockLLMClient
 from ledgerguard.infrastructure.rag_assets import load_corpus
+from ledgerguard.rag.answer import chunk_context
 from ledgerguard.rag.chunking import RecursiveChunker
 from ledgerguard.rag.corpus import SourceDocument
 from tests.pg import Database, migrated_database, owner_query
@@ -187,7 +188,7 @@ def test_faithfulness_calls_go_through_the_ledger(db: Database, ingested: int) -
         engine, uow = factory(db.app_url)
         try:
             retriever = await Retriever.load(uow, chunker="recursive", retriever="lexical")
-            context = await retriever.search("card testing attack", 6)
+            context = chunk_context(await retriever.search("card testing attack", 6))
             free = LedgerConfig(2.0, 0.25, 0.0, 0.0)
             graded = await evaluate_answer(
                 LedgeredLLM(uow, MockLLMClient(), free), "Q02", "card testing?", context
