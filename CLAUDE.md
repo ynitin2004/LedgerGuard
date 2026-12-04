@@ -20,7 +20,12 @@ The first PC had tools blocked or missing. On a new PC, before any milestone wor
 4. Verify: `uv sync`, `cp .env.example .env` (`dev.ps1 up` does this), `up`, `migrate`, `register-model`, `lint`, `typecheck`,
    `test`. All must pass. Then `curl http://127.0.0.1:8000/readyz` with the API running should return `"status":"ready"`.
 5. Set the git identity repo-locally: `user.name=ynitin2004`, `user.email=ynitin2004@users.noreply.github.com`.
-6. When steps 1–5 pass, **delete this section** from CLAUDE.md and the matching line in AGENTS.md. Commit as
+6. **Carry over what git doesn't hold.** Read `docs/handoff/README.md` first.
+   - **LLM spend:** `uv run --directory backend python scripts/import_llm_ledger.py`. Without this the $2 budget restarts at $0. `python -m apps.worker llm-spend` must then show $0.183083.
+   - **Retrieval corpus:** `dev.ps1 ingest-corpus`, then `dev.ps1 eval-rag`, which must pass.
+   - **Retrieval service:** `dev.ps1 rag-up`, then `curl http://127.0.0.1:8002/readyz` must return ready.
+   - **Memory:** save the "Standing rules" from the handoff note into your own memory.
+7. When steps 1–6 pass, **delete this section** from CLAUDE.md, the matching line in AGENTS.md and `docs/handoff/`. Commit as
    `chore: complete one-time machine setup`.
 
 ## Identity
@@ -98,6 +103,7 @@ uv run --directory backend python scripts/eval_faithfulness.py   # faithfulness 
 uv run --directory backend python scripts/bootstrap_intervals.py <result.json...>       # 95 % bootstrap intervals
 uv run --directory backend python scripts/sample_claims_for_review.py score             # judge vs human labels
 uv run --directory backend python -m apps.worker llm-spend          # cumulative LLM spend (budget: $2 total)
+uv run --directory backend python scripts/import_llm_ledger.py      # import docs/handoff/llm_usage.csv (new machine; --export FILE to write)
 uv run --directory backend python scripts/demo_investigation.py      # M4 demo; --real uses OpenAI (costs money)
 uv run --directory backend python scripts/mint_dev_jwt.py --role analyst --tenant-id <uuid>   # dev analyst token
 uv run --directory backend python scripts/webhook_receiver.py --secret <whsec_...>         # webhook stub :9009

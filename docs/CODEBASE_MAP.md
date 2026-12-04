@@ -37,7 +37,7 @@ LedgerGuard/
 │   ├── evals/                    golden_v1.yaml (60 questions), baseline.json (CI gate) + results/ (eval reports, JSON)
 │   ├── scripts/                  admin tools: create client, seed data, train/register model, replay check,
 │   │                             ingest_corpus.py + eval_retrieval.py (M7), eval_rag.py + eval_faithfulness.py (M8),
-│   │                             bench_rag_service.py, bootstrap_intervals.py, sample_claims_for_review.py (M8.1)
+│   │                             bench_rag_service.py, bootstrap_intervals.py, sample_claims_for_review.py (M8.1), import_llm_ledger.py (carry the LLM ledger to a new machine)
 │   └── tests/                    unit/, integration/ (real Postgres/Redis/Redpanda), concurrency/
 ├── frontend/                     Next.js analyst dashboard (M9, not created yet)
 ├── infra/                        Dockerfiles + config: Postgres, OTel, Prometheus (+ alert rules),
