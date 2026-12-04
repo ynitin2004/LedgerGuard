@@ -107,7 +107,7 @@ All ports bind to 127.0.0.1. Every service has a healthcheck except the distrole
 ## Retrieval service (M8.1, ADR-044)
 `apps/rag_service` is an internal FastAPI process built from the retrieval image (`infra/rag/Dockerfile`). The image has the `rag` dependency group and the embedding and reranker models baked in. It starts with compose profile `rag`, publishes only on 127.0.0.1:8002, and is limited to 4 CPUs.
 
-**Startup.** The service loads the models and the dense index once at start-up (about 0.86 s), then runs one warm-up search. `/readyz` reports ready only after both are done.
+**Startup.** The service loads the models and the dense index once at start-up and runs one warm-up search. All of that takes about 0.86 s, and `/readyz` reports ready only when it is finished.
 
 **Endpoints.** `POST /v1/retrieve` returns ranked chunks and the time each stage took.
 

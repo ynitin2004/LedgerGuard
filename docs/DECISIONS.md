@@ -380,4 +380,4 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 - MRR meets its target by less than its own interval width; it should be read as "about 0.93".
 - A judge that passes every claim needs a human check. The 40-claim review sheet is in `backend/evals/human_review/`. It holds all 9 claims the judge rejected during tuning and 31 random accepted ones, with the verdicts hidden. Until it is labelled, faithfulness counts as "judge-reported".
 - The frozen M8 pipeline's faithfulness was not re-run on v2 with the mini judge, to stay within the $0.30 budget. The v1 dev comparison above stands in for it.
-- **LLM spend in M8.1: $0.139410** of the $0.30 allowed (cumulative $0.183083 of $2.00). All of it fell on 2026-12-04 and stayed under the $0.25 daily cap ($0.177917 that day), so no second day was needed.
+- **LLM spend in M8.1: $0.139410** of the $0.30 allowed (cumulative $0.183083 of $2.00). All of it fell on 2026-12-04 and stayed under the $0.25 daily cap ($0.177918 that day), so no second day was needed.

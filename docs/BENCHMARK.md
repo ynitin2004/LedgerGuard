@@ -43,7 +43,7 @@ Every hot-path run reports **p50, p93, p97 and p99** (plus p90/p95/max), on ever
 | MRR | 0.901 | 0.831–0.958 | **0.930** | 0.869–0.981 | ≥ 0.93 ✅ (by 0.0002) |
 | hit@6 | 0.967 | 0.917–1.000 | 0.967 | 0.917–1.000 | ≥ 0.97 ❌ (58 of 60) |
 | Misses (vocabulary mismatch / other kind in top 6) | 12 (5 / 11) | | **8 (4 / 7)** | | |
-| Faithfulness, gpt-5.4-mini judge | not run | | **1.000** (143 claims) | 1.000–1.000 | ≥ 0.97 ✅ (judge not yet human-checked) |
+| Faithfulness, gpt-5.4-mini judge | not run | | **1.000** (143 claims) | 1.000–1.000 (the bootstrap can't go lower when no claim failed; by the rule of three, at most about 2.1 % of claims are unsupported) | ≥ 0.97 ✅ (judge not yet human-checked) |
 
 | Category, Golden v2 | Questions | Frozen M8: recall / hit / MRR | M8.1: recall / hit / MRR |
 |---|---|---|---|
@@ -52,7 +52,7 @@ Every hot-path run reports **p50, p93, p97 and p99** (plus p90/p95/max), on ever
 | Past cases by pattern | 16 | 0.896 / 1.00 / 0.828 | 0.938 / 1.00 / 0.896 |
 | One specific case | 8 | 1.000 / 1.00 / 1.000 | 1.000 / 1.00 / 1.000 |
 
-**Latency, warm (ms).** The first row and the last two are 600 requests each; the thread scans are 120 each.
+**Latency, warm (ms).** The three thread-scan rows (1, 2 and 4 threads) are 120 requests each. Every other row is 600 requests.
 
 | Run | p50 | p93 | p97 | **p99** | max |
 |---|---|---|---|---|---|
@@ -76,7 +76,7 @@ Server-side stage times, v2 service run, p50 / p99 (ms):
 Lexical-only search in the same container has p99 9.5 ms.
 
 **Cold start.** Measured with `scripts/rag_cold_start.sh` (`m81-service-cold-start-linux.json`, 3 runs).
-- Loading the models and index inside the service took 850–875 ms.
+- Inside the service, start-up took 850–875 ms. That covers the DB engine, loading the models and the index, and the warm-up search.
 - From container start to healthy took 3.3 s. That is an upper bound, because it includes compose and the 2 s healthcheck interval.
 - For comparison, M8 as shipped took 6.2 s just to load its models in the same container.
 

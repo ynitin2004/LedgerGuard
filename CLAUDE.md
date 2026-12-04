@@ -92,7 +92,8 @@ uv sync --directory backend                # install locked deps into backend/.v
 ./scripts/dev.ps1 eval-rag-matrix          # 16 chunker x retriever configs -> evals/results/m8-matrix.json
 uv run --directory backend python scripts/eval_faithfulness.py   # faithfulness (mock $0; real: LG_LLM_PROVIDER=openai + --judge-model/--judge-price-in/out, ~$0.06 per 60 questions)
 ./scripts/dev.ps1 rag-up                   # M8.1 retrieval service (models loaded once) on 127.0.0.1:8002
-./scripts/dev.ps1 rag-bench                # service latency over HTTP, p50/p93/p97/p99 (needs rag-up)
+./scripts/dev.ps1 rag-bench                # service latency over HTTP on golden v1, p50/p93/p97/p99 (needs rag-up);
+                                           # other sets: docker compose --profile rag run --rm rag-bench /opt/venv/bin/python scripts/bench_rag_service.py --url http://rag:8000 --golden evals/golden_v2.yaml --out evals/results/FILE.json
 ./scripts/dev.ps1 rag-cold-start           # service cold start, 3 runs
 uv run --directory backend python scripts/bootstrap_intervals.py <result.json...>       # 95 % bootstrap intervals
 uv run --directory backend python scripts/sample_claims_for_review.py score             # judge vs human labels

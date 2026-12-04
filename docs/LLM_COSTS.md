@@ -2,7 +2,7 @@
 
 **Budget: $2.00 for the entire project** (user decision, 2026-12-03), enforced in code (ADR-035): every call reserves its worst-case cost in Postgres (`llm_usage`) before it is sent, under a lock, against the $2.00 all-time cap and a $0.25 per-day cap. Tests and CI use the mock LLM and cost $0.
 
-Numbers below come from the `llm_usage` table (`python -m apps.worker llm-spend`), priced at gpt-5.4-nano's published rates of $0.20 / $1.25 per 1M input / output tokens ([OpenAI model page](https://developers.openai.com/docs/models/gpt-5.4-nano)). The OpenAI billing dashboard is the final word; this ledger is designed to over-estimate rather than under-estimate.
+Numbers below come from the `llm_usage` table (`python -m apps.worker llm-spend`), priced at each model's published rates: gpt-5.4-nano $0.20 / $1.25 and, for the M8.1 judge only, gpt-5.4-mini $0.75 / $4.50 per 1M input / output tokens ([OpenAI model page](https://developers.openai.com/docs/models/gpt-5.4-nano)). The OpenAI billing dashboard is the final word; this ledger is designed to over-estimate rather than under-estimate.
 
 ## Per phase
 | Phase | LLM cost | Cumulative | Remaining |
@@ -47,7 +47,7 @@ The user approved $0.30 for the phase (ADR-044). Each run had its own cap, enfor
 | Judge, `rag-judge-v1` (60 tuning + 60 final) | gpt-5.4-mini | 120 | 63,937 / 11,285 | $0.098735 | exact |
 | **Total** | | 240 | 168,274 / 27,131 | **$0.139410** | |
 
-Spend on 2026-12-04 (M8 + M8.1) was $0.177917, under the $0.25 daily cap.
+Spend on 2026-12-04 (M8 + M8.1) was $0.177918, under the $0.25 daily cap.
 
 **Unit cost (inv-v3):** about 750–925 input and 210–350 output tokens per case → **≈ $0.0004–0.0006 per case**, so the remaining budget covers roughly 3,000–4,500 investigations.
 
