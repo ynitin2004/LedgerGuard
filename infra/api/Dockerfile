@@ -3,7 +3,7 @@
 # (non-root, hardened, built in CI) is M10. Build context: repository root; the image's
 # /app mirrors backend/.
 FROM ghcr.io/astral-sh/uv:0.11.29 AS uv
-FROM python:3.12.10-slim-bookworm
+FROM python:3.15.2-slim-bookworm
 COPY --from=uv /uv /usr/local/bin/
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
     UV_COMPILE_BYTECODE=1 PYTHONUNBUFFERED=1
