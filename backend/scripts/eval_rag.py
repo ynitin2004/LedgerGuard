@@ -44,7 +44,7 @@ DEPTH = 30  # chunks fetched per question before rolling up to documents
 
 
 def _split(question_id: str) -> str:
-    return "dev" if int(question_id.lstrip("Q")) % 2 else "test"
+    return "dev" if int(question_id.lstrip("QV")) % 2 else "test"
 
 
 async def _evaluate(
