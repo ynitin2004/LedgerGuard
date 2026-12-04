@@ -1,0 +1,1758 @@
+{
+  "date": "2026-12-04T08:10:44+00:00",
+  "git_commit": "541ebe1",
+  "postgres": "16.10 (Debian 16.10-1.pgdg12+1)",
+  "corpus_version": "1.0",
+  "corpus_sha256": "2cadd6e25bf0fc26189cbed54da26a4b06df28e876af4965b80e0e6d3bb770e7",
+  "documents": 350,
+  "golden_set": "golden_v1.yaml (version 1.0, 60 questions)",
+  "k": 6,
+  "latency_repeat": 50,
+  "modes": {
+    "and": {
+      "summary": {
+        "questions": 60,
+        "recall": 0.1417,
+        "hit": 0.15,
+        "mrr": 0.15,
+        "by_group": {
+          "case_pattern": {
+            "questions": 16,
+            "recall": 0.0,
+            "hit": 0.0,
+            "mrr": 0.0
+          },
+          "case_specific": {
+            "questions": 8,
+            "recall": 0.625,
+            "hit": 0.625,
+            "mrr": 0.625
+          },
+          "definition": {
+            "questions": 11,
+            "recall": 0.2273,
+            "hit": 0.2727,
+            "mrr": 0.2727
+          },
+          "policy": {
+            "questions": 25,
+            "recall": 0.04,
+            "hit": 0.04,
+            "mrr": 0.04
+          }
+        },
+        "misses": 52,
+        "vocabulary_mismatch_misses": 7,
+        "other_kind_misses": 1,
+        "low_overlap_questions": 7
+      },
+      "latency_ms": {
+        "samples": 3000,
+        "p50": 0.504,
+        "p93": 0.768,
+        "p97": 1.08,
+        "p99": 1.488,
+        "max": 3.532
+      },
+      "questions": [
+        {
+          "id": "Q01",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.75,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q02",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.8,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q03",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.6,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q04",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.4444,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q05",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.75,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q06",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.25,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q07",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.75,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q08",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.8,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q09",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.75,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q10",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.8571,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q11",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.3333,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q12",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.4,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q13",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.6667,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q14",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.6667,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q15",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.5,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q16",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.5714,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q17",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.5714,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q18",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.625,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q19",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.8,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q20",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.75,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q21",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": false,
+          "top": [
+            "handbook/H-30"
+          ]
+        },
+        {
+          "id": "Q22",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.8571,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q23",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.7778,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q24",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.4444,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q25",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.6667,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q26",
+          "group": "definition",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.6667,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q27",
+          "group": "definition",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.75,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q28",
+          "group": "definition",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": true,
+          "top": [
+            "glossary/customer-token",
+            "case-note/CN-0197",
+            "case-note/CN-0013",
+            "case-note/CN-0212",
+            "case-note/CN-0289",
+            "handbook/H-05"
+          ]
+        },
+        {
+          "id": "Q29",
+          "group": "definition",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.75,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q30",
+          "group": "definition",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.6667,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q31",
+          "group": "definition",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.8333,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q32",
+          "group": "definition",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": false,
+          "top": [
+            "glossary/idempotency-key"
+          ]
+        },
+        {
+          "id": "Q33",
+          "group": "definition",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.8333,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q34",
+          "group": "definition",
+          "recall": 0.5,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": true,
+          "top": [
+            "glossary/category-shift",
+            "case-note/CN-0011",
+            "case-note/CN-0013",
+            "case-note/CN-0028",
+            "case-note/CN-0037",
+            "case-note/CN-0038"
+          ]
+        },
+        {
+          "id": "Q35",
+          "group": "definition",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.6667,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q36",
+          "group": "definition",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.8,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q37",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.375,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q38",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.5,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q39",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.5,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q40",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.5,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q41",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.7143,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q42",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.8571,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q43",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.625,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q44",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.6,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q45",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.7778,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q46",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.625,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q47",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.6667,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q48",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.5714,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q49",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.875,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q50",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.4,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q51",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.7143,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q52",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.8,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q53",
+          "group": "case_specific",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.8,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q54",
+          "group": "case_specific",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": false,
+          "top": [
+            "case-note/CN-0043"
+          ]
+        },
+        {
+          "id": "Q55",
+          "group": "case_specific",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.6,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q56",
+          "group": "case_specific",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": false,
+          "top": [
+            "case-note/CN-0003"
+          ]
+        },
+        {
+          "id": "Q57",
+          "group": "case_specific",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": false,
+          "top": [
+            "case-note/CN-0054"
+          ]
+        },
+        {
+          "id": "Q58",
+          "group": "case_specific",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.8,
+          "other_kind_in_top": false,
+          "top": []
+        },
+        {
+          "id": "Q59",
+          "group": "case_specific",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": false,
+          "top": [
+            "case-note/CN-0016"
+          ]
+        },
+        {
+          "id": "Q60",
+          "group": "case_specific",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": false,
+          "top": [
+            "case-note/CN-0005"
+          ]
+        }
+      ]
+    },
+    "or": {
+      "summary": {
+        "questions": 60,
+        "recall": 0.8,
+        "hit": 0.9333,
+        "mrr": 0.8122,
+        "by_group": {
+          "case_pattern": {
+            "questions": 16,
+            "recall": 0.6042,
+            "hit": 0.875,
+            "mrr": 0.6396
+          },
+          "case_specific": {
+            "questions": 8,
+            "recall": 1.0,
+            "hit": 1.0,
+            "mrr": 1.0
+          },
+          "definition": {
+            "questions": 11,
+            "recall": 1.0,
+            "hit": 1.0,
+            "mrr": 0.9545
+          },
+          "policy": {
+            "questions": 25,
+            "recall": 0.7733,
+            "hit": 0.92,
+            "mrr": 0.8
+          }
+        },
+        "misses": 22,
+        "vocabulary_mismatch_misses": 5,
+        "other_kind_misses": 20,
+        "low_overlap_questions": 7
+      },
+      "latency_ms": {
+        "samples": 3000,
+        "p50": 2.881,
+        "p93": 6.734,
+        "p97": 7.407,
+        "p99": 9.131,
+        "max": 11.049
+      },
+      "questions": [
+        {
+          "id": "Q01",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.75,
+          "other_kind_in_top": false,
+          "top": [
+            "handbook/H-03",
+            "handbook/H-30",
+            "handbook/H-07",
+            "handbook/H-17",
+            "handbook/H-18",
+            "handbook/H-10"
+          ]
+        },
+        {
+          "id": "Q02",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.8,
+          "other_kind_in_top": false,
+          "top": [
+            "handbook/H-16",
+            "handbook/H-22",
+            "handbook/H-01",
+            "handbook/H-02",
+            "glossary/override",
+            "glossary/policy-version"
+          ]
+        },
+        {
+          "id": "Q03",
+          "group": "policy",
+          "recall": 0.3333,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.6,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-04",
+            "case-note/CN-0163",
+            "case-note/CN-0167",
+            "case-note/CN-0257",
+            "case-note/CN-0007",
+            "case-note/CN-0031"
+          ]
+        },
+        {
+          "id": "Q04",
+          "group": "policy",
+          "recall": 0.5,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.4444,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-10",
+            "handbook/H-07",
+            "case-note/CN-0050",
+            "case-note/CN-0186",
+            "case-note/CN-0271",
+            "handbook/H-05"
+          ]
+        },
+        {
+          "id": "Q05",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.75,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-11",
+            "handbook/H-26",
+            "case-note/CN-0081",
+            "glossary/account-takeover",
+            "case-note/CN-0055",
+            "case-note/CN-0136"
+          ]
+        },
+        {
+          "id": "Q06",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.25,
+          "other_kind_in_top": true,
+          "top": [
+            "case-note/CN-0131",
+            "handbook/H-26",
+            "case-note/CN-0016",
+            "case-note/CN-0078",
+            "case-note/CN-0087",
+            "case-note/CN-0130"
+          ]
+        },
+        {
+          "id": "Q07",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 0.5,
+          "overlap": 0.75,
+          "other_kind_in_top": false,
+          "top": [
+            "handbook/H-30",
+            "handbook/H-17",
+            "handbook/H-03",
+            "handbook/H-20",
+            "handbook/H-18",
+            "handbook/H-19"
+          ]
+        },
+        {
+          "id": "Q08",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.8,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-18",
+            "handbook/H-26",
+            "handbook/H-17",
+            "handbook/H-30",
+            "case-note/CN-0055",
+            "case-note/CN-0081"
+          ]
+        },
+        {
+          "id": "Q09",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.75,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-19",
+            "glossary/evidence-id",
+            "case-note/CN-0019",
+            "case-note/CN-0020",
+            "case-note/CN-0024",
+            "case-note/CN-0044"
+          ]
+        },
+        {
+          "id": "Q10",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.8571,
+          "other_kind_in_top": false,
+          "top": [
+            "handbook/H-20",
+            "handbook/H-07",
+            "handbook/H-12",
+            "handbook/H-21",
+            "handbook/H-25",
+            "handbook/H-17"
+          ]
+        },
+        {
+          "id": "Q11",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 0.3333,
+          "overlap": 0.3333,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-07",
+            "handbook/H-10",
+            "handbook/H-21",
+            "handbook/H-25",
+            "glossary/new-merchant",
+            "case-note/CN-0186"
+          ]
+        },
+        {
+          "id": "Q12",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.4,
+          "other_kind_in_top": false,
+          "top": [
+            "handbook/H-15",
+            "handbook/H-07",
+            "handbook/H-08",
+            "handbook/H-21",
+            "glossary/merchant-category-code-mcc",
+            "handbook/H-25"
+          ]
+        },
+        {
+          "id": "Q13",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.6667,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-14",
+            "case-note/CN-0094",
+            "case-note/CN-0117",
+            "case-note/CN-0156",
+            "case-note/CN-0166",
+            "case-note/CN-0033"
+          ]
+        },
+        {
+          "id": "Q14",
+          "group": "policy",
+          "recall": 0.5,
+          "hit": 1.0,
+          "rr": 0.3333,
+          "overlap": 0.6667,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-16",
+            "handbook/H-02",
+            "handbook/H-05",
+            "handbook/H-22",
+            "glossary/override",
+            "glossary/policy-version"
+          ]
+        },
+        {
+          "id": "Q15",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.5,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-24",
+            "handbook/H-16",
+            "handbook/H-28",
+            "case-note/CN-0004",
+            "case-note/CN-0024",
+            "case-note/CN-0032"
+          ]
+        },
+        {
+          "id": "Q16",
+          "group": "policy",
+          "recall": 0.5,
+          "hit": 1.0,
+          "rr": 0.5,
+          "overlap": 0.5714,
+          "other_kind_in_top": false,
+          "top": [
+            "handbook/H-07",
+            "handbook/H-25",
+            "handbook/H-04",
+            "handbook/H-27",
+            "handbook/H-08",
+            "glossary/new-merchant"
+          ]
+        },
+        {
+          "id": "Q17",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.5714,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-26",
+            "handbook/H-07",
+            "handbook/H-11",
+            "handbook/H-08",
+            "case-note/CN-0011",
+            "case-note/CN-0081"
+          ]
+        },
+        {
+          "id": "Q18",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.625,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-27",
+            "case-note/CN-0059",
+            "case-note/CN-0112",
+            "case-note/CN-0170",
+            "case-note/CN-0233",
+            "case-note/CN-0247"
+          ]
+        },
+        {
+          "id": "Q19",
+          "group": "policy",
+          "recall": 0.5,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.8,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-28",
+            "handbook/H-12",
+            "case-note/CN-0270",
+            "case-note/CN-0016",
+            "case-note/CN-0042",
+            "case-note/CN-0071"
+          ]
+        },
+        {
+          "id": "Q20",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.75,
+          "other_kind_in_top": false,
+          "top": [
+            "handbook/H-29",
+            "handbook/H-30",
+            "handbook/H-18",
+            "handbook/H-03",
+            "handbook/H-19",
+            "handbook/H-17"
+          ]
+        },
+        {
+          "id": "Q21",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": false,
+          "top": [
+            "handbook/H-30",
+            "handbook/H-03",
+            "handbook/H-17",
+            "handbook/H-18",
+            "handbook/H-19",
+            "handbook/H-20"
+          ]
+        },
+        {
+          "id": "Q22",
+          "group": "policy",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.8571,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-05",
+            "handbook/H-01",
+            "handbook/H-09",
+            "handbook/H-02",
+            "glossary/velocity-5m",
+            "handbook/H-10"
+          ]
+        },
+        {
+          "id": "Q23",
+          "group": "policy",
+          "recall": 0.5,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.7778,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-09",
+            "handbook/H-02",
+            "handbook/H-28",
+            "handbook/H-10",
+            "case-note/CN-0015",
+            "case-note/CN-0023"
+          ]
+        },
+        {
+          "id": "Q24",
+          "group": "policy",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.4444,
+          "other_kind_in_top": true,
+          "top": [
+            "case-note/CN-0024",
+            "case-note/CN-0044",
+            "case-note/CN-0070",
+            "case-note/CN-0131",
+            "case-note/CN-0142",
+            "case-note/CN-0150"
+          ]
+        },
+        {
+          "id": "Q25",
+          "group": "policy",
+          "recall": 0.5,
+          "hit": 1.0,
+          "rr": 0.3333,
+          "overlap": 0.6667,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-01",
+            "handbook/H-09",
+            "handbook/H-02",
+            "handbook/H-03",
+            "handbook/H-05",
+            "case-note/CN-0005"
+          ]
+        },
+        {
+          "id": "Q26",
+          "group": "definition",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.6667,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-05",
+            "glossary/velocity-1h",
+            "glossary/velocity-5m",
+            "case-note/CN-0015",
+            "case-note/CN-0021",
+            "case-note/CN-0023"
+          ]
+        },
+        {
+          "id": "Q27",
+          "group": "definition",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.75,
+          "other_kind_in_top": false,
+          "top": [
+            "glossary/combined-score",
+            "handbook/H-02",
+            "glossary/policy-version",
+            "handbook/H-01",
+            "glossary/new-merchant",
+            "handbook/H-06"
+          ]
+        },
+        {
+          "id": "Q28",
+          "group": "definition",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": true,
+          "top": [
+            "glossary/customer-token",
+            "handbook/H-26",
+            "case-note/CN-0081",
+            "handbook/H-14",
+            "case-note/CN-0009",
+            "case-note/CN-0011"
+          ]
+        },
+        {
+          "id": "Q29",
+          "group": "definition",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 0.5,
+          "overlap": 0.75,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-07",
+            "glossary/merchant-category-code-mcc",
+            "handbook/H-21",
+            "handbook/H-15",
+            "handbook/H-25",
+            "case-note/CN-0190"
+          ]
+        },
+        {
+          "id": "Q30",
+          "group": "definition",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.6667,
+          "other_kind_in_top": true,
+          "top": [
+            "glossary/evidence-id",
+            "handbook/H-19",
+            "handbook/H-01",
+            "handbook/H-08",
+            "handbook/H-12",
+            "case-note/CN-0008"
+          ]
+        },
+        {
+          "id": "Q31",
+          "group": "definition",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.8333,
+          "other_kind_in_top": false,
+          "top": [
+            "glossary/policy-version",
+            "handbook/H-02",
+            "handbook/H-22",
+            "glossary/combined-score",
+            "handbook/H-06",
+            "handbook/H-09"
+          ]
+        },
+        {
+          "id": "Q32",
+          "group": "definition",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": true,
+          "top": [
+            "glossary/idempotency-key",
+            "handbook/H-07",
+            "handbook/H-21",
+            "handbook/H-25",
+            "case-note/CN-0190",
+            "case-note/CN-0230"
+          ]
+        },
+        {
+          "id": "Q33",
+          "group": "definition",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.8333,
+          "other_kind_in_top": false,
+          "top": [
+            "handbook/H-06",
+            "glossary/amount-zscore",
+            "glossary/combined-score",
+            "glossary/new-merchant",
+            "handbook/H-07",
+            "glossary/high-amount-abs"
+          ]
+        },
+        {
+          "id": "Q34",
+          "group": "definition",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-08",
+            "glossary/category-shift",
+            "handbook/H-15",
+            "handbook/H-30",
+            "case-note/CN-0011",
+            "case-note/CN-0013"
+          ]
+        },
+        {
+          "id": "Q35",
+          "group": "definition",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.6667,
+          "other_kind_in_top": true,
+          "top": [
+            "glossary/false-positive",
+            "handbook/H-14",
+            "case-note/CN-0054",
+            "case-note/CN-0060",
+            "case-note/CN-0064",
+            "case-note/CN-0075"
+          ]
+        },
+        {
+          "id": "Q36",
+          "group": "definition",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.8,
+          "other_kind_in_top": false,
+          "top": [
+            "handbook/H-07",
+            "glossary/new-merchant",
+            "handbook/H-25",
+            "glossary/merchant-category-code-mcc",
+            "handbook/H-16",
+            "handbook/H-21"
+          ]
+        },
+        {
+          "id": "Q37",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.375,
+          "other_kind_in_top": true,
+          "top": [
+            "case-note/CN-0109",
+            "handbook/H-10",
+            "handbook/H-01",
+            "handbook/H-02",
+            "handbook/H-28",
+            "handbook/H-14"
+          ]
+        },
+        {
+          "id": "Q38",
+          "group": "case_pattern",
+          "recall": 0.5,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.5,
+          "other_kind_in_top": false,
+          "top": [
+            "case-note/CN-0021",
+            "case-note/CN-0066",
+            "case-note/CN-0127",
+            "case-note/CN-0152",
+            "case-note/CN-0173",
+            "case-note/CN-0179"
+          ]
+        },
+        {
+          "id": "Q39",
+          "group": "case_pattern",
+          "recall": 0.5,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.5,
+          "other_kind_in_top": true,
+          "top": [
+            "case-note/CN-0081",
+            "case-note/CN-0136",
+            "case-note/CN-0270",
+            "case-note/CN-0009",
+            "handbook/H-18",
+            "case-note/CN-0074"
+          ]
+        },
+        {
+          "id": "Q40",
+          "group": "case_pattern",
+          "recall": 0.1667,
+          "hit": 1.0,
+          "rr": 0.2,
+          "overlap": 0.5,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-28",
+            "handbook/H-03",
+            "handbook/H-12",
+            "handbook/H-18",
+            "case-note/CN-0270",
+            "handbook/H-19"
+          ]
+        },
+        {
+          "id": "Q41",
+          "group": "case_pattern",
+          "recall": 0.6667,
+          "hit": 1.0,
+          "rr": 0.3333,
+          "overlap": 0.7143,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-13",
+            "handbook/H-18",
+            "case-note/CN-0004",
+            "case-note/CN-0068",
+            "case-note/CN-0077",
+            "case-note/CN-0090"
+          ]
+        },
+        {
+          "id": "Q42",
+          "group": "case_pattern",
+          "recall": 0.8333,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.8571,
+          "other_kind_in_top": true,
+          "top": [
+            "case-note/CN-0050",
+            "case-note/CN-0186",
+            "case-note/CN-0271",
+            "handbook/H-10",
+            "case-note/CN-0045",
+            "case-note/CN-0053"
+          ]
+        },
+        {
+          "id": "Q43",
+          "group": "case_pattern",
+          "recall": 0.8333,
+          "hit": 1.0,
+          "rr": 0.5,
+          "overlap": 0.625,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-09",
+            "case-note/CN-0007",
+            "case-note/CN-0018",
+            "case-note/CN-0036",
+            "case-note/CN-0065",
+            "case-note/CN-0089"
+          ]
+        },
+        {
+          "id": "Q44",
+          "group": "case_pattern",
+          "recall": 0.3333,
+          "hit": 1.0,
+          "rr": 0.2,
+          "overlap": 0.6,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-17",
+            "handbook/H-07",
+            "handbook/H-21",
+            "handbook/H-25",
+            "case-note/CN-0230",
+            "case-note/CN-0238"
+          ]
+        },
+        {
+          "id": "Q45",
+          "group": "case_pattern",
+          "recall": 0.8333,
+          "hit": 1.0,
+          "rr": 0.5,
+          "overlap": 0.7778,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-27",
+            "case-note/CN-0059",
+            "case-note/CN-0170",
+            "case-note/CN-0258",
+            "case-note/CN-0272",
+            "case-note/CN-0002"
+          ]
+        },
+        {
+          "id": "Q46",
+          "group": "case_pattern",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.625,
+          "other_kind_in_top": false,
+          "top": [
+            "case-note/CN-0263",
+            "case-note/CN-0195",
+            "case-note/CN-0212",
+            "case-note/CN-0235",
+            "case-note/CN-0204",
+            "case-note/CN-0246"
+          ]
+        },
+        {
+          "id": "Q47",
+          "group": "case_pattern",
+          "recall": 0.6667,
+          "hit": 1.0,
+          "rr": 0.5,
+          "overlap": 0.6667,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-07",
+            "case-note/CN-0221",
+            "handbook/H-26",
+            "case-note/CN-0066",
+            "case-note/CN-0179",
+            "case-note/CN-0273"
+          ]
+        },
+        {
+          "id": "Q48",
+          "group": "case_pattern",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.5714,
+          "other_kind_in_top": false,
+          "top": [
+            "case-note/CN-0246",
+            "case-note/CN-0263",
+            "case-note/CN-0195",
+            "case-note/CN-0235",
+            "case-note/CN-0180",
+            "case-note/CN-0196"
+          ]
+        },
+        {
+          "id": "Q49",
+          "group": "case_pattern",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.875,
+          "other_kind_in_top": false,
+          "top": [
+            "case-note/CN-0007",
+            "case-note/CN-0057",
+            "case-note/CN-0065",
+            "case-note/CN-0163",
+            "case-note/CN-0218",
+            "case-note/CN-0249"
+          ]
+        },
+        {
+          "id": "Q50",
+          "group": "case_pattern",
+          "recall": 0.0,
+          "hit": 0.0,
+          "rr": 0.0,
+          "overlap": 0.4,
+          "other_kind_in_top": true,
+          "top": [
+            "handbook/H-01",
+            "case-note/CN-0192",
+            "handbook/H-05",
+            "case-note/CN-0050",
+            "case-note/CN-0063",
+            "case-note/CN-0276"
+          ]
+        },
+        {
+          "id": "Q51",
+          "group": "case_pattern",
+          "recall": 0.5,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.7143,
+          "other_kind_in_top": true,
+          "top": [
+            "case-note/CN-0035",
+            "case-note/CN-0151",
+            "case-note/CN-0183",
+            "handbook/H-28",
+            "handbook/H-30",
+            "handbook/H-18"
+          ]
+        },
+        {
+          "id": "Q52",
+          "group": "case_pattern",
+          "recall": 0.8333,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.8,
+          "other_kind_in_top": true,
+          "top": [
+            "case-note/CN-0056",
+            "case-note/CN-0107",
+            "case-note/CN-0134",
+            "handbook/H-04",
+            "case-note/CN-0082",
+            "case-note/CN-0159"
+          ]
+        },
+        {
+          "id": "Q53",
+          "group": "case_specific",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.8,
+          "other_kind_in_top": true,
+          "top": [
+            "case-note/CN-0012",
+            "case-note/CN-0271",
+            "case-note/CN-0053",
+            "case-note/CN-0276",
+            "handbook/H-10",
+            "handbook/H-02"
+          ]
+        },
+        {
+          "id": "Q54",
+          "group": "case_specific",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": false,
+          "top": [
+            "case-note/CN-0043",
+            "case-note/CN-0048",
+            "case-note/CN-0133",
+            "case-note/CN-0250",
+            "case-note/CN-0106",
+            "case-note/CN-0124"
+          ]
+        },
+        {
+          "id": "Q55",
+          "group": "case_specific",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.6,
+          "other_kind_in_top": false,
+          "top": [
+            "case-note/CN-0028",
+            "case-note/CN-0006",
+            "case-note/CN-0055",
+            "case-note/CN-0203",
+            "case-note/CN-0245",
+            "case-note/CN-0002"
+          ]
+        },
+        {
+          "id": "Q56",
+          "group": "case_specific",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": true,
+          "top": [
+            "case-note/CN-0003",
+            "case-note/CN-0056",
+            "handbook/H-07",
+            "handbook/H-17",
+            "handbook/H-21",
+            "case-note/CN-0041"
+          ]
+        },
+        {
+          "id": "Q57",
+          "group": "case_specific",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": false,
+          "top": [
+            "case-note/CN-0054",
+            "case-note/CN-0131",
+            "case-note/CN-0160",
+            "case-note/CN-0209",
+            "case-note/CN-0096",
+            "case-note/CN-0023"
+          ]
+        },
+        {
+          "id": "Q58",
+          "group": "case_specific",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 0.8,
+          "other_kind_in_top": false,
+          "top": [
+            "case-note/CN-0072",
+            "case-note/CN-0050",
+            "case-note/CN-0116",
+            "case-note/CN-0215",
+            "case-note/CN-0257",
+            "case-note/CN-0261"
+          ]
+        },
+        {
+          "id": "Q59",
+          "group": "case_specific",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": true,
+          "top": [
+            "case-note/CN-0016",
+            "case-note/CN-0022",
+            "handbook/H-28",
+            "case-note/CN-0108",
+            "case-note/CN-0135",
+            "case-note/CN-0070"
+          ]
+        },
+        {
+          "id": "Q60",
+          "group": "case_specific",
+          "recall": 1.0,
+          "hit": 1.0,
+          "rr": 1.0,
+          "overlap": 1.0,
+          "other_kind_in_top": true,
+          "top": [
+            "case-note/CN-0005",
+            "case-note/CN-0092",
+            "case-note/CN-0120",
+            "case-note/CN-0251",
+            "case-note/CN-0237",
+            "handbook/H-09"
+          ]
+        }
+      ]
+    }
+  },
+  "golden_sha256": "479d126ecd3ff7a46f8a2313296094d9a9e1827333da48141895abc1284d2ce9"
+}

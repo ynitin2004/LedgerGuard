@@ -8,13 +8,42 @@ This file only ever contains numbers produced by scripts in `load/`, with the en
 | `POST /v1/transactions` hot path, local | 200 RPS, p99 < 100 ms, error rate < 0.1 % | M2 (first run), M6 (suite) | **Met (M2, M3, M5, M6), 3 of 3 runs each** |
 | Failure matrix under load: no loss, no double processing, bounded latency | reconciled counts | M6 | **Met (M6 chaos drill)** |
 | Event pipeline: no loss, no double processing under publisher/consumer kills | reconciled counts | M3 | **Met (M3)** |
-| Retrieval baseline (tsvector) recall@6 | measured, no target | M7 | — |
+| Retrieval baseline (tsvector) recall@6 | measured, no target | M7 | **Measured (M7): 0.800 (`or`), hit@6 0.933; pgvector not justified (ADR-040)** |
 | RAG recall@6 vs baseline | improvement recorded; CI fails on > 3-pt regression | M8 | — |
 
 ## Standing rule
 Every hot-path run reports **p50, p93, p97 and p99** (plus p90/p95/max), on every milestone that touches the request path.
 
 ## Results
+
+### 2026-12-04: M7 retrieval baseline (Postgres `tsvector`, ADR-040)
+`scripts/eval_retrieval.py --repeat 50` at commit `541ebe1`, Postgres 16.10, same host as M6 (the compose stack and the bench API were running). Corpus 1.0: 350 documents (30 handbook sections, 20 glossary entries, 300 generated case notes), one row each in `documents`, with a stored weighted `tsvector` and a GIN index. Golden set: golden_v1.yaml (version 1.0, 60 questions), SHA-256 `479d126ecd3ff7a4…`, written before the first run. Full report: `backend/evals/results/m7-tsvector.json`.
+
+recall@6 = |relevant ∩ top 6| / min(|relevant|, 6). A **miss** is a question with recall@6 < 1. Miss causes:
+- **Vocabulary mismatch:** the question shares fewer than half of its stemmed terms with its best relevant document.
+- **Other kind in the top 6:** a document of a kind none of the relevant ones has (handbook, glossary or case note) holds a top-6 place.
+
+Latency is one search round trip from the host process to Postgres (Docker Desktop port forward), 3,000 samples per variant (60 questions × 50), in ms.
+
+| Variant | **recall@6** | hit@6 | MRR | Misses | Vocabulary mismatch | Other kind in top 6 | **p50** | **p93** | **p97** | **p99** | max |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `and`: `websearch_to_tsquery` (every term must match) | 0.142 | 0.150 | 0.150 | 52 | 7 | 1 | 0.504 | 0.768 | 1.08 | 1.488 | 3.532 |
+| `or`: same lexemes joined with `\|` (any term may match) | **0.800** | 0.933 | 0.812 | 22 | 5 | 20 | 2.881 | 6.734 | 7.407 | 9.131 | 11.049 |
+
+By question group:
+
+| Group | Questions | recall@6 `and` | recall@6 `or` | hit@6 `or` |
+|---|---|---|---|---|
+| Policy (handbook) | 25 | 0.040 | **0.773** | 0.920 |
+| Definitions (glossary) | 11 | 0.227 | **1.000** | 1.000 |
+| Past cases by pattern (30 relevant notes each) | 16 | 0.000 | **0.604** | 0.875 |
+| One specific past case | 8 | 0.625 | **1.000** | 1.000 |
+
+Reading it:
+- **`and` fails on natural questions.** Analysts rarely use every word of the answer, so most questions match nothing (policy recall 0.040).
+- **`or` is the baseline: recall@6 0.800, hit@6 0.933.** Definitions and named cases are perfect. The weak spot is "past cases like X": 0.604.
+- **Why it misses** (ADR-040 decision rule): 22 misses, of which only 5 are vocabulary mismatches. In 20 of them, documents of another kind take top-6 places (handbook sections for case questions, case notes for policy questions). That is a ranking and intent problem for M8's reranker, not a case for embeddings, so **pgvector is not justified**.
+- `or` costs more than `and` (p99 9.131 vs 1.488 ms) because it scores every document that shares any term. With 350 documents that is negligible; it grows with matches, which M8 should measure on chunks. On this shared host, latency varies between runs: an earlier run the same day, with less background load, measured `or` at p50 1.86 / p93 3.74 / p97 4.35 / p99 5.09 ms.
 
 ### 2026-12-04: M6 (failure matrix, k6 suite, observability, scaling decisions)
 Host and method as in the M2 record below (i7-14700, Docker VM 28 CPUs / 7.6 GiB, everything on one machine; API = `infra/api/Dockerfile` image, 4 uvicorn workers per container). Data volume grew during M6 to **1.06 M transactions (11.3× the 93,504 rows of the M2 runs)**. k6 summaries: `load/benchmarks/2026-12-04-m6/`.

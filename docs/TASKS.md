@@ -12,7 +12,7 @@ Status: ✅ done · 🟡 in progress / partially verified · ⬜ not started
 | 4 | 6–7 | Investigator: evidence, LLM client, validation, cases | ✅ done — Windows + Linux suites, real LLM demo ($0.005), CI green (run 47098088173) |
 | 5 | 8 | Supabase JWT, investigations API, webhooks | ✅ done — Windows + Linux suites (196), benchmark, CI green (run 47102768809) |
 | 6 | 9–10 | Failure matrix, chaos, k6 suite, dashboards → **tag v0.1.0** | ✅ done — Windows suite (210), chaos + scale + soak, CI green (run 47271178088), tag `v0.1.0` |
-| 7 | 11 | RAG prerequisite: corpus, tsvector baseline, golden set | ⬜ |
+| 7 | 11 | RAG prerequisite: corpus, tsvector baseline, golden set | ✅ done — 230 tests, eval in CI, CI green (run 47295247015) |
 | 8 | 12–13 | Chunkers, embeddings, pgvector (if justified), hybrid + rerank, evals CI | ⬜ |
 | 9 | 14–15 | Next.js analyst dashboard | ⬜ |
 | 10 | 16 | EC2 + compose.prod + Caddy, Supabase prod, SSM, demo | ⬜ |
@@ -141,13 +141,16 @@ Found and fixed by the chaos drill and the benchmarks:
 - [x] LLM spend in M6: $0.00 (cumulative $0.005165)
 - [x] CI green (run 47271178088), tagged `v0.1.0`
 
-## M7 — RAG prerequisite (planned)
+## M7 — RAG prerequisite (done 2026-12-04)
 Acceptance (plan v2): BENCHMARK shows tsvector baseline numbers → ADR "pgvector justified / not" based on data.
 
-- [ ] Synthetic policy corpus: handbook, reason-code glossary, ~300 case notes; `documents` table
-- [ ] Baseline retrieval with Postgres `tsvector`
-- [ ] Golden set (60 questions) + eval runner → measured recall@6
-- [ ] ADR: is pgvector justified? (decided from the measurements)
+- [x] Synthetic policy corpus 1.0: 30 handbook sections, 20 glossary entries (every reason code), 300 seeded case notes over 10 scenarios (`backend/corpus/`, `rag/corpus.py`); `documents` table with a generated weighted `tsvector` + GIN (migration 0008, app role read-only); idempotent `ingest-corpus`
+- [x] Baseline retrieval with Postgres `tsvector`: `and` (websearch) and `or` (same lexemes, any term) variants, `ts_rank_cd`
+- [x] Golden set v1 (60 questions, written before the first run) + eval runner (`eval-retrieval`): `or` recall@6 **0.800**, hit@6 0.933, MRR 0.812; `and` 0.142; search p50/p93/p97/p99 in BENCHMARK.md
+- [x] ADR-040: decision rule fixed before measuring → **pgvector not justified** (5 of 22 misses are vocabulary mismatches; 20 of 22 are wrong-kind ranking → M8 reranker / intent)
+- [x] Tests: 15 unit (corpus, golden set, metrics) + 5 integration (sync, search, app-role grants); CI ingests twice and runs the eval
+- [x] LLM spend in M7: $0.00 (cumulative $0.005165)
+- [x] CI green (run 47295247015)
 
 ## M8 — Retrieval (planned)
 Acceptance (plan v2): chunker comparison table; recall@6 improvement vs baseline recorded; CI fails on a > 3-point regression; faithfulness + unsupported-claim rate measured.
