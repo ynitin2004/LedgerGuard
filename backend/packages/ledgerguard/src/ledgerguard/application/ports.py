@@ -20,6 +20,8 @@ from ledgerguard.investigation.evidence import (
     PaymentFacts,
     PriorPayment,
 )
+from ledgerguard.rag.corpus import SourceDocument
+from ledgerguard.rag.search import SearchHit, SearchMode
 from ledgerguard.risk.engine import RiskEngine, RiskOutcome
 from ledgerguard.risk.features import FeatureSnapshot, HistoryItem, VelocityCounts
 from ledgerguard.risk.model import LogisticModel
@@ -524,6 +526,26 @@ class AuditRepository(Protocol):
     async def add(self, event: AuditEvent) -> None: ...
 
 
+class DocumentRepository(Protocol):
+    """The retrieval corpus (M7). Writes are owner-only; searches run as the app role."""
+
+    async def content_hashes(self) -> dict[str, str]:
+        """source_key -> content_sha256 for every stored document."""
+        ...
+
+    async def insert(self, docs: list[SourceDocument], *, corpus_version: str) -> None: ...
+
+    async def update(self, docs: list[SourceDocument], *, corpus_version: str) -> None: ...
+
+    async def delete(self, source_keys: list[str]) -> None: ...
+
+    async def search(self, query: str, *, mode: SearchMode, k: int) -> list[SearchHit]: ...
+
+    async def term_overlap(self, query: str, source_keys: list[str]) -> float:
+        """Best share of the query's stemmed terms found in one of these documents (evals)."""
+        ...
+
+
 class UnitOfWork(Protocol):
     """One database transaction. Nothing is committed unless ``commit()`` is called."""
 
@@ -562,6 +584,9 @@ class UnitOfWork(Protocol):
 
     @property
     def webhooks(self) -> WebhookRepository: ...
+
+    @property
+    def documents(self) -> DocumentRepository: ...
 
     async def commit(self) -> None: ...
 

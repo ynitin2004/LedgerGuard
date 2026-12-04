@@ -35,7 +35,7 @@ flowchart LR
 | `infrastructure/` | SQLAlchemy backend/models/repositories/UoW, Redis, Kafka, LLM, auth | everything above | **M0: engine, migrations, probes. M1: models, repositories, UoW** |
 | `events/` | Versioned event schemas, envelope, retry/DLQ routing (pure) | — | **M3: implemented** (publisher/consumer use cases in `application/events.py`, Kafka adapter in `infrastructure/kafka.py`, worker loops in `backend/apps/worker/events.py`) |
 | `investigation/` | Evidence gatherer, prompts, output schema, validator | domain, application | Planned (M4) |
-| `rag/` | Chunkers, embedder, retriever, reranker, evals | — | Planned (M7–8) |
+| `rag/` | Corpus (parser + seeded case-note generator), search types, eval metrics (pure); chunkers and reranker in M8 | — | **M7: corpus, `tsvector` baseline (`documents`), golden-set evals; pgvector not justified (ADR-040)** |
 | `observability/` | structlog, correlation IDs, OTel | — | **M0: implemented** |
 | `config.py` | Typed settings (`LG_*` env vars) | — | **M0: implemented** |
 

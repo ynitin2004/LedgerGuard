@@ -123,6 +123,13 @@ jobs:
       - name: Stored decisions replay exactly
         run: make verify-decisions
 
+      - name: Retrieval corpus ingests idempotently and the eval runs (M7)
+        run: |
+          make ingest-corpus
+          make ingest-corpus | tee ingest.txt
+          grep -q "0 inserted, 0 updated, 0 deleted, 350 unchanged" ingest.txt
+          make eval-retrieval
+
       - name: Event pipeline (outbox -> Redpanda -> feature-updater) reconciles
         # Builds the app image, starts both workers, and waits until every outbox event
         # from the smoke requests above is published and consumed exactly once.

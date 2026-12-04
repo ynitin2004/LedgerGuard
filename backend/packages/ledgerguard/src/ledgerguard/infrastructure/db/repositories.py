@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Interval, delete, func, literal, select, tuple_, update
+from sqlalchemy import Interval, delete, func, literal, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,6 +42,7 @@ from ledgerguard.infrastructure.db.models import (
     AuditEventRow,
     CaseActionRow,
     ConsumerInboxRow,
+    DocumentRow,
     IdempotencyRecordRow,
     InvestigationCaseRow,
     LlmUsageRow,
@@ -58,6 +59,8 @@ from ledgerguard.investigation.evidence import (
     PaymentFacts,
     PriorPayment,
 )
+from ledgerguard.rag.corpus import SourceDocument
+from ledgerguard.rag.search import SearchHit, SearchMode
 from ledgerguard.risk.engine import RiskOutcome
 from ledgerguard.risk.features import HISTORY_WINDOW, HistoryItem
 from ledgerguard.risk.model import LogisticModel
@@ -1056,3 +1059,77 @@ class SqlWebhookRepository:
             )
             .execution_options(synchronize_session=False)
         )
+
+
+# websearch_to_tsquery ANDs every term; "or" keeps the same normalised lexemes but joins them
+# with | so a document matching only some of the question's words can still rank (ADR-040).
+_SEARCH_SQL = (
+    "SELECT source_key, kind, title, ts_rank_cd(tsv, q) AS score "
+    "FROM documents, (SELECT {tsquery} AS q) AS query "
+    "WHERE tsv @@ q ORDER BY score DESC, source_key LIMIT :k"
+)
+_SEARCH: dict[str, Any] = {
+    "and": text(_SEARCH_SQL.format(tsquery="websearch_to_tsquery('english', :q)")),
+    "or": text(
+        _SEARCH_SQL.format(
+            tsquery="replace(plainto_tsquery('english', :q)::text, ' & ', ' | ')::tsquery"
+        )
+    ),
+}
+
+
+class SqlDocumentRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def content_hashes(self) -> dict[str, str]:
+        rows = await self._session.execute(
+            select(DocumentRow.source_key, DocumentRow.content_sha256)
+        )
+        return {key: sha for key, sha in rows.all()}
+
+    @staticmethod
+    def _values(doc: SourceDocument, corpus_version: str) -> dict[str, Any]:
+        return {
+            "source_key": doc.source_key,
+            "kind": doc.kind,
+            "title": doc.title,
+            "body": doc.body,
+            "content_sha256": doc.content_sha256,
+            "corpus_version": corpus_version,
+        }
+
+    async def insert(self, docs: list[SourceDocument], *, corpus_version: str) -> None:
+        if docs:
+            await self._session.execute(
+                pg_insert(DocumentRow), [self._values(d, corpus_version) for d in docs]
+            )
+
+    async def update(self, docs: list[SourceDocument], *, corpus_version: str) -> None:
+        for doc in docs:
+            await self._session.execute(
+                update(DocumentRow)
+                .where(DocumentRow.source_key == doc.source_key)
+                .values(**self._values(doc, corpus_version), updated_at=func.now())
+            )
+
+    async def delete(self, source_keys: list[str]) -> None:
+        if source_keys:
+            await self._session.execute(
+                delete(DocumentRow).where(DocumentRow.source_key.in_(source_keys))
+            )
+
+    async def search(self, query: str, *, mode: SearchMode, k: int) -> list[SearchHit]:
+        rows = await self._session.execute(_SEARCH[mode], {"q": query, "k": k})
+        return [SearchHit(key, kind, title, float(s)) for key, kind, title, s in rows.all()]
+
+    async def term_overlap(self, query: str, source_keys: list[str]) -> float:
+        sql = text(
+            "WITH q AS (SELECT DISTINCT lexeme FROM unnest(to_tsvector('english', :q))), "
+            "d AS (SELECT array(SELECT lexeme FROM unnest(tsv)) AS lexemes "
+            "      FROM documents WHERE source_key = ANY(:keys)) "
+            "SELECT coalesce(max((SELECT count(*) FROM q WHERE q.lexeme = ANY(d.lexemes))::float "
+            "                    / nullif((SELECT count(*) FROM q), 0)), 0) FROM d"
+        )
+        result = await self._session.execute(sql, {"q": query, "keys": source_keys})
+        return float(result.scalar_one())

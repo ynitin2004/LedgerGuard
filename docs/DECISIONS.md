@@ -47,7 +47,7 @@ Source of truth for scope: *LedgerGuard AI — Final Project Plan v2* (supersede
 Gradient boosting is adopted only if it improves PR-AUC by ≥ 0.05 on the held-out synthetic set. Metrics are recorded in MODEL_CARD.md.
 
 ## ADR-006 pgvector gated behind a measured retrieval baseline
-The `vector` extension is **not** enabled until M7 measures a Postgres `tsvector` baseline (recall@6 on a 60-question golden set). M8 adopts pgvector only if the data justifies it. The M0 baseline migration therefore enables no extensions.
+The `vector` extension is **not** enabled until M7 measures a Postgres `tsvector` baseline (recall@6 on a 60-question golden set). M8 adopts pgvector only if the data justifies it. The M0 baseline migration therefore enables no extensions. **M7 outcome (ADR-040): not justified; the extension stays off.**
 
 ## ADR-007 No Temporal / durable-workflow engine
 The outbox, idempotent consumers, retry topics and a DLQ cover the MVP's reliability needs with infrastructure already present. Revisit if multi-step human-in-the-loop workflows exceed what case state machines handle.
@@ -234,3 +234,32 @@ Each proposal was decided with a load test that first looked for the limit (BENC
 - **Consumers pause on dependency outages (chaos finding).** A 20 s Redis outage used up the 5 retry attempts of healthy events and dead-lettered them. Adapters now raise `DependencyUnavailableError` for "the dependency is down" (as opposed to "this message is bad"); consumers then hold the batch, offsets uncommitted, and retry it with backoff (1 → 10 s) without spending attempts. Retry/DLQ stays for message-specific failures.
 - **Database trouble is a 503, not a 500** (F4d, F12): stalled queries (`command_timeout`), an exhausted pool (`pool_timeout`) and dropped connections return `503 urn:ledgerguard:problem:database-unavailable` with `Retry-After: 1`; nothing is half-written, and the client's retry with the same Idempotency-Key succeeds once.
 - **`LG_JWT_SECRET` hardening:** blank means unset (compose passes unset variables as ""), and secrets shorter than 32 characters are refused at startup.
+
+## ADR-040 Is pgvector justified? Decision rule fixed before measuring (M7)
+**Status:** Decided 2026-12-04 (M7): **pgvector is not justified.** The rule below was written before the first run and was not changed afterwards.
+
+**Setup.** A synthetic policy corpus (operations handbook, reason-code glossary, 300 generated case notes) lives in a `documents` table with a stored, weighted `tsvector` (title A, body B) and a GIN index. A 60-question golden set (`backend/evals/golden_v1.yaml`) was written **before the first evaluation run** and is not edited afterwards except to fix a wrong label, which would be logged here. Metric: **recall@6** = |relevant ∩ top 6| / min(|relevant|, 6), averaged over questions (plus hit@6 and MRR). Each question also gets an automatic **lexical overlap** score: the share of its stemmed terms that appear in its best relevant document.
+
+**Rule.** pgvector (M8) is **justified** if the best `tsvector` variant has recall@6 **< 0.85** *and* at least half of its misses (questions with recall@6 < 1) are vocabulary mismatches (overlap < 0.5), the failure mode embeddings address. Otherwise it is **not justified**: misses caused by ranking among lexical matches are a reranker's job, and M8 proceeds with `tsvector` + rerank only.
+
+**Measurements** (`scripts/eval_retrieval.py`, corpus 1.0 = 350 documents, golden set SHA-256 `479d126e…`; details and latency in BENCHMARK.md):
+
+| Variant | recall@6 | hit@6 | MRR | Misses | Vocabulary-mismatch misses |
+|---|---|---|---|---|---|
+| `and` (`websearch_to_tsquery`) | 0.142 | 0.150 | 0.150 | 52 | 7 |
+| **`or`** (same lexemes, joined with `\|`) | **0.800** | **0.933** | **0.812** | **22** | **5** |
+
+**Decision.** The best variant (`or`) has recall@6 0.800, below 0.85, but only **5 of its 22 misses** are vocabulary mismatches; the rule needs at least 11. So **pgvector is not justified**, and the `vector` extension stays off (ADR-006 holds). What the misses show instead: in **20 of the 22**, documents of the wrong kind take top-6 places. Questions about past cases get handbook sections that describe the same pattern, and policy questions get case notes on the right topic. That is a **ranking and intent** problem: a reranker, or a filter on document kind, addresses it; embeddings do not.
+
+**What M8 does with this.** Start from `or` + rerank, and route or filter by kind ("past cases" → case notes). Compare chunkers on the same golden set. Embeddings may be measured in M8 as an experiment, scoring in memory over the 350 documents, with no index. Adopting pgvector would need a new ADR with measurements that beat the reranked baseline.
+
+**Limits of this evidence (why the decision can change):**
+- One author wrote both the corpus and the questions.
+- The case notes come from templates, so their vocabulary repeats, which favours lexical search.
+- Labels are strict. Q24 retrieved six refund-abuse case notes, which are on topic but not labelled, and still counts as a miss.
+- 350 documents, English only.
+
+Revisit when any of these happens:
+- Real or LLM-paraphrased notes replace the templates.
+- The corpus passes ~10 k documents.
+- A second, independently written golden set disagrees.

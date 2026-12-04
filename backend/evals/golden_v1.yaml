@@ -1,0 +1,72 @@
+# Golden set 1.0 for retrieval over corpus 1.0 (ADR-040).
+# Written before the first evaluation run; not edited afterwards except to fix a wrong
+# label, which is logged in ADR-040. Questions are phrased the way an analyst would ask.
+# relevant: every document that answers the question (source keys).
+# relevant_scenario: every generated case note of that scenario answers it.
+version: "1.0"
+corpus_sha256: 2cadd6e25bf0fc26189cbed54da26a4b06df28e876af4965b80e0e6d3bb770e7
+questions:
+  # --- policy (handbook) ---
+  - {id: Q01, question: "How quickly must a high priority case get its first action?", relevant: [handbook/H-03]}
+  - {id: Q02, question: "Why can't I just edit a decision that the engine got wrong?", relevant: [handbook/H-16, glossary/override, handbook/H-22]}
+  - {id: Q03, question: "Someone is making lots of tiny purchases one after another on a donation page. What is going on and what should I do?", relevant: [handbook/H-04, glossary/card-testing, glossary/velocity-5m]}
+  - {id: Q04, question: "Can I tell a customer to break a 12,000 payment into two smaller ones?", relevant: [handbook/H-10, glossary/high-amount-abs]}
+  - {id: Q05, question: "What are the signs that a customer's account was hijacked?", relevant: [handbook/H-11, glossary/account-takeover]}
+  - {id: Q06, question: "A customer swears they never got the parcel but the courier has a signature. How do I handle it?", relevant: [handbook/H-12, glossary/friendly-fraud]}
+  - {id: Q07, question: "When should a case go to the shift lead?", relevant: [handbook/H-17]}
+  - {id: Q08, question: "What am I allowed to write about the customer in a case note?", relevant: [handbook/H-18]}
+  - {id: Q09, question: "Should I trust the AI summary's recommendation?", relevant: [handbook/H-19]}
+  - {id: Q10, question: "Can I look at a case from another merchant platform if it's the same fraud ring?", relevant: [handbook/H-20]}
+  - {id: Q11, question: "Do I need to phone the merchant after I approve a payment from the queue?", relevant: [handbook/H-21]}
+  - {id: Q12, question: "Which merchant categories deserve extra suspicion?", relevant: [handbook/H-15, glossary/merchant-category-code-mcc]}
+  - {id: Q13, question: "A customer abroad got flagged after booking a hotel and a rental car. Is that fraud?", relevant: [handbook/H-14]}
+  - {id: Q14, question: "What happens to decisions when Redis is down?", relevant: [handbook/H-23, handbook/H-05]}
+  - {id: Q15, question: "How long do we keep audit records?", relevant: [handbook/H-24]}
+  - {id: Q16, question: "A brand-new merchant suddenly processes big round-number payments at night from many cards. What is this?", relevant: [handbook/H-25, glossary/bust-out]}
+  - {id: Q17, question: "Customers who behave well for weeks and then spend a lot all at once: what should I look for?", relevant: [handbook/H-26]}
+  - {id: Q18, question: "Lots of people are signing up for the same free trial with different cards. Is that a problem?", relevant: [handbook/H-27]}
+  - {id: Q19, question: "How long after a purchase can a cardholder still dispute it?", relevant: [handbook/H-28, glossary/chargeback]}
+  - {id: Q20, question: "How are closed cases checked for quality?", relevant: [handbook/H-29]}
+  - {id: Q21, question: "What do I do with my open cases when my shift ends?", relevant: [handbook/H-30]}
+  - {id: Q22, question: "Why does the velocity rule only send payments to review instead of declining them?", relevant: [handbook/H-05]}
+  - {id: Q23, question: "Three wrong security codes in a day: can an analyst approve the next payment?", relevant: [handbook/H-09, glossary/repeat-fail-24h]}
+  - {id: Q24, question: "A customer keeps saying their deliveries arrive empty and asks for their money back.", relevant: [handbook/H-13]}
+  - {id: Q25, question: "What's the difference between a review and a decline?", relevant: [handbook/H-02, glossary/combined-score]}
+  # --- definitions (glossary) ---
+  - {id: Q26, question: "What does VELOCITY_1H mean?", relevant: [glossary/velocity-1h, handbook/H-05]}
+  - {id: Q27, question: "Explain the combined score and its thresholds.", relevant: [glossary/combined-score, handbook/H-02]}
+  - {id: Q28, question: "What is a customer token?", relevant: [glossary/customer-token]}
+  - {id: Q29, question: "What kind of merchant is MCC 7995?", relevant: [glossary/merchant-category-code-mcc, handbook/H-15]}
+  - {id: Q30, question: "What is an evidence ID used for?", relevant: [glossary/evidence-id, handbook/H-19]}
+  - {id: Q31, question: "What does rules@1.0+model@v1+thresholds@1.0 mean?", relevant: [glossary/policy-version, handbook/H-22]}
+  - {id: Q32, question: "Why do merchants send an idempotency key?", relevant: [glossary/idempotency-key]}
+  - {id: Q33, question: "When does the amount z-score rule fire?", relevant: [glossary/amount-zscore, handbook/H-06]}
+  - {id: Q34, question: "What is CATEGORY_SHIFT?", relevant: [glossary/category-shift, handbook/H-08]}
+  - {id: Q35, question: "What is a false positive and why does it matter?", relevant: [glossary/false-positive, handbook/H-14]}
+  - {id: Q36, question: "What does the NEW_MERCHANT reason code mean?", relevant: [glossary/new-merchant, handbook/H-07]}
+  # --- past cases, by pattern ---
+  - {id: Q37, question: "Show me past cases where a traveller's payment was wrongly flagged and then approved.", relevant_scenario: travel_false_positive}
+  - {id: Q38, question: "Earlier cases of tiny repeated charges on donation or streaming sites.", relevant_scenario: card_testing}
+  - {id: Q39, question: "Previous cases where the customer's email was changed just before an expensive electronics order.", relevant_scenario: account_takeover}
+  - {id: Q40, question: "Cases where the cardholder disputed an order that was actually delivered.", relevant_scenario: friendly_fraud}
+  - {id: Q41, question: "Past notes about customers who keep claiming refunds for parcels.", relevant_scenario: refund_abuse}
+  - {id: Q42, question: "Cases declined only because of the per-payment ceiling, not fraud.", relevant_scenario: business_limit}
+  - {id: Q43, question: "Previous cases with many failed attempts guessing the expiry date.", relevant_scenario: repeat_failures}
+  - {id: Q44, question: "Cases we escalated because the merchant itself looked complicit.", relevant_scenario: merchant_collusion}
+  - {id: Q45, question: "Earlier notes about free trial sign-ups from one device.", relevant_scenario: trial_abuse}
+  - {id: Q46, question: "Past cases where someone moved money into betting and crypto overnight.", relevant_scenario: gambling_cash_out}
+  - {id: Q47, question: "Has anyone handled a bunch of new streaming customers who all failed their first renewal?", relevant_scenario: trial_abuse}
+  - {id: Q48, question: "Any cases where funds were wired onward right after crypto purchases?", relevant_scenario: gambling_cash_out}
+  - {id: Q49, question: "Notes where someone was guessing card details one field at a time.", relevant_scenario: repeat_failures}
+  - {id: Q50, question: "Examples of holiday spending that triggered a review.", relevant_scenario: travel_false_positive}
+  - {id: Q51, question: "Cases where the analyst kept the approval because the courier had proof of delivery.", relevant_scenario: friendly_fraud}
+  - {id: Q52, question: "Cases where several card tokens shared one device fingerprint at a single merchant.", relevant_scenario: merchant_collusion}
+  # --- one specific past case ---
+  - {id: Q53, question: "What did we decide on the Granite Gems payment in Lisbon?", relevant: [case-note/CN-0012]}
+  - {id: Q54, question: "Why was the dining table purchase at Raven Interiors in Oslo declined?", relevant: [case-note/CN-0043]}
+  - {id: Q55, question: "What happened with the Fern Computing order in Zurich?", relevant: [case-note/CN-0028]}
+  - {id: Q56, question: "Was the Zephyr Goods merchant in Antwerp escalated?", relevant: [case-note/CN-0003]}
+  - {id: Q57, question: "The Delta Air booking in Krakow: was it approved?", relevant: [case-note/CN-0054]}
+  - {id: Q58, question: "The Kestrel Foundation donation case in Geneva.", relevant: [case-note/CN-0072]}
+  - {id: Q59, question: "Dispute at Sable Clothing in Seville: what was the evidence?", relevant: [case-note/CN-0016]}
+  - {id: Q60, question: "Failed attempts at Tidal Fuel in Madrid.", relevant: [case-note/CN-0005]}

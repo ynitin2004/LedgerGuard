@@ -9,7 +9,7 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('help', 'env', 'install', 'up', 'down', 'down-volumes', 'ps', 'logs', 'db-role',
                  'migrate', 'api', 'worker-janitor', 'api-client', 'train', 'register-model', 'seed',
-                 'verify-decisions', 'image', 'bench-up', 'workers-up', 'reconcile', 'replay-dlq', 'load', 'chaos',
+                 'verify-decisions', 'ingest-corpus', 'eval-retrieval', 'image', 'bench-up', 'workers-up', 'reconcile', 'replay-dlq', 'load', 'chaos',
                  'test', 'test-linux', 'test-unit', 'lint', 'fmt',
                  'typecheck', 'check')]
     [string]$Target = 'help',
@@ -43,7 +43,7 @@ function Initialize-Env {
 
 switch ($Target) {
     'help' {
-        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions image bench-up workers-up reconcile replay-dlq load chaos test test-linux test-unit lint fmt typecheck check'
+        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions ingest-corpus eval-retrieval image bench-up workers-up reconcile replay-dlq load chaos test test-linux test-unit lint fmt typecheck check'
     }
     'env' { Initialize-Env }
     'install' { Invoke-Step uv @('sync', '--frozen', '--directory', 'backend') }
@@ -69,6 +69,8 @@ switch ($Target) {
     'register-model' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/register_model.py', 'models/lr-v1.json', '--activate') }
     'seed' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/seed_history.py', '--name', $Name) }
     'verify-decisions' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/verify_decisions.py') }
+    'ingest-corpus' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/ingest_corpus.py') }
+    'eval-retrieval' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/eval_retrieval.py') }
     'image' { Invoke-Step docker @('build', '-f', 'infra/api/Dockerfile', '-t', 'ledgerguard-app:local', '.') }
     'bench-up' {
         Initialize-Env

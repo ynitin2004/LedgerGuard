@@ -42,7 +42,8 @@ Each migration grants exactly what the code it ships needs; there are no default
 | `case_actions` | id, case_id FK, actor_id, actor_role, action CHECK, note, from_status, to_status, correlation_id, created_at; idx (case_id, created_at); **append-only** | **M5 ✅** |
 | `webhook_endpoints` | id, client_id FK, url, events text[], status CHECK (active/disabled), created_at. **No secret stored** (derived, ADR-037) | **M5 ✅** |
 | `webhook_deliveries` | id, endpoint_id FK, event_id, event_type, attempt, status CHECK (pending/sending/succeeded/failed/dead), payload jsonb, http_status, last_error, next_retry_at, lease_until, created_at; UNIQUE (endpoint_id, event_id, attempt); idx (status, next_retry_at) | **M5 ✅** |
-| `documents`, `chunks` (embedding vector(1024), tsv tsvector), `eval_runs` | — | M7–8 (pgvector only if ADR-006 gate passes) |
+| `documents` | id, source_key **UNIQUE** (`handbook/H-04`, `glossary/velocity-5m`, `case-note/CN-0042`), kind CHECK (handbook/glossary/case_note), title, body, content_sha256, corpus_version, **tsv tsvector GENERATED** (title A, body B), created_at, updated_at; **GIN** idx (tsv). Written by the owner (`ingest_corpus.py`), app role SELECT only | **M7 ✅** |
+| `chunks`, `eval_runs` | Chunk text + tsv (M8 chunkers). **No `vector` column**: ADR-040 found pgvector not justified. Eval history stays in committed JSON (`backend/evals/results/`) unless M9 needs it in the DB | M8 |
 
 ## Key invariants (enforced from M1)
 - One business transaction writes `transactions`, `risk_decisions`, `audit_events`, `outbox_events` and updates `idempotency_records` atomically.

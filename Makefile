@@ -2,7 +2,7 @@
 # Windows equivalent with identical targets: ./scripts/dev.ps1 <target>
 # Python code lives in backend/; uv commands run there (uv --directory backend).
 .DEFAULT_GOAL := help
-.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions image bench-up workers-up reconcile replay-dlq load load-soak load-mixed chaos test test-linux test-unit lint fmt typecheck check
+.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions ingest-corpus eval-retrieval image bench-up workers-up reconcile replay-dlq load load-soak load-mixed chaos test test-linux test-unit lint fmt typecheck check
 
 help:  ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -54,6 +54,12 @@ seed: env  ## Seed 30 days of synthetic history for a new client: make seed NAME
 
 verify-decisions: env  ## Replay every stored decision; fails on any mismatch
 	uv run --directory backend python scripts/verify_decisions.py
+
+ingest-corpus: env  ## Sync the retrieval corpus into documents (owner; idempotent)
+	uv run --directory backend python scripts/ingest_corpus.py
+
+eval-retrieval: env  ## Retrieval eval on the golden set: recall@6, MRR, latency p50/p93/p97/p99
+	uv run --directory backend python scripts/eval_retrieval.py
 
 image:  ## Build the app image (API + workers)
 	docker build -f infra/api/Dockerfile -t ledgerguard-app:local .

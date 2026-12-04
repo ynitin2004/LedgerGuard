@@ -25,13 +25,17 @@ LedgerGuard/
 │   │   ├── risk/                 features, rules engine, ML scoring, policy (pure)
 │   │   ├── events/               event schemas, retry/DLQ routing (pure)
 │   │   ├── investigation/        AI case evidence, prompt, output schema + validator (pure)
+│   │   ├── rag/                  retrieval corpus, case-note generator, eval metrics (pure, M7)
 │   │   ├── application/          use cases: CreateTransaction, publish outbox, consume...
 │   │   ├── infrastructure/       Postgres (db/), Redis, Kafka, LLM (llm.py) adapters
 │   │   ├── observability/        logs, correlation IDs, OpenTelemetry, metrics + stage timing
 │   │   └── config.py             all settings (LG_* env vars, read from the root .env)
 │   ├── migrations/               database schema history (Alembic)
 │   ├── rules/ policy/ models/    versioned risk assets (YAML rules, thresholds, model JSON)
-│   ├── scripts/                  admin tools: create client, seed data, train/register model, replay check
+│   ├── corpus/                   retrieval corpus: handbook.md, glossary.md (case notes are generated)
+│   ├── evals/                    golden_v1.yaml (60 questions) + results/ (eval reports, JSON)
+│   ├── scripts/                  admin tools: create client, seed data, train/register model, replay check,
+│   │                             ingest_corpus.py + eval_retrieval.py (M7)
 │   └── tests/                    unit/, integration/ (real Postgres/Redis/Redpanda), concurrency/
 ├── frontend/                     Next.js analyst dashboard (M9, not created yet)
 ├── infra/                        Dockerfiles + config: Postgres, OTel, Prometheus (+ alert rules),

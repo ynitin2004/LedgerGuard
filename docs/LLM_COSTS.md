@@ -12,6 +12,7 @@ Numbers below come from the `llm_usage` table (`python -m apps.worker llm-spend`
 | M4 (AI investigator) | $0.005012 | $0.005165 | $1.994835 |
 | M5 (analyst API, webhooks) | $0.000000 | $0.005165 | $1.994835 |
 | **M6 (failure matrix, observability, scaling)** | **$0.000000** | **$0.005165** | **$1.994835** |
+| **M7 (corpus, tsvector baseline, golden set)** | **$0.000000** | **$0.005165** | **$1.994835** |
 
 ## M4 calls (2026-12-03)
 | What | Model | Calls | Tokens in / out | Cost | How it was recorded |
