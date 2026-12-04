@@ -27,7 +27,7 @@ dev = [
     "tzdata>=2026.6",
     # <6.156: 6.156.1+ ships a compiled extension that Windows Application Control blocks
     # on the primary dev PC (see the one-time section in CLAUDE.md). 6.155.x is pure Python.
-    "hypothesis>=6.155,<6.156",
+    "hypothesis>=6.155,<6.171",
     "types-pyyaml>=6.0.12.20261113",
 ]
 ml = [
