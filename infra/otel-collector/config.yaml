@@ -1,6 +1,5 @@
 # OpenTelemetry Collector: receives OTLP from the API/workers, exposes metrics
-# for Prometheus to scrape. Traces go to the debug exporter in M0; a trace
-# backend (e.g. Tempo/Jaeger) is evaluated in M6 (docs/OBSERVABILITY.md).
+# for Prometheus to scrape and forwards traces to Jaeger (M6, ADR-039).
 receivers:
   otlp:
     protocols:
@@ -21,8 +20,10 @@ exporters:
     namespace: ledgerguard
     resource_to_telemetry_conversion:
       enabled: true
-  debug:
-    verbosity: basic
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
 
 extensions:
   health_check:
@@ -37,7 +38,7 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, batch]
-      exporters: [debug]
+      exporters: [otlp/jaeger]
     metrics:
       receivers: [otlp]
       processors: [memory_limiter, batch]

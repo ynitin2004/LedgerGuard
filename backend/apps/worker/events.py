@@ -5,7 +5,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import time
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
+from functools import partial
 from typing import Any
 
 from opentelemetry import metrics
@@ -18,11 +19,13 @@ from ledgerguard.application.events import (
     process_once,
     publish_outbox_batch,
 )
-from ledgerguard.application.ports import UnitOfWorkFactory
+from ledgerguard.application.ports import DependencyUnavailableError, UnitOfWorkFactory
 from ledgerguard.events.retry import route_failure
 from ledgerguard.events.schemas import TOPIC_DLQ, TOPIC_EVENTS, TOPIC_RETRY, Envelope
+from ledgerguard.infrastructure.db.errors import is_database_unavailable
 from ledgerguard.infrastructure.kafka import KafkaConsumer, KafkaPublisher, Received
 from ledgerguard.observability.logging import get_logger
+from ledgerguard.observability.metrics import dlq_messages_total
 
 log = get_logger(__name__)
 meter = metrics.get_meter("ledgerguard.worker")
@@ -167,8 +170,7 @@ class ConsumerRunner:
                 # fix). Offsets are committed only after the whole batch was handled, so a
                 # crash re-delivers part of a batch; the inbox absorbs those duplicates.
                 batch = await consumer.poll_batch(self._batch_size, 1.0)
-                if batch:
-                    await self._handle_batch(batch)
+                if batch and await self._until_available(stop, partial(self._handle_batch, batch)):
                     await consumer.commit_position()
             sample_lag()  # final value on shutdown
         finally:
@@ -183,8 +185,36 @@ class ConsumerRunner:
             await _sleep(stop, max(0.0, due - time.time()))
             if stop.is_set():
                 return  # not committed: redelivered after restart
-            await self._handle(received)
+            if not await self._until_available(stop, partial(self._handle, received)):
+                return  # stopping during an outage: not committed, redelivered later
         await consumer.commit(received)  # handled, or another consumer's retry
+
+    async def _until_available(
+        self, stop: asyncio.Event, work: Callable[[], Awaitable[None]]
+    ) -> bool:
+        """Run ``work``; while a shared dependency is down, wait and run it again.
+
+        The batch's transaction rolled back and its offsets are not committed, so a rerun
+        is safe (the inbox dedupes anything handled one by one before the failure).
+        Returns False if asked to stop first. Polling pauses meanwhile: an outage longer
+        than max.poll.interval.ms (5 min) triggers a rebalance and redelivery, still safe.
+        """
+        delay = 1.0
+        while True:
+            try:
+                await work()
+                return True
+            except DependencyUnavailableError as exc:
+                log.warning(
+                    "consumer.dependency_unavailable",
+                    consumer=self.name,
+                    error=str(exc),
+                    retry_in_s=delay,
+                )
+                await _sleep(stop, delay)
+                if stop.is_set():
+                    return False
+                delay = min(delay * 2, 10.0)
 
     async def _handle_batch(self, batch: list[Received]) -> None:
         """Fast path: the whole batch in one transaction. If anything fails (poison message,
@@ -193,7 +223,11 @@ class ConsumerRunner:
         try:
             envelopes = [Envelope.from_message(m.key, m.value, m.headers) for m in batch]
             result = await process_batch(self._uow_factory, self.name, envelopes, self._handler)
+        except DependencyUnavailableError:
+            raise  # not this batch's fault: the caller waits and reruns it
         except Exception as exc:
+            if is_database_unavailable(exc):
+                raise DependencyUnavailableError(f"database: {type(exc).__name__}") from exc
             log.warning(
                 "consumer.batch_fallback",
                 consumer=self.name,
@@ -221,7 +255,11 @@ class ConsumerRunner:
                     consumer=self.name,
                     event_id=str(envelope.event_id),
                 )
+        except DependencyUnavailableError:
+            raise  # never spend a retry attempt on an outage
         except Exception as exc:
+            if is_database_unavailable(exc):
+                raise DependencyUnavailableError(f"database: {type(exc).__name__}") from exc
             route = route_failure(attempt, exc, **self._route_kwargs)
             headers = {
                 **{
@@ -245,6 +283,7 @@ class ConsumerRunner:
                 )
             else:
                 await self._forwarder.send_raw(TOPIC_DLQ, msg.key, msg.value, headers)
+                dlq_messages_total.add(1, {"consumer": self.name})
                 log.error(
                     "consumer.dead_lettered",
                     consumer=self.name,

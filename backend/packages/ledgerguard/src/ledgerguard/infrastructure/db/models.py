@@ -211,6 +211,12 @@ class OutboxEventRow(Base):
             "created_at",
             postgresql_where=text("published_at IS NULL"),
         ),
+        # Retention scans (M6): oldest published rows first.
+        Index(
+            "ix_outbox_events_published_at",
+            "published_at",
+            postgresql_where=text("published_at IS NOT NULL"),
+        ),
     )
 
     event_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
@@ -230,7 +236,10 @@ class ConsumerInboxRow(Base):
     """Per-consumer dedup record, inserted in the consumer's transaction with its effects."""
 
     __tablename__ = "consumer_inbox"
-    __table_args__ = (PrimaryKeyConstraint("consumer_name", "event_id"),)
+    __table_args__ = (
+        PrimaryKeyConstraint("consumer_name", "event_id"),
+        Index("ix_consumer_inbox_processed_at", "processed_at"),  # retention scans (M6)
+    )
 
     consumer_name: Mapped[str] = mapped_column(Text, nullable=False)
     event_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)

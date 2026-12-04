@@ -35,6 +35,7 @@ from ledgerguard.investigation.prompt import (
 )
 from ledgerguard.investigation.summary import JSON_SCHEMA, InvalidSummaryError, validate_summary
 from ledgerguard.observability.logging import get_logger
+from ledgerguard.observability.metrics import llm_calls_total, llm_cost_usd_total, llm_tokens_total
 
 log = get_logger(__name__)
 
@@ -189,6 +190,10 @@ class CaseSummarizer:
                 outcome=outcome,
             )
             await uow.commit()
+        llm_calls_total.add(1, {"outcome": outcome})
+        llm_cost_usd_total.add(cost)
+        llm_tokens_total.add(tokens_in, {"direction": "input"})
+        llm_tokens_total.add(tokens_out, {"direction": "output"})
 
     async def _finish(
         self,

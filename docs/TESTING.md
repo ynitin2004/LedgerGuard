@@ -8,10 +8,10 @@
 | Property | Hypothesis, in unit/ | nothing | **M1: canonical hashing, amount invariants. M2: feature invariants, replay from JSON snapshots** |
 | ML | `backend/tests/unit/test_model_training.py` | numpy (CI) | **M2: retraining reproduces the committed artifact and metrics; pure-Python scoring = scikit-learn** (skipped where numpy cannot load) |
 | Concurrency | `backend/tests/concurrency/` (marker `integration`) | Docker | **M1: 50 concurrent same-key → 1 row; 20 different bodies → 1×201 + 19×409** |
-| Failure | `backend/tests/failure/` | Docker | Planned (M3/M6: FAILURE_MATRIX rows) |
+| Failure | `backend/tests/integration/test_failures.py`, `test_kafka_pipeline.py`, `scripts/chaos.py` | Docker | **M6: every FAILURE_MATRIX row has a test or the chaos drill** |
 | Contract | `backend/tests/contract/` | nothing | Planned (M3: event schema compatibility) |
 | Evals | `backend/tests/evals/` | corpus | Planned (M8: retrieval + faithfulness gate) |
-| Load | `load/` (k6 via Docker) | stack | Planned (M2/M6) |
+| Load | `load/` (k6 via Docker), `scripts/scale_test.py` | stack | **M2: hot path. M6: hot, mixed, soak, chaos, scale (p50/p93/p97/p99)** |
 
 ## Principles
 - Test behaviour at boundaries, not implementation details. Inject dependencies through `create_app(settings, probes=...)` and constructor arguments, not monkeypatching.
@@ -24,7 +24,7 @@
 
 ## Commands (verified 2026-11-06 on Windows 11, Docker Desktop)
 ```powershell
-uv run python -m pytest                       # all (2026-11-16): 111 passed, 1 skipped (~36 s)
+uv run python -m pytest                       # all (2026-12-04): 210 passed (~2.5 min)
 uv run python -m pytest -m "not integration"  # unit + property: 85 passed, 1 skipped (~8 s)
 # The skip is the scikit-learn test: numpy cannot load on this PC (ADR-021); it runs in CI.
 ./scripts/dev.ps1 test              # same as `make test`
@@ -42,6 +42,14 @@ uv run python -m pytest -m "not integration"  # unit + property: 85 passed, 1 sk
 - `backend/tests/integration/test_transactions_api.py`: create + get; audit row and stored response written in the same transaction; replay (field order, currency case); 409; per-client key scoping and cross-client 404; 401 for missing, unknown and revoked keys; 422 for missing or invalid Idempotency-Key; expired key treated as new + janitor purge; app role cannot UPDATE/DELETE/TRUNCATE audit events, INSERT API clients or run DDL.
 - `backend/tests/concurrency/test_idempotency_race.py`: 50 concurrent identical requests → 50×201 with identical bodies, 49 `Idempotent-Replayed`, 1 transaction row, 1 audit event; 20 concurrent different bodies on one key → 1×201 + 19×409, 1 row.
 - `backend/tests/integration/test_db_readiness.py` now round-trips `0002` too (downgrade to base, upgrade head).
+
+## M6 test inventory
+- `backend/tests/integration/test_failures.py` (Postgres container): a stalled query and an exhausted pool fail fast with 503 `database-unavailable` and write nothing (F4d); a connection killed mid-request returns 503 and the retry with the same key succeeds once; idle pooled connections killed are replaced without an error (F12).
+- `backend/tests/integration/test_retention.py`: the janitor deletes only published outbox rows and processed inbox rows older than the retention (unpublished and recent rows stay); the app role's new DELETE grant does not extend to financial or audit tables.
+- `backend/tests/integration/test_kafka_pipeline.py` (Linux): a dependency outage pauses the consumer (offsets uncommitted) and nothing is dead-lettered (F8c).
+- `backend/tests/unit/test_redis_breaker.py`: opens on failure, fails fast while open, exactly one half-open probe, the whole-call deadline.
+- `backend/tests/unit/test_db_errors.py`: timeouts, dropped connections and `TooManyConnections` (including wrapped by SQLAlchemy) are classified as unavailable; constraint errors are not.
+- Drills on the compose stack (not pytest): `scripts/chaos.py`, `scripts/scale_test.py`, `load/mixed.js`; results in BENCHMARK.md.
 
 ## M5 test inventory
 - `backend/tests/unit/test_m5_security.py`: case state machine (allowed and rejected transitions); webhook signature (tamper, wrong secret, replay window), derived secrets, fixed retry schedule; cursor round trip and garbage; SSRF guard (http, credentials, loopback, private, metadata IP, IPv6 loopback, unspecified); JWT (valid, expired, wrong aud/iss, forged, no/unknown role, analyst without tenant, role in user_metadata ignored, alg=none); 413 body limit; analyst endpoints need a token.

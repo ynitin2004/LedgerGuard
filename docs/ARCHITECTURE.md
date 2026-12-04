@@ -19,10 +19,11 @@ flowchart LR
   pg -->|outbox rows| pub[worker: outbox-publisher M3]
   pub --> rp[[Redpanda txn.events]]
   rp --> fu[worker: feature-updater M3] --> redis
-  rp --> inv[worker: investigator M4] --> llm[(AgentRouter LLM)]
+  rp --> inv[worker: investigator M4] --> llm[(OpenAI LLM, budget-capped)]
   rp --> wh[worker: webhook-sender M5] --> ext[client webhooks]
   inv --> pg
   api & pub & fu & inv & wh -->|OTLP| otel[OTel Collector] --> prom[Prometheus] --> graf[Grafana]
+  otel --> jaeger[Jaeger traces M6]
 ```
 
 ## Module boundaries (`backend/packages/ledgerguard/src/ledgerguard/`)
@@ -94,9 +95,12 @@ flowchart LR
 | redis | redis:7.4-alpine | 6379 | Feature windows, response cache, budgets (degradable) |
 | redpanda | redpanda:v24.2.7 | 19092 | Kafka-API broker for domain events |
 | redpanda-console | console:v2.8.0 | 8080 | Inspect topics, consumer groups, DLQ |
-| otel-collector | opentelemetry-collector-contrib:0.111.0 | 4317/4318 | Receives OTLP; exports metrics for Prometheus |
-| prometheus | prom/prometheus:v2.54.1 | 9090 | Metrics storage (collector, Redpanda) |
-| grafana | grafana/grafana:11.2.2 | 3000 | Dashboards (datasource provisioned; dashboards M6) |
+| otel-collector | opentelemetry-collector-contrib:0.111.0 | 4317/4318 | Receives OTLP; exports metrics for Prometheus, traces to Jaeger |
+| jaeger | jaegertracing/jaeger:2.10.0 | 16686 | Trace backend, in-memory (M6, ADR-039) |
+| prometheus | prom/prometheus:v2.54.1 | 9090 | Metrics storage, recording rules, alerts (M6) |
+| grafana | grafana/grafana:11.2.2 | 3000 | Dashboards (Prometheus + Jaeger datasources, overview dashboard provisioned) |
+| pgbouncer (profiles `bench`, `workers`) | edoburu/pgbouncer:v1.24.1-p0 | — | Transaction pooling for app containers when `APP_DB_HOST=pgbouncer` (M6, ADR-026) |
+| renderer (profile `screenshots`) | grafana/grafana-image-renderer:3.12.0 | — | PNG export of dashboards (README screenshot) |
 
 All ports bind to 127.0.0.1. Every service has a healthcheck except the distroless collector, whose health is shown by Prometheus target status. Production compose (`compose.prod.yml`) is M10.
 

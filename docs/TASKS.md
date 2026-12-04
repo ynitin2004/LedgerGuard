@@ -11,7 +11,7 @@ Status: ✅ done · 🟡 in progress / partially verified · ⬜ not started
 | 3 | 5 | Outbox, publisher, consumers + inbox, retry/DLQ, replay CLI | ✅ done — verified locally, Linux suite, chaos drills, CI green (run 43857220697) |
 | 4 | 6–7 | Investigator: evidence, LLM client, validation, cases | ✅ done — Windows + Linux suites, real LLM demo ($0.005), CI green (run 47098088173) |
 | 5 | 8 | Supabase JWT, investigations API, webhooks | ✅ done — Windows + Linux suites (196), benchmark, CI green (run 47102768809) |
-| 6 | 9–10 | Failure matrix, chaos, k6 suite, dashboards → **tag v0.1.0** | ⬜ |
+| 6 | 9–10 | Failure matrix, chaos, k6 suite, dashboards → **tag v0.1.0** | 🟡 verified locally; CI + tag pending |
 | 7 | 11 | RAG prerequisite: corpus, tsvector baseline, golden set | ⬜ |
 | 8 | 12–13 | Chunkers, embeddings, pgvector (if justified), hybrid + rerank, evals CI | ⬜ |
 | 9 | 14–15 | Next.js analyst dashboard | ⬜ |
@@ -111,22 +111,35 @@ Acceptance (plan v2): negative auth tests (wrong role, wrong tenant); webhook re
 - [x] LLM spend in M5: $0.00 (cumulative $0.005165)
 - [x] CI green: https://github.com/ynitin2004/LedgerGuard/actions/runs/47102768809
 
-## M6 — Prove it, then tag v0.1.0 (planned)
+## M6 — Prove it, then tag v0.1.0 (done 2026-12-04)
 Acceptance (plan v2): every FAILURE_MATRIX row has a passing test or scripted demo; dashboards screenshot in README; **tag v0.1.0 = MVP**.
 
 Original plan scope:
-- [ ] FAILURE_MATRIX tests: Redis down, broker down, DB failover (F12), stalled DB (F4d), consumer crash; chaos script committed (today's drills are ad hoc)
-- [ ] k6 suite: hot path, mixed read/write, sustained soak; every run reports p50 / p93 / p97 / p99 (standing rule)
-- [ ] OTel stage spans + `decision_stage_duration_ms`, `decisions_total` (moved from M2); trace backend (Tempo/Jaeger)
-- [ ] Grafana dashboards: p99 by stage, consumer lag, outbox backlog, DLQ, LLM cost; alerts (rate-limit fail-open, lag, DLQ)
-- [ ] Dependency audit in CI (pip-audit or Dependabot)
+- [x] FAILURE_MATRIX: every row has a test or a scripted demo. New tests: stalled query and exhausted pool (F4d), connection killed mid-request and idle connections killed (F12), dependency outage pauses consumers (F8c), Redis breaker; chaos drill committed (`scripts/chaos.py`, `make chaos`): Redis down, publisher and consumer SIGKILL, DB connections terminated, 2 s table stall, all under 200 RPS, then strict reconcile
+- [x] k6 suite: `hot`, `mixed` (writes + merchant reads + analyst queue), `soak` (100 RPS, 10 min), chaos, scale; every run reports p50 / p93 / p97 / p99
+- [x] OTel stage spans + `decision_stage_duration`, `decisions_total` and more counters; Jaeger as the trace backend; 10 % trace sampling (ADR-039)
+- [x] Grafana dashboard (provisioned) and Prometheus recording rules + alerts (rate-limit fail-open, Redis fallback, p99, lag, outbox age, DLQ, dead webhooks, LLM spend)
+- [x] Dependency audit: `pip-audit` CI job over `uv.lock` (0 known vulnerabilities) + Dependabot (uv, GitHub Actions, Docker)
 
-Scaling additions (user request 2026-11-16; proposals ADR-026..030):
-- [ ] PgBouncer (transaction pooling) + replica-count load test that shows the connection wall and the fix (ADR-026)
-- [ ] Monthly time partitioning for append-mostly tables + 10× data-volume benchmark (ADR-027)
-- [ ] Read replica routing for read-heavy endpoints + mixed-load benchmark (ADR-028)
-- [ ] Autoscaling signals (CPU/p99 for API, consumer lag + outbox age for workers) + scale-out drill; partition-count rationale (ADR-029)
-- [ ] Record measured single-primary limits and the sharding trigger and key; multi-region out of scope (ADR-030)
+Scaling additions (user request 2026-11-16; decided with measurements, DECISIONS.md):
+- [x] PgBouncer (transaction pooling) + replica-count load test: the connection wall (3.2 % / 39 % errors at 450 / 600 RPS) and the fix (0 errors, 41 server connections) (ADR-026, **accepted**)
+- [x] 10× data volume (1.06 M rows = 11.3× the M2 benchmark): hot path unchanged, so partitioning is **deferred**; retention for published outbox and inbox rows instead (migration 0007, janitor) (ADR-027)
+- [x] Mixed read/write benchmark: reads are cheap and the primary has headroom, so read replicas are **deferred** with a trigger (ADR-028)
+- [x] Autoscaling signals (recording rules + alerts) and a scale-out drill: 1 → 2 API replicas at 350 RPS, p99 5.2 s → 215 ms; partition count kept at 6 (ADR-029, **accepted**)
+- [x] Single-primary limits recorded (the API saturates first on one host), sharding trigger and key `client_id`; multi-region out of scope (ADR-030)
+
+Found and fixed by the chaos drill and the benchmarks:
+- [x] Redis outage cost ~200 ms per request (unbounded DNS lookups): circuit breaker with a single half-open probe (chaos p99 2.06 s → 0.47 s; Redis-outage window p99 ≈ 60 ms)
+- [x] A 20 s Redis outage dead-lettered healthy events: consumers now pause on `DependencyUnavailableError` (0 dead-lettered)
+- [x] Database trouble returned 500: now 503 `database-unavailable` + `Retry-After`
+- [x] DB outages (`too many clients` in the 3-replica test) dead-lettered 280 events: one shared classifier makes consumers pause on them too; all DLQ events replayed and reconciled
+- [x] A slow Redis probe could still hold a request: the breaker bounds the whole call (2 × socket timeout)
+- [x] Final chaos run (DB ~890 k outbox rows): 892,881 events reconciled, 0 new DLQ; 33 of 35,837 requests got a retry-safe 503 during the 2 s table lock (p99 2.1 s, attributed in BENCHMARK.md)
+- [x] Exporting every span cost 15–25 ms of p99: 10 % head sampling
+- [x] `LG_JWT_SECRET`: blank = unset, < 32 characters refused
+- [x] A flaky Hypothesis property (`{"": "0, "}`) in the canonical-JSON test fixed
+- [x] LLM spend in M6: $0.00 (cumulative $0.005165)
+- [ ] CI green, then tag `v0.1.0`
 
 ## M7 — RAG prerequisite (planned)
 Acceptance (plan v2): BENCHMARK shows tsvector baseline numbers → ADR "pgvector justified / not" based on data.
@@ -163,8 +176,10 @@ Acceptance (plan v2): public URL; `docker compose up` on a clean box in < 5 min;
 - [x] M2: API rate limiting (plan A8: Redis-backed, fail-open); the alert comes with M6 (ADR-025)
 - [x] M2: API-key lookup cache, in-process (ADR-024). Redis cache of completed idempotent responses: **not needed**. Replays already cost one indexed read; revisit only if a benchmark shows replays matter
 - [x] M3: confluent-kafka is blocked on the primary dev PC; workers run in the app image (compose profile `workers`) and Kafka tests in `test-linux` (ADR-022/033)
-- [ ] M6: stage spans and `decisions_total` / `decision_stage_duration_ms` metrics (moved from M2, OBSERVABILITY.md); fault-injection test for stalled DB (F4d)
+- [x] M6: stage spans and `decisions_total` / `decision_stage_duration` metrics; fault-injection tests for a stalled DB (F4d)
 - [x] M2: pin the `grafana/k6` image tag: `1.7.0` (ADR-010)
-- [ ] M6: trace backend (Tempo/Jaeger) to replace the collector's debug exporter
-- [ ] M6: dependency audit in CI (pip-audit or Dependabot)
+- [x] M6: trace backend: Jaeger v2 (ADR-039)
+- [x] M6: dependency audit in CI (pip-audit job + Dependabot)
+- [ ] Backlog: operator command to redeliver a `dead` webhook (FAILURE_MATRIX F11)
+- [ ] M10: Alertmanager routing for the M6 alerts; autoscaler (ECS target tracking) on the ADR-029 signals
 - [ ] M10: `compose.prod.yml`, `infra/caddy`, `infra/ec2-bootstrap.sh` (intentionally not created in M0)

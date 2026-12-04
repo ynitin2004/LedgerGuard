@@ -2,6 +2,9 @@ global:
   scrape_interval: 15s
   evaluation_interval: 15s
 
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
 scrape_configs:
   # Application metrics (API, later workers) arrive via OTLP and are re-exported here.
   - job_name: otel-collector-app-metrics

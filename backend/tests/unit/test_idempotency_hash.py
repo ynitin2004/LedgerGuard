@@ -48,7 +48,9 @@ def test_canonical_json_ignores_key_order(obj: dict[str, object], rnd: random.Ra
 def test_canonical_json_is_compact_and_round_trips(obj: dict[str, object]) -> None:
     text = canonical_json(obj)
     assert json.loads(text) == obj
-    assert ", " not in text.replace('", "', "")  # no separator whitespace outside strings
+    # No separator whitespace: identical to the most compact encoding (a ", " inside a
+    # string value is data, so a substring check is wrong; Hypothesis found {"": "0, "}).
+    assert text == json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
 @given(requests)

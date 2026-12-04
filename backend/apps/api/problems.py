@@ -16,6 +16,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy import exc as sa_exc
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ledgerguard.application.analyst import CaseNotFoundError
@@ -28,6 +29,7 @@ from ledgerguard.application.webhooks import WebhookEndpointNotFoundError
 from ledgerguard.domain.cases import InvalidTransitionError
 from ledgerguard.domain.pagination import InvalidCursorError
 from ledgerguard.domain.transactions import InvalidTransactionError
+from ledgerguard.infrastructure.db.errors import DATABASE_UNAVAILABLE, is_database_unavailable
 from ledgerguard.infrastructure.url_safety import UnsafeUrlError
 from ledgerguard.observability.correlation import HEADER_NAME
 from ledgerguard.observability.logging import get_logger
@@ -179,6 +181,20 @@ async def _engine_unavailable(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+async def _database_unavailable(request: Request, exc: Exception) -> JSONResponse:
+    if not is_database_unavailable(exc):  # e.g. a DBAPIError that is a real bug
+        return await _unhandled(request, exc)
+    log.error("database.unavailable", error=type(exc).__name__, path=request.url.path)
+    return problem_response(
+        request,
+        status=503,
+        problem_type=URN + "database-unavailable",
+        title="Database unavailable",
+        detail="Nothing was saved. Retry with the same Idempotency-Key.",
+        headers={"Retry-After": "1"},
+    )
+
+
 def _simple(status: int, name: str, title: str, *, detail: bool = False) -> Any:
     async def handler(request: Request, exc: Exception) -> JSONResponse:
         return problem_response(
@@ -218,4 +234,7 @@ def install_problem_handlers(app: FastAPI) -> None:
     app.add_exception_handler(
         UnsafeUrlError, _simple(422, "unsafe-webhook-url", "Webhook URL not allowed", detail=True)
     )
+    # Registered per class: the catch-all Exception handler responds but then re-raises.
+    for db_error in (*DATABASE_UNAVAILABLE, sa_exc.DBAPIError):
+        app.add_exception_handler(db_error, _database_unavailable)
     app.add_exception_handler(Exception, _unhandled)

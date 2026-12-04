@@ -46,6 +46,27 @@ jobs:
       - name: pytest (unit + Testcontainers integration)
         run: uv run python -m pytest
 
+  audit:
+    name: dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+
+      # Every locked package (runtime + dev + ml groups) against the PyPI/OSV advisory
+      # database. Fails the build on any known vulnerability (M6).
+      - name: pip-audit (uv.lock)
+        run: |
+          uv export --frozen --all-groups --no-emit-workspace --no-hashes -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit==2.9.0 -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip --progress-spinner off
+
   stack:
     name: compose stack smoke test
     runs-on: ubuntu-24.04
@@ -74,7 +95,7 @@ jobs:
           .venv/bin/python -m uvicorn --factory apps.api.main:create_app --host 127.0.0.1 --port 8000 &
           API_PID=$!
           trap 'kill $API_PID 2>/dev/null || true' EXIT
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/healthz && break; sleep 1; done
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8000/healthz && break; sleep 1; done
           curl -sf http://127.0.0.1:8000/healthz
           curl -sf http://127.0.0.1:8000/readyz | tee /tmp/readyz.json
           grep -q '"status":"ready"' /tmp/readyz.json
@@ -85,7 +106,7 @@ jobs:
           .venv/bin/python -m uvicorn --factory apps.api.main:create_app --host 127.0.0.1 --port 8000 &
           API_PID=$!
           trap 'kill $API_PID 2>/dev/null || true' EXIT
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/healthz && break; sleep 1; done
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8000/healthz && break; sleep 1; done
           KEY=$(.venv/bin/python scripts/create_api_client.py --name ci --key-only)
           BODY='{"merchant_id":"m_1","merchant_category":"5411","customer_token":"cus_1","amount_minor":1250,"currency":"usd"}'
           post() { curl -s -o /tmp/resp.json -w '%{http_code}' -X POST http://127.0.0.1:8000/v1/transactions \
@@ -107,7 +128,7 @@ jobs:
         # from the smoke requests above is published and consumed exactly once.
         run: |
           make workers-up
-          for i in $(seq 1 45); do make reconcile >/tmp/reconcile.txt 2>&1 && break; sleep 2; done
+          for _ in $(seq 1 45); do make reconcile >/tmp/reconcile.txt 2>&1 && break; sleep 2; done
           cat /tmp/reconcile.txt
           grep -q RECONCILED: /tmp/reconcile.txt
 

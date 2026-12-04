@@ -3,14 +3,16 @@
 > **Implemented (M0):** secret hygiene, localhost-only port bindings, input validation of correlation IDs, CI without credentials.
 > **Implemented (M1):** hashed API keys, tenant-scoped reads, idempotency conflict detection, append-only audit trail via a least-privilege DB role, strict input validation, problem+json without internals.
 > **Implemented (M2):** rate limiting, append-only risk decisions, rules as data (no eval), model artifacts as JSON with sha256 (no pickle), tenant-scoped feature history.
+> **Implemented (M4–M5):** LLM without authority (no UPDATE grants), budget caps, Supabase JWT verification, tenant isolation (404), SSRF guard, signed webhooks with derived secrets (ADR-035..038).
+> **Implemented (M6):** dependency audit in CI (`pip-audit` over `uv.lock`, fails on any known vulnerability) + Dependabot; `LG_JWT_SECRET` blank = unset and < 32 characters refused; the app role's only DELETE grants are the janitor's bookkeeping tables (`idempotency_records`, `outbox_events` published rows, `consumer_inbox`), asserted by a test; financial and audit tables stay append-only.
 > Threat-model mitigations marked **Planned** arrive with the milestone shown.
 
 ## Secrets
 - `.env` is git-ignored. `.env.example` holds **dev-only** values for the local stack, which must never be reused in hosted environments.
 - Compose requires secrets from `.env` (`${VAR:?}`): no defaults are baked into images.
 - CI uses no secrets (Testcontainers creates throwaway databases).
-- Hosted secrets come from AWS SSM Parameter Store (M10). The AgentRouter key lives only in `.env` / SSM (M4).
-- API keys are stored as SHA-256 hashes (M1). Webhook secrets are stored hashed and shown once (M5).
+- Hosted secrets come from AWS SSM Parameter Store (M10). The LLM key (`OPENAI_API_KEY`) lives only in `.env` / SSM (M4, ADR-035).
+- API keys are stored as SHA-256 hashes (M1). Webhook signing secrets are derived from `LG_WEBHOOK_MASTER_KEY` and never stored; they are shown once (M5, ADR-037).
 
 ## Network exposure (local)
 All compose ports bind to `127.0.0.1`, so nothing is reachable from the LAN. Grafana sign-up is disabled.

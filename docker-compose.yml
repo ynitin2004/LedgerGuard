@@ -100,6 +100,13 @@ services:
     # extension (:13133) is verified by Prometheus scraping the collector instead.
     restart: unless-stopped
 
+  # Trace backend (M6, ADR-039): in-memory, local only. UI on :16686.
+  jaeger:
+    image: jaegertracing/jaeger:2.10.0
+    ports:
+      - "127.0.0.1:${JAEGER_HOST_PORT:-16686}:16686"
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v2.54.1
     command:
@@ -107,6 +114,7 @@ services:
       - --storage.tsdb.retention.time=7d
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/prometheus/rules:/etc/prometheus/rules:ro
       - prometheus_data:/prometheus
     ports:
       - "127.0.0.1:${PROMETHEUS_HOST_PORT:-9090}:9090"
@@ -123,8 +131,12 @@ services:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?set in .env}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set in .env}
       GF_USERS_ALLOW_SIGN_UP: "false"
+      # PNG export of dashboards via the `renderer` service (profile `screenshots`, M6).
+      GF_RENDERING_SERVER_URL: http://renderer:8081/render
+      GF_RENDERING_CALLBACK_URL: http://grafana:3000/
     volumes:
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana_data:/var/lib/grafana
     ports:
       - "127.0.0.1:${GRAFANA_HOST_PORT:-3000}:3000"
@@ -136,6 +148,13 @@ services:
       interval: 10s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
+
+  # Grafana image renderer: `docker compose --profile screenshots up -d renderer`, then
+  # GET /render/d/ledgerguard-overview (README screenshot). Local tooling only.
+  renderer:
+    profiles: ["screenshots"]
+    image: grafana/grafana-image-renderer:3.12.0
     restart: unless-stopped
 
   # --- Benchmark profile (M2): `docker compose --profile bench ...` -------------
@@ -150,11 +169,16 @@ services:
     environment: &app-env
       LG_ENV: local
       LG_LOG_FORMAT: json
-      LG_DATABASE_URL: postgresql+asyncpg://ledgerguard_app:${POSTGRES_APP_PASSWORD:?set in .env}@postgres:5432/${POSTGRES_DB:?set in .env}
+      # APP_DB_HOST=pgbouncer routes every app container through the pooler (ADR-026).
+      LG_DATABASE_URL: postgresql+asyncpg://ledgerguard_app:${POSTGRES_APP_PASSWORD:?set in .env}@${APP_DB_HOST:-postgres}:${APP_DB_PORT:-5432}/${POSTGRES_DB:?set in .env}
       LG_REDIS_URL: redis://redis:6379/0
       LG_KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       LG_OTEL_ENABLED: "true"
       LG_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      LG_OTEL_TRACES_SAMPLE_RATIO: ${LG_OTEL_TRACES_SAMPLE_RATIO:-0.1}
+      # Dev analyst tokens (scripts/mint_dev_jwt.py) for the mixed k6 scenario.
+      LG_JWT_SECRET: ${LG_JWT_SECRET:-}
+      LG_JWT_ISSUER: ${LG_JWT_ISSUER:-ledgerguard-dev}
     ports:
       - "127.0.0.1:${API_CONTAINER_HOST_PORT:-8001}:8000"
     depends_on:
@@ -162,6 +186,34 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  # --- Connection pooler (M6, ADR-026) ----------------------------------------
+  # Transaction pooling: any number of app processes share DEFAULT_POOL_SIZE server
+  # connections. asyncpg's prepared statements work through PgBouncer >= 1.21 when
+  # MAX_PREPARED_STATEMENTS > 0. Migrations and admin scripts still connect directly.
+  pgbouncer:
+    profiles: ["bench", "workers"]
+    image: edoburu/pgbouncer:v1.24.1-p0
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ledgerguard_app
+      DB_PASSWORD: ${POSTGRES_APP_PASSWORD:?set in .env}
+      AUTH_TYPE: scram-sha-256
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: "2000"
+      DEFAULT_POOL_SIZE: ${PGBOUNCER_POOL_SIZE:-40}
+      MAX_PREPARED_STATEMENTS: "500"
+      QUERY_WAIT_TIMEOUT: "5"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
 
   # --- Event workers (M3): `docker compose --profile workers up -d` ------------
   # Same image as the API; confluent-kafka only loads in Linux on the dev PC (ADR-022).
@@ -238,7 +290,9 @@ services:
     image: grafana/k6:1.7.0
     environment:
       BASE_URL: http://api:8000
+      BASE_URLS: ${LOAD_BASE_URLS:-}
       API_KEY: ${LOAD_API_KEY:-}
+      ANALYST_TOKEN: ${LOAD_ANALYST_TOKEN:-}
       RATE: ${LOAD_RATE:-200}
       DURATION: ${LOAD_DURATION:-60s}
     volumes:

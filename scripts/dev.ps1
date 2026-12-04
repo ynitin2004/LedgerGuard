@@ -9,7 +9,7 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('help', 'env', 'install', 'up', 'down', 'down-volumes', 'ps', 'logs', 'db-role',
                  'migrate', 'api', 'worker-janitor', 'api-client', 'train', 'register-model', 'seed',
-                 'verify-decisions', 'image', 'bench-up', 'workers-up', 'reconcile', 'replay-dlq', 'load',
+                 'verify-decisions', 'image', 'bench-up', 'workers-up', 'reconcile', 'replay-dlq', 'load', 'chaos',
                  'test', 'test-linux', 'test-unit', 'lint', 'fmt',
                  'typecheck', 'check')]
     [string]$Target = 'help',
@@ -18,7 +18,10 @@ param(
     # Used by load: ./scripts/dev.ps1 load -ApiKey <key printed by seed>
     [string]$ApiKey = '',
     # Used by replay-dlq: ./scripts/dev.ps1 replay-dlq -EventId <id> (or all)
-    [string]$EventId = ''
+    [string]$EventId = '',
+    # Used by load: hot (200 RPS, 60 s), mixed (reads + writes), soak (100 RPS, 10 min)
+    [ValidateSet('hot', 'mixed', 'soak')]
+    [string]$Scenario = 'hot'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,7 +43,7 @@ function Initialize-Env {
 
 switch ($Target) {
     'help' {
-        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions image bench-up workers-up reconcile replay-dlq load test test-linux test-unit lint fmt typecheck check'
+        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions image bench-up workers-up reconcile replay-dlq load chaos test test-linux test-unit lint fmt typecheck check'
     }
     'env' { Initialize-Env }
     'install' { Invoke-Step uv @('sync', '--frozen', '--directory', 'backend') }
@@ -83,15 +86,29 @@ switch ($Target) {
     }
     'replay-dlq' {
         if (-not $EventId) { throw 'Pass -EventId <id> or -EventId all' }
-        $target = if ($EventId -eq 'all') { @('--all') } else { @('--event-id', $EventId) }
+        $dlqTarget = if ($EventId -eq 'all') { @('--all') } else { @('--event-id', $EventId) }
         Invoke-Step docker (@('compose', '--profile', 'workers', 'run', '--rm', '--no-deps', 'feature-updater',
-            '/opt/venv/bin/python', '-m', 'apps.worker', 'replay-dlq') + $target)
+            '/opt/venv/bin/python', '-m', 'apps.worker', 'replay-dlq') + $dlqTarget)
     }
     'load' {
         if (-not $ApiKey) { throw 'Pass -ApiKey <key printed by ./scripts/dev.ps1 seed>' }
         $env:LOAD_API_KEY = $ApiKey
+        $script = '/load/transactions.js'
+        if ($Scenario -eq 'soak') {
+            if (-not $env:LOAD_RATE) { $env:LOAD_RATE = '100' }
+            if (-not $env:LOAD_DURATION) { $env:LOAD_DURATION = '10m' }
+        }
+        if ($Scenario -eq 'mixed') {
+            $script = '/load/mixed.js'
+            $env:LOAD_ANALYST_TOKEN = (& uv run --directory backend python scripts/mint_dev_jwt.py --role analyst --api-key $ApiKey | Select-Object -Last 1).Trim()
+        }
         Invoke-Step docker @('compose', '--profile', 'bench', 'run', '--rm', '--no-deps', 'k6', 'run',
-            '--summary-export', '/load/results/latest.json', '/load/transactions.js')
+            '--summary-export', "/load/results/$Scenario-latest.json", $script)
+    }
+    'chaos' {
+        # FAILURE_MATRIX drill under load (M6): needs bench-up first. Exit 0 only if reconciled.
+        if (-not $ApiKey) { throw 'Pass -ApiKey <key printed by ./scripts/dev.ps1 seed>' }
+        Invoke-Step python @('scripts/chaos.py', '--api-key', $ApiKey)
     }
     'test' { Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'pytest') }
     'test-linux' {

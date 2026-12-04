@@ -1,10 +1,15 @@
-"""Janitor role: periodically purge expired idempotency records (plan A3)."""
+"""Janitor role: purge expired idempotency records (plan A3) and old event bookkeeping
+(published outbox rows, inbox dedup rows; M6 retention)."""
 
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 
-from ledgerguard.application.janitor import purge_expired_idempotency_records
+from ledgerguard.application.janitor import (
+    purge_event_bookkeeping,
+    purge_expired_idempotency_records,
+)
 from ledgerguard.config import Settings
 from ledgerguard.infrastructure.db.engine import create_engine, create_session_factory
 from ledgerguard.infrastructure.db.uow import SqlAlchemyUnitOfWorkFactory
@@ -25,6 +30,13 @@ async def run_janitor(
                     uow_factory, batch_size=batch_size
                 )
                 log.info("janitor.idempotency_purged", deleted=deleted)
+                outbox, inbox = await purge_event_bookkeeping(
+                    uow_factory,
+                    outbox_retention=timedelta(days=settings.outbox_retention_days),
+                    inbox_retention=timedelta(days=settings.inbox_retention_days),
+                    batch_size=batch_size,
+                )
+                log.info("janitor.events_purged", outbox=outbox, inbox=inbox)
             except Exception:
                 if once:
                     raise

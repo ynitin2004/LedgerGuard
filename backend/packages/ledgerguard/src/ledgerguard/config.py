@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AliasChoices, Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -40,6 +40,9 @@ class Settings(BaseSettings):
 
     # Idempotency-Key retention (plan A3). After expiry a reused key is a new request.
     idempotency_ttl_s: int = Field(default=24 * 3600, gt=0)
+    # Janitor retention (M6): published outbox rows and inbox dedup rows.
+    outbox_retention_days: float = Field(default=7.0, gt=0)
+    inbox_retention_days: float = Field(default=14.0, gt=0)
 
     # Risk assets (M2): rules/v<rules_version>.yaml and policy/v<policy_version>.yaml under
     # risk_assets_dir; the model is the active row in model_registry.
@@ -50,6 +53,8 @@ class Settings(BaseSettings):
     # Hot-path Redis (velocity windows, rate limit): tight timeout, no retries; any
     # failure degrades instead of waiting (plan A8).
     redis_timeout_s: float = Field(default=0.05, gt=0)
+    # After a Redis failure the API skips Redis for this long (circuit breaker, ADR-039).
+    redis_breaker_cooldown_s: float = Field(default=2.0, ge=0)
     # Successful API-key lookups are cached per process this long; 0 disables. A revoked
     # key keeps working for at most this many seconds (SECURITY.md).
     api_key_cache_ttl_s: float = Field(default=10.0, ge=0)
@@ -82,6 +87,18 @@ class Settings(BaseSettings):
     jwt_issuer: str = "ledgerguard-dev"
     jwt_audience: str = "authenticated"
     jwt_secret: SecretStr | None = None
+
+    @field_validator("jwt_secret", mode="before")
+    @classmethod
+    def _blank_secret_is_unset(cls, value: object) -> object:
+        # Compose passes unset variables as "": that means "no HS256 secret", never
+        # "accept tokens signed with an empty key". Short secrets are brute-forceable.
+        if value is None or (isinstance(value, str) and not value):
+            return None
+        if isinstance(value, str) and len(value) < 32:
+            raise ValueError("LG_JWT_SECRET must be at least 32 characters")
+        return value
+
     supabase_jwks_url: str | None = None
 
     # --- HTTP edge (M5)
@@ -105,6 +122,10 @@ class Settings(BaseSettings):
 
     otel_enabled: bool = False
     otel_exporter_otlp_endpoint: str = "http://127.0.0.1:4318"
+    # Share of requests traced (parent-based: a sampled caller keeps its trace). Metrics
+    # cover every request regardless. Exporting every span cost ~15 ms of hot-path p99 at
+    # 200 RPS in M6 (BENCHMARK.md); 1.0 is handy locally when reading single traces.
+    otel_traces_sample_ratio: float = Field(default=0.1, ge=0, le=1)
 
     # Per-dependency timeout for /readyz checks, in seconds.
     readiness_timeout_s: float = Field(default=2.0, gt=0)

@@ -22,6 +22,7 @@ from ledgerguard.application.ports import (
     RiskDecisionRecord,
     RiskEngineSource,
     StoredRiskDecision,
+    UnitOfWork,
     UnitOfWorkFactory,
     VelocityStore,
 )
@@ -29,9 +30,11 @@ from ledgerguard.domain.idempotency import request_hash
 from ledgerguard.domain.transactions import NewTransaction, Transaction
 from ledgerguard.events.schemas import Envelope, TransactionEvaluatedV1
 from ledgerguard.observability.logging import get_logger
+from ledgerguard.observability.metrics import decisions_total, redis_fallback_total, stage
 from ledgerguard.risk.engine import RiskOutcome
 from ledgerguard.risk.features import (
     VELOCITY_1H,
+    FeatureSnapshot,
     PaymentAttempt,
     VelocityCounts,
     compute_features,
@@ -164,9 +167,10 @@ class CreateTransaction:
         engine = await self._engines.current()
         req_hash = request_hash(new.canonical_fields())
         async with self._uow_factory() as uow:
-            claim = await uow.idempotency.claim(
-                client_id=client.id, key=idempotency_key, request_hash=req_hash, ttl=self._ttl
-            )
+            with stage("idempotency"):
+                claim = await uow.idempotency.claim(
+                    client_id=client.id, key=idempotency_key, request_hash=req_hash, ttl=self._ttl
+                )
             if claim.existing is not None:
                 if claim.existing.request_hash != req_hash:
                     raise IdempotencyKeyReusedError(idempotency_key)
@@ -175,61 +179,34 @@ class CreateTransaction:
                 )
             assert claim.now is not None  # noqa: S101 - set whenever existing is None
 
-            history = await uow.transactions.recent_history(
-                client_id=client.id,
-                customer_token=new.customer_token,
-                now=claim.now,
-                limit=HISTORY_LIMIT,
-            )
-            velocity = await self._velocity_counts(client.id, new.customer_token, history)
-            attempt = PaymentAttempt(
-                new.amount_minor, new.currency, new.merchant_id, new.merchant_category
-            )
-            features = compute_features(attempt, history.items, history.now, velocity)
-            outcome = engine.evaluate(features)
-
-            txn = await uow.transactions.add(
-                client_id=client.id, new=new, correlation_id=correlation_id, outcome=outcome
-            )
-            decision_id = uuid4()
-            await uow.risk_decisions.add(
-                RiskDecisionRecord(
-                    id=decision_id,
-                    transaction_id=txn.id,
-                    outcome=outcome,
-                    feature_snapshot=features,
-                    # Plan A11: stable evidence IDs the investigator (M4) may cite.
-                    evidence_refs=[f"{decision_id}:{code}" for code in outcome.reason_codes],
+            with stage("history"):
+                history = await uow.transactions.recent_history(
+                    client_id=client.id,
+                    customer_token=new.customer_token,
+                    now=claim.now,
+                    limit=HISTORY_LIMIT,
                 )
-            )
-            await uow.audit.add(
-                AuditEvent(
-                    actor=actor_for(client),
-                    action="transaction.created",
-                    resource_type="transaction",
-                    resource_id=str(txn.id),
-                    correlation_id=correlation_id,
-                    metadata={
-                        "idempotency_key": idempotency_key,
-                        "decision": outcome.decision.value,
-                        "risk_decision_id": str(decision_id),
-                        "policy_version": outcome.policy_version,
-                    },
+            with stage("velocity"):
+                velocity = await self._velocity_counts(client.id, new.customer_token, history)
+            with stage("evaluate"):
+                attempt = PaymentAttempt(
+                    new.amount_minor, new.currency, new.merchant_id, new.merchant_category
                 )
-            )
-            # Transactional outbox (M3): the event commits or rolls back with the payment,
-            # so there is never a payment without its event or an event without a payment.
-            await uow.outbox.add(
-                evaluated_event(client, txn, outcome, decision_id, correlation_id),
-                aggregate_type="transaction",
-            )
-            body = transaction_view(txn, outcome.reason_codes)
-            await uow.idempotency.complete(
-                client_id=client.id, key=idempotency_key, response_status=201, response_body=body
-            )
-            await uow.commit()
+                features = compute_features(attempt, history.items, history.now, velocity)
+                outcome = engine.evaluate(features)
 
-        await self._record_velocity(client.id, new.customer_token, str(txn.id), txn)
+            with stage("persist"):
+                txn, body = await self._persist(
+                    uow, client, idempotency_key, new, features, outcome, correlation_id
+                )
+            with stage("commit"):
+                await uow.commit()
+
+        decisions_total.add(
+            1, {"decision": outcome.decision.value, "policy_version": outcome.policy_version}
+        )
+        with stage("velocity_record"):
+            await self._record_velocity(client.id, new.customer_token, str(txn.id), txn)
         log.info(
             "transaction.evaluated",
             transaction_id=str(txn.id),
@@ -238,6 +215,58 @@ class CreateTransaction:
             reasons=outcome.reason_codes,
         )
         return IdempotentResponse(201, body, replayed=False)
+
+    @staticmethod
+    async def _persist(
+        uow: UnitOfWork,
+        client: ApiClient,
+        idempotency_key: str,
+        new: NewTransaction,
+        features: FeatureSnapshot,
+        outcome: RiskOutcome,
+        correlation_id: str | None,
+    ) -> tuple[Transaction, dict[str, Any]]:
+        """Every write of one payment, inside the caller's unit of work."""
+        txn = await uow.transactions.add(
+            client_id=client.id, new=new, correlation_id=correlation_id, outcome=outcome
+        )
+        decision_id = uuid4()
+        await uow.risk_decisions.add(
+            RiskDecisionRecord(
+                id=decision_id,
+                transaction_id=txn.id,
+                outcome=outcome,
+                feature_snapshot=features,
+                # Plan A11: stable evidence IDs the investigator (M4) may cite.
+                evidence_refs=[f"{decision_id}:{code}" for code in outcome.reason_codes],
+            )
+        )
+        await uow.audit.add(
+            AuditEvent(
+                actor=actor_for(client),
+                action="transaction.created",
+                resource_type="transaction",
+                resource_id=str(txn.id),
+                correlation_id=correlation_id,
+                metadata={
+                    "idempotency_key": idempotency_key,
+                    "decision": outcome.decision.value,
+                    "risk_decision_id": str(decision_id),
+                    "policy_version": outcome.policy_version,
+                },
+            )
+        )
+        # Transactional outbox (M3): the event commits or rolls back with the payment,
+        # so there is never a payment without its event or an event without a payment.
+        await uow.outbox.add(
+            evaluated_event(client, txn, outcome, decision_id, correlation_id),
+            aggregate_type="transaction",
+        )
+        body = transaction_view(txn, outcome.reason_codes)
+        await uow.idempotency.complete(
+            client_id=client.id, key=idempotency_key, response_status=201, response_body=body
+        )
+        return txn, body
 
     async def _velocity_counts(
         self, client_id: UUID, customer_token: str, history: CustomerHistory
@@ -251,6 +280,7 @@ class CreateTransaction:
             counts = await self._velocity.counts(client_id, customer_token, history.now)
         except Exception as exc:  # any Redis failure degrades to Postgres
             log.warning("velocity.redis_unavailable", error=type(exc).__name__)
+            redis_fallback_total.add(1, {"feature": "velocity"})
             return velocity_from_history(history.items, history.now)
         if counts is not None:
             return counts

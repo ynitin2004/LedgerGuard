@@ -451,6 +451,25 @@ class SqlAuditRepository:
         )
 
 
+async def _delete_batch(
+    session: AsyncSession,
+    table: Any,
+    column: Any,
+    cutoff: datetime,
+    limit: int,
+    keys: tuple[Any, ...],
+) -> int:
+    """DELETE the oldest ``limit`` rows with ``column < cutoff`` (index range scan)."""
+    batch = select(*keys).where(column < cutoff).order_by(column).limit(limit)
+    result = await session.execute(
+        delete(table)
+        .where(tuple_(*keys).in_(batch))
+        .returning(keys[0])
+        .execution_options(synchronize_session=False)
+    )
+    return len(result.all())
+
+
 class SqlOutboxRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -524,6 +543,13 @@ class SqlOutboxRepository:
         oldest = float(row[1]) if row[1] is not None else None
         return OutboxBacklog(unpublished=int(row[0]), oldest_age_s=oldest)
 
+    async def delete_published_before(self, cutoff: datetime, *, limit: int) -> int:
+        row = OutboxEventRow
+        # Unpublished rows have published_at NULL, so they can never match.
+        return await _delete_batch(
+            self._session, row, row.published_at, cutoff, limit, (row.event_id,)
+        )
+
 
 class SqlInboxRepository:
     def __init__(self, session: AsyncSession) -> None:
@@ -548,6 +574,12 @@ class SqlInboxRepository:
             .returning(ConsumerInboxRow.event_id)
         )
         return set(rows.all())
+
+    async def delete_processed_before(self, cutoff: datetime, *, limit: int) -> int:
+        row = ConsumerInboxRow
+        return await _delete_batch(
+            self._session, row, row.processed_at, cutoff, limit, (row.consumer_name, row.event_id)
+        )
 
 
 # Serialises budget checks across all workers (pg_advisory_xact_lock key).

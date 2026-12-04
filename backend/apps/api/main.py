@@ -40,7 +40,12 @@ from ledgerguard.infrastructure.health import (
     risk_engine_probe,
 )
 from ledgerguard.infrastructure.jwt_auth import JwtVerifier
-from ledgerguard.infrastructure.redis import RedisRateLimiter, RedisVelocityStore, create_redis
+from ledgerguard.infrastructure.redis import (
+    RedisBreaker,
+    RedisRateLimiter,
+    RedisVelocityStore,
+    create_redis,
+)
 from ledgerguard.infrastructure.risk_engine_provider import RiskEngineProvider
 from ledgerguard.infrastructure.url_safety import check_webhook_url
 from ledgerguard.observability.correlation import CorrelationIdMiddleware
@@ -94,12 +99,21 @@ def create_app(settings: Settings | None = None, probes: list[Probe] | None = No
         )
         app.state.uow_factory = uow_factory
         app.state.authenticator = CachingAuthenticator(uow_factory, settings.api_key_cache_ttl_s)
-        app.state.rate_limiter = RedisRateLimiter(hot_redis, settings.rate_limit_per_second)
+        # One breaker for both hot-path users of Redis: an outage seen by either makes
+        # both skip Redis for the cooldown (velocity -> Postgres, rate limit -> open).
+        breaker = RedisBreaker(
+            settings.redis_breaker_cooldown_s,
+            # Whole-call deadline (DNS included): two socket timeouts' worth.
+            call_timeout_s=2 * settings.redis_timeout_s,
+        )
+        app.state.rate_limiter = RedisRateLimiter(
+            hot_redis, settings.rate_limit_per_second, breaker
+        )
         app.state.create_transaction = CreateTransaction(
             uow_factory,
             timedelta(seconds=settings.idempotency_ttl_s),
             engines,
-            RedisVelocityStore(hot_redis),
+            RedisVelocityStore(hot_redis, breaker),
         )
         app.state.get_transaction = GetTransaction(uow_factory)
         app.state.list_decisions = ListDecisions(uow_factory)

@@ -205,7 +205,9 @@ def test_poison_and_exhausted_retries_reach_the_dlq_and_replay_recovers(
 
     async def flaky(event: BaseModel, env: Envelope, uow: UnitOfWork) -> None:
         if not healthy:
-            raise ConnectionError("dependency down")
+            # A message-specific failure. ConnectionError would mean "dependency down", which
+            # pauses the consumer instead of spending attempts (F8c, covered below).
+            raise RuntimeError("handler rejects this message")
 
     async def scenario() -> None:
         nonlocal healthy
@@ -244,5 +246,71 @@ def test_poison_and_exhausted_retries_reach_the_dlq_and_replay_recovers(
             stop.set()
             await task
             await engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_dependency_outage_pauses_the_consumer_instead_of_dead_lettering(
+    db: Any, bootstrap: str
+) -> None:
+    """M6 chaos finding: a 20 s Redis outage used up the retries of healthy events and
+    dead-lettered them. An outage now pauses the batch (offsets uncommitted) until the
+    dependency is back: nothing reaches the retry topic or the DLQ."""
+    from apps.worker.events import ConsumerRunner
+    from ledgerguard.application.ports import DependencyUnavailableError, UnitOfWork
+    from ledgerguard.events.schemas import TOPIC_DLQ, TOPIC_EVENTS, TOPIC_RETRY, Envelope
+    from ledgerguard.infrastructure.db.engine import create_session_factory
+    from ledgerguard.infrastructure.db.uow import SqlAlchemyUnitOfWorkFactory
+    from ledgerguard.infrastructure.kafka import KafkaPublisher, end_offsets
+    from tests.pg import owner_query
+    from tests.unit.test_events import envelope
+
+    down_until: float | None = None  # the outage lasts 4 s from the first delivery
+    outages = 0
+
+    async def needs_redis(event: BaseModel, env: Envelope, uow: UnitOfWork) -> None:
+        nonlocal outages, down_until
+        if down_until is None:
+            down_until = time.monotonic() + 4.0
+        if time.monotonic() < down_until:
+            outages += 1
+            raise DependencyUnavailableError("redis unavailable")
+
+    async def scenario() -> None:
+        engine = create_async_engine(db.app_url)
+        factory = SqlAlchemyUnitOfWorkFactory(create_session_factory(engine))
+        forwarder = KafkaPublisher(bootstrap, "test")
+        dlq_before = await asyncio.to_thread(end_offsets, bootstrap, TOPIC_DLQ)
+        retry_before = await asyncio.to_thread(end_offsets, bootstrap, TOPIC_RETRY)
+        stop = asyncio.Event()
+        runner = ConsumerRunner(
+            "outage-test",
+            needs_redis,
+            factory,
+            bootstrap,
+            forwarder,
+            max_attempts=2,
+            base_delay_s=0.1,
+        )
+        task = asyncio.create_task(runner.run(stop))
+        events = [envelope() for _ in range(5)]
+        try:
+            await forwarder.publish(TOPIC_EVENTS, events)
+
+            async def all_processed() -> bool:
+                rows = await owner_query(
+                    db,
+                    "SELECT count(*) FROM consumer_inbox WHERE consumer_name = 'outage-test'",
+                )
+                return bool(rows[0][0] == len(events))
+
+            await _wait_for(all_processed, 60, "every event once the dependency is back")
+        finally:
+            stop.set()
+            await task
+            await engine.dispose()
+        assert outages >= 2  # the outage was really hit, more often than max_attempts
+        assert await asyncio.to_thread(end_offsets, bootstrap, TOPIC_DLQ) == dlq_before
+        assert await asyncio.to_thread(end_offsets, bootstrap, TOPIC_RETRY) == retry_before
 
     asyncio.run(scenario())

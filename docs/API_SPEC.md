@@ -55,6 +55,7 @@ Unknown fields are rejected.
 | `422` | `urn:ledgerguard:problem:validation-error`, including a missing or malformed `Idempotency-Key` |
 | `429` | `urn:ledgerguard:problem:rate-limited`, `Retry-After: 1` (per-client requests per second) |
 | `503` | `urn:ledgerguard:problem:risk-engine-unavailable`, `Retry-After: 5` (e.g. no active model). Nothing is written, so retry with the same key |
+| `503` | `urn:ledgerguard:problem:database-unavailable`, `Retry-After: 1` (M6): a stalled query, an exhausted pool or a dropped connection. The transaction rolled back, so retry with the same key (any endpoint can return this) |
 
 Response. The payment is evaluated in the same database transaction, so `status` is `evaluated` and `decision` is always set (M2):
 ```json

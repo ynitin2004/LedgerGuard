@@ -203,3 +203,13 @@ def test_analyst_endpoints_need_a_token() -> None:
     for resp in (no_token, api_key_only):
         assert resp.status_code == 401
         assert resp.headers["www-authenticate"] == "Bearer"
+
+
+def test_blank_jwt_secret_means_unset_and_short_secrets_are_refused() -> None:
+    from pydantic import ValidationError
+
+    from tests.helpers import make_settings
+
+    assert make_settings(jwt_secret="").jwt_secret is None
+    with pytest.raises(ValidationError):
+        make_settings(jwt_secret="too-short")

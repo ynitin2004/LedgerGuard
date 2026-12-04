@@ -26,6 +26,7 @@ from ledgerguard.infrastructure.health import Probe
 from ledgerguard.infrastructure.jwt_auth import AuthenticationError, JwtVerifier
 from ledgerguard.infrastructure.redis import RedisRateLimiter
 from ledgerguard.observability.logging import get_logger
+from ledgerguard.observability.metrics import redis_fallback_total
 
 log = get_logger(__name__)
 
@@ -77,6 +78,7 @@ async def rate_limited_client(
         allowed = await limiter.allow(client.id)
     except Exception as exc:  # Redis down: never block traffic on the limiter
         log.warning("rate_limit.unavailable", error=type(exc).__name__)
+        redis_fallback_total.add(1, {"feature": "rate_limit"})
         return client
     if not allowed:
         raise ProblemError(

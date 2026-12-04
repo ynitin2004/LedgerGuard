@@ -1,0 +1,68 @@
+# LedgerGuard alerts and scaling signals (M6). Metric names are the OTLP instruments
+# re-exported by the collector with the `ledgerguard_` namespace (docs/OBSERVABILITY.md).
+# Alerts show in Prometheus (:9090/alerts) and Grafana; routing to a pager (Alertmanager)
+# arrives with the deployment in M10.
+groups:
+  - name: ledgerguard.recording
+    rules:
+      # Hot-path latency quantiles (standing rule: p50 / p93 / p97 / p99).
+      - record: ledgerguard:hot_path_latency_ms:p99_5m
+        expr: >
+          histogram_quantile(0.99, sum by (le) (rate(
+          ledgerguard_http_server_duration_milliseconds_bucket{http_method="POST",http_target="/v1/transactions"}[5m])))
+      - record: ledgerguard:decision_stage_ms:p99_5m
+        expr: >
+          histogram_quantile(0.99, sum by (le, stage) (rate(
+          ledgerguard_decision_stage_duration_milliseconds_bucket[5m])))
+      # Autoscaling signals (ADR-029): API on p99 + CPU, consumers on lag, publisher on outbox age.
+      - record: ledgerguard:consumer_lag:sum
+        expr: sum by (consumer) (ledgerguard_consumer_lag)
+
+  - name: ledgerguard.alerts
+    rules:
+      - alert: RateLimiterFailingOpen
+        # ADR-025: the limiter lets traffic through when Redis is down; someone must know.
+        expr: sum(increase(ledgerguard_redis_fallback_total{feature="rate_limit"}[5m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: Rate limiting is disabled because Redis is unreachable (fail-open).
+      - alert: VelocityOnPostgresFallback
+        expr: sum(rate(ledgerguard_redis_fallback_total{feature="velocity"}[5m])) > 1
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: Velocity features are computed from Postgres (Redis down); hot path is slower, answers are the same.
+      - alert: HotPathP99High
+        expr: ledgerguard:hot_path_latency_ms:p99_5m > 150
+        for: 5m
+        labels: {severity: page}
+        annotations:
+          summary: "POST /v1/transactions p99 is {{ $value | humanize }} ms (SLO 150 ms). Scale the API out."
+      - alert: ConsumerLagHigh
+        expr: ledgerguard:consumer_lag:sum > 5000
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.consumer }} is {{ $value }} events behind. Add replicas (max = partitions, 6)."
+      - alert: OutboxStalled
+        expr: max(ledgerguard_outbox_oldest_age_seconds) > 60
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: Oldest unpublished outbox event is older than 60 s; the publisher or the broker is down.
+      - alert: EventsDeadLettered
+        expr: sum(increase(ledgerguard_dlq_messages_total[10m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: Events reached the DLQ. Inspect and replay with `apps.worker replay-dlq`.
+      - alert: WebhookEndpointsDead
+        expr: sum(increase(ledgerguard_webhook_delivery_attempts_total{outcome="dead"}[30m])) > 0
+        labels: {severity: info}
+        annotations:
+          summary: A merchant webhook exhausted its retries (ADR-037).
+      - alert: LlmSpendHigh
+        # The hard cap ($0.25/day, $2 total) is enforced in Postgres (ADR-035); this warns before it.
+        expr: sum(increase(ledgerguard_llm_cost_usd_total[24h])) > 0.20
+        labels: {severity: warning}
+        annotations:
+          summary: "LLM spend in 24 h is ${{ $value | humanize }} (daily cap $0.25)."

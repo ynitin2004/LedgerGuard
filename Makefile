@@ -2,7 +2,7 @@
 # Windows equivalent with identical targets: ./scripts/dev.ps1 <target>
 # Python code lives in backend/; uv commands run there (uv --directory backend).
 .DEFAULT_GOAL := help
-.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions image bench-up workers-up reconcile replay-dlq load test test-linux test-unit lint fmt typecheck check
+.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions image bench-up workers-up reconcile replay-dlq load load-soak load-mixed chaos test test-linux test-unit lint fmt typecheck check
 
 help:  ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -70,8 +70,18 @@ reconcile: env  ## Outbox vs topic vs inbox counts (fails if not reconciled)
 replay-dlq: env  ## Replay dead-lettered events: make replay-dlq EVENT=<id>  (or EVENT=all)
 	docker compose --profile workers run --rm --no-deps feature-updater /opt/venv/bin/python -m apps.worker replay-dlq $(if $(filter all,$(EVENT)),--all,--event-id $(EVENT))
 
-load: env  ## k6 hot-path load test: LOAD_API_KEY=<key from make seed> make load
-	docker compose --profile bench run --rm --no-deps k6 run --summary-export /load/results/latest.json /load/transactions.js
+load: env  ## k6 hot path: LOAD_API_KEY=<key from make seed> make load (LOAD_RATE, LOAD_DURATION)
+	docker compose --profile bench run --rm --no-deps k6 run --summary-export /load/results/hot-latest.json /load/transactions.js
+
+load-soak: env  ## k6 soak: 100 RPS for 10 min (LOAD_API_KEY required)
+	LOAD_RATE=$${LOAD_RATE:-100} LOAD_DURATION=$${LOAD_DURATION:-10m} docker compose --profile bench run --rm --no-deps k6 run --summary-export /load/results/soak-latest.json /load/transactions.js
+
+load-mixed: env  ## k6 mixed reads + writes; mints an analyst token for the key's tenant
+	LOAD_ANALYST_TOKEN=$$(uv run --directory backend python scripts/mint_dev_jwt.py --role analyst --api-key "$$LOAD_API_KEY") \
+	docker compose --profile bench run --rm --no-deps k6 run --summary-export /load/results/mixed-latest.json /load/mixed.js
+
+chaos:  ## FAILURE_MATRIX drill under load (after bench-up): LOAD_API_KEY=<key> make chaos
+	python3 scripts/chaos.py --api-key "$$LOAD_API_KEY"
 
 test:  ## All tests (integration tests need Docker)
 	uv run --directory backend python -m pytest

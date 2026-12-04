@@ -205,6 +205,10 @@ class OutboxRepository(Protocol):
 
     async def backlog(self) -> OutboxBacklog: ...
 
+    async def delete_published_before(self, cutoff: datetime, *, limit: int) -> int:
+        """Retention (M6): delete up to ``limit`` rows published before ``cutoff``."""
+        ...
+
 
 class InboxRepository(Protocol):
     async def record(self, consumer_name: str, event_id: UUID) -> bool:
@@ -213,6 +217,10 @@ class InboxRepository(Protocol):
 
     async def record_many(self, consumer_name: str, event_ids: list[UUID]) -> set[UUID]:
         """Record a batch in one statement; returns the ids seen for the first time."""
+        ...
+
+    async def delete_processed_before(self, cutoff: datetime, *, limit: int) -> int:
+        """Retention (M6): forget dedup rows older than any redelivery can be."""
         ...
 
 
@@ -478,6 +486,14 @@ class RiskEngineSource(Protocol):
     async def current(self) -> RiskEngine:
         """The engine for new decisions; raises RiskEngineUnavailableError if none."""
         ...
+
+
+class DependencyUnavailableError(Exception):
+    """A shared dependency (e.g. Redis) is down for every message, not just this one.
+
+    Consumers pause and retry the same batch instead of spending its retry attempts, so
+    an outage never dead-letters healthy events (M6 chaos finding, ADR-039).
+    """
 
 
 class RiskEngineUnavailableError(Exception):

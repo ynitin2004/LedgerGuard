@@ -1,0 +1,6 @@
+# Scale-out override for the bench profile (M6, ADR-026/029): drops the API's host port so
+# `--scale api=N` works; k6 reaches the replicas through Docker DNS (http://api:8000).
+#   docker compose -f docker-compose.yml -f infra/bench/scale.yml --profile bench up -d --scale api=3 api
+services:
+  api:
+    ports: !reset []

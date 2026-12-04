@@ -10,7 +10,18 @@ LOAD_API_KEY=<key> make load           # 200 RPS for 60 s; LOAD_RATE / LOAD_DURA
 ```
 Windows: `./scripts/dev.ps1 seed -Name k6`, `./scripts/dev.ps1 bench-up`, `./scripts/dev.ps1 load -ApiKey <key>`.
 
-- `transactions.js`: `POST /v1/transactions` at a constant arrival rate, with thresholds p99 < 100 ms and errors < 1%.
+The suite (M6); every run reports p50 / p93 / p97 / p99 and saves `results/<scenario>-latest.json`:
+
+| Scenario | Runner | What it does |
+|---|---|---|
+| `hot` | `make load` / `dev.ps1 load` | `transactions.js`: `POST /v1/transactions`, 200 RPS for 60 s; thresholds p99 < 100 ms, errors < 1 % |
+| `mixed` | `make load-mixed` / `dev.ps1 load -Scenario mixed` | `mixed.js`: 160 writes/s + 30 merchant reads/s + 10 analyst queue pages/s (mints a dev analyst JWT for the key's tenant) |
+| `soak` | `make load-soak` / `dev.ps1 load -Scenario soak` | `transactions.js` at 100 RPS for 10 min |
+| chaos | `make chaos` / `dev.ps1 chaos` | `../scripts/chaos.py`: hot-path load while Redis, the publisher, a consumer and DB connections fail; then reconciles (FAILURE_MATRIX) |
+| scale | `python scripts/scale_test.py --replicas N --rate R [--pgbouncer]` | N API replicas (`infra/bench/scale.yml`), direct or via PgBouncer; reports peak Postgres connections (ADR-026/029) |
+
+`lib.js` holds the shared payment generator. `BASE_URLS` (comma-separated) spreads VUs across replicas, because k6 keeps its connections to whichever address it resolved first.
+
 - `results/`: scratch output (git-ignored).
 - M3 event drills (stack with `make bench-up`): run a load while `docker compose kill -s SIGKILL outbox-publisher` (and/or `feature-updater`), restart with `docker compose --profile bench start <service>`, then `make reconcile`. For drain rate: stop `feature-updater`, run a 60 s load, start N replicas with `docker compose --profile bench up -d --no-build --scale feature-updater=N feature-updater`, and time until lag is 0.
 - `benchmarks/<date>-<milestone>/`: k6 summaries behind every number in docs/BENCHMARK.md.

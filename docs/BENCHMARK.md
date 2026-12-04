@@ -5,7 +5,8 @@ This file only ever contains numbers produced by scripts in `load/`, with the en
 ## Targets (from the plan)
 | Scenario | Target | Milestone | Status |
 |---|---|---|---|
-| `POST /v1/transactions` hot path, local | 200 RPS, p99 < 100 ms, error rate < 0.1 % | M2 (first run), M6 (suite) | **Met (M2, M3), 3 of 3 runs each** |
+| `POST /v1/transactions` hot path, local | 200 RPS, p99 < 100 ms, error rate < 0.1 % | M2 (first run), M6 (suite) | **Met (M2, M3, M5, M6), 3 of 3 runs each** |
+| Failure matrix under load: no loss, no double processing, bounded latency | reconciled counts | M6 | **Met (M6 chaos drill)** |
 | Event pipeline: no loss, no double processing under publisher/consumer kills | reconciled counts | M3 | **Met (M3)** |
 | Retrieval baseline (tsvector) recall@6 | measured, no target | M7 | — |
 | RAG recall@6 vs baseline | improvement recorded; CI fails on > 3-pt regression | M8 | — |
@@ -14,6 +15,58 @@ This file only ever contains numbers produced by scripts in `load/`, with the en
 Every hot-path run reports **p50, p93, p97 and p99** (plus p90/p95/max), on every milestone that touches the request path.
 
 ## Results
+
+### 2026-12-04: M6 (failure matrix, k6 suite, observability, scaling decisions)
+Host and method as in the M2 record below (i7-14700, Docker VM 28 CPUs / 7.6 GiB, everything on one machine; API = `infra/api/Dockerfile` image, 4 uvicorn workers per container). Data volume grew during M6 to **1.06 M transactions (11.3× the 93,504 rows of the M2 runs)**. k6 summaries: `load/benchmarks/2026-12-04-m6/`.
+
+**Hot path, 200 RPS, 60 s** (`load/transactions.js`), after adding the stage spans and metrics:
+
+Every span exported (sampling 1.0):
+
+| Run | Requests | RPS | Errors | **p50** | **p93** | **p97** | **p99** | max |
+|---|---|---|---|---|---|---|---|---|
+| run 1 | 12,002 | 200 | 0 | **13.1** | **27.1** | **40.5** | **70.2** | 129 |
+| run 2 | 12,002 | 200 | 0 | **13.7** | **26.3** | **40.6** | **73.7** | 136 |
+| run 3 | 12,001 | 200 | 0 | **14.3** | **30.3** | **45.5** | **76.0** | 126 |
+
+10 % trace sampling (the shipped default, ADR-039):
+
+| Run | Requests | RPS | Errors | **p50** | **p93** | **p97** | **p99** | max |
+|---|---|---|---|---|---|---|---|---|
+| run 1 | 12,002 | 200 | 0 | **12.5** | **20.4** | **26.8** | **49.9** | 192 |
+| run 2 | 12,002 | 200 | 0 | **13.4** | **24.2** | **40.0** | **88.0** | 314 |
+| run 3 | 12,002 | 200 | 0 | **13.2** | **22.2** | **30.3** | **50.6** | 116 |
+
+Exporting every span cost 15–25 ms of p99 on this host, so sampling became the default; metrics still cover every request. Run 2 of the sampled set is an outlier on this shared host (p97 40 ms, p99 88 ms); runs 1 and 3 match M5 at 11× the data.
+
+**Per-stage latency** (Prometheus histogram of `decision_stage_duration`, explicit buckets, so values are interpolated): see the soak section below; the stage that dominates is `persist` (the five inserts), then `commit`.
+
+**Mixed read/write, 60 s** (`load/mixed.js`; 0 errors of 12,003 requests):
+
+| Endpoint | **p50** | **p93** | **p97** | **p99** | max |
+|---|---|---|---|---|---|
+| `POST /v1/transactions` (160/s) | **13.5** | **19.8** | **23.7** | **43.4** | 105 |
+| `GET /v1/transactions/{id}` (30/s) | **4.5** | **9.8** | **11.9** | **15.4** | 61 |
+| `GET /v1/investigations` (analyst, 10/s) | **3.8** | **6.8** | **8.4** | **12.7** | 35 |
+
+**Soak, 100 RPS for 10 min** (`load/transactions.js` via `dev.ps1 load -Scenario soak`): 60,002 requests, **0 errors**; p50 **14.5** / p93 **22.7** / p97 **27.5** / p99 **50.7** ms, max 175 ms. No drift over the 10 minutes. Per-stage p50/p93/p97/p99 in ms (Prometheus, interpolated, `soak-stage-quantiles.txt`): persist 3.8/6.2/7.5/9.8, history 4.0/4.9/5.6/7.5, commit 2.0/4.5/6.2/7.6, idempotency 1.7/3.0/4.3/5.7, velocity_record 0.4/3.7/4.6/5.8, velocity 0.4/0.9/1.3/1.9, evaluate 0.3/0.5/0.5/0.5.
+
+**Scale-out and connection pooling** (`scripts/scale_test.py`, 60 s per row; latency in ms; "connections" = peak `ledgerguard_app` connections Postgres saw, sampled every second; `max_connections` = 100). PgBouncer is stopped during direct runs, because its idle server connections would otherwise occupy part of the limit (an earlier batch of direct runs made that mistake and was discarded):
+
+| API replicas | Target RPS | Route | Achieved RPS | Errors | p50 | p93 | p97 | p99 | Connections |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 200 | direct | 200 | 0 of 12,002 (0.0 %) | 16.5 | 30.3 | 42.1 | 72.3 | 27 |
+| 1 | 200 | pgbouncer | 200 | 0 of 12,002 (0.0 %) | 20.4 | 41.0 | 67.7 | 121.7 | 23 |
+| 3 | 450 | direct | 443 | 848 of 26,727 (3.2 %) | 38.0 | 282.1 | 481.8 | 704.8 | **97 / 100** |
+| 3 | 450 | pgbouncer | 439 | 0 of 26,669 (0.0 %) | 469.9 | 965.9 | 1192.4 | 1444.8 | 41 |
+| 3 | 600 | direct | 589 | 14,057 of 35,623 (39.5 %) | 306.3 | 549.4 | 637.3 | 739.3 | **97 / 100** |
+| 3 | 600 | pgbouncer | 466 | 0 of 28,366 (0.0 %) | 797.4 | 1280.4 | 1579.5 | 1827.1 | 41 |
+| 1 | 350 | direct | 284 | 386 of 17,294 (2.2 %) | 613.4 | 3709.5 | 4979.1 | 5195.0 | 82 |
+| 2 | 350 | direct | 349 | 0 of 21,003 (0.0 %) | 35.5 | 110.9 | 152.3 | 214.5 | 74 |
+
+Reading the table: (1) the **connection wall** costs errors, not just latency: 3 replicas at 450 RPS lose 3.2 % of requests to `too many clients` while p50 is still 38 ms; (2) **PgBouncer removes it** (0 errors, 41 server connections at any replica count) at the cost of one hop (+4 ms p50 at 200 RPS) and, once the host's CPU is saturated (~450 RPS here), queueing instead of errors; (3) the **API is the first bottleneck** on one host: one replica collapses at 350 RPS (p99 5.2 s) and two replicas serve it at p99 215 ms with 0 errors. CPU snapshot (`docker stats`, from an earlier 3 × 450 RPS run): the three API containers 300–350 % each, Postgres 152 %, k6 42 %.
+
+**Chaos drill, 200 RPS for 180 s** (`scripts/chaos.py`, `m6-chaos-final.json`; DB at ~890 k outbox rows): Redis stopped for 20 s, publisher and feature-updater SIGKILLed, every app DB connection terminated, a 2 s `ACCESS EXCLUSIVE` lock on `outbox_events`. Result: **outbox = topic = inbox (892,881 events), 0 new DLQ, 37 duplicate deliveries absorbed by the inbox**. k6: 35,837 requests, **33 failed (0.09 %)**, all `503 database-unavailable` (retry-safe); p50 **22.6** / p93 **279.3** / p97 **977.6** / p99 **2,096.4** ms, max 5.8 s. Attribution (Prometheus, 10 s steps): during the Redis outage the HTTP p99 stayed at 84–130 ms (circuit breaker); the tail is the lock. The lock request queues behind the publisher's open transaction, and inserts queue behind it, so stage p99 reached 4.9 s in `idempotency` and 3.0 s in `persist`, and 33 requests hit the 5 s `command_timeout`. That is F4d's designed outcome (bounded wait, then 503 with nothing written). An earlier run on a smaller DB (251,545 events) had p99 471 ms and 1 failure of 35,846.
 
 ### 2026-12-03: M5 hot path, 200 RPS (body-size + CORS middleware added)
 | Run | Requests | RPS | Errors | **p50** | **p93** | **p97** | **p99** | max |
@@ -89,5 +142,5 @@ Raw k6 summaries: `load/benchmarks/2026-11-16-m2/run{1,2,3}.json`.
 - Git commit, date, script path and arguments
 - Host: CPU, RAM, OS, Docker resources; which services were co-located
 - Warm-up, duration, arrival rate / VUs
-- Achieved RPS, p50 / p95 / p99, error rate (per-stage breakdown arrives with M6 metrics)
+- Achieved RPS, p50 / p93 / p97 / p99, error rate; per-stage breakdown from `decision_stage_duration` (M6)
 - Anything abnormal

@@ -30,6 +30,7 @@ from ledgerguard.application.ports import (
 from ledgerguard.domain.webhooks import SIGNATURE_HEADER, derive_secret, retry_delay_s, sign
 from ledgerguard.events.schemas import Envelope
 from ledgerguard.observability.logging import get_logger
+from ledgerguard.observability.metrics import webhook_attempts_total
 
 log = get_logger(__name__)
 
@@ -180,6 +181,11 @@ class WebhookSender:
             error = f"transport: {type(exc).__name__}"
         except ValueError as exc:  # UnsafeUrlError
             error = f"blocked: {exc}"
+        if error is None:
+            outcome = "succeeded"
+        else:
+            outcome = "failed" if retry_delay_s(d.attempt) is not None else "dead"
+        webhook_attempts_total.add(1, {"outcome": outcome})
         async with self._uow_factory() as uow:
             if error is None:
                 await uow.webhooks.record_result(

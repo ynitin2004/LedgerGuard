@@ -143,7 +143,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m apps.worker")
     roles = parser.add_subparsers(dest="role", required=True)
 
-    janitor = roles.add_parser("janitor", help="purge expired idempotency records")
+    janitor = roles.add_parser(
+        "janitor", help="purge expired idempotency records and old outbox/inbox rows"
+    )
     janitor.add_argument("--once", action="store_true", help="run one pass and exit")
     janitor.add_argument("--interval", type=float, default=300.0, help="seconds between passes")
     janitor.add_argument("--batch-size", type=int, default=1000)

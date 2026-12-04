@@ -27,17 +27,19 @@ LedgerGuard/
 │   │   ├── investigation/        AI case evidence, prompt, output schema + validator (pure)
 │   │   ├── application/          use cases: CreateTransaction, publish outbox, consume...
 │   │   ├── infrastructure/       Postgres (db/), Redis, Kafka, LLM (llm.py) adapters
-│   │   ├── observability/        logs, correlation IDs, OpenTelemetry
+│   │   ├── observability/        logs, correlation IDs, OpenTelemetry, metrics + stage timing
 │   │   └── config.py             all settings (LG_* env vars, read from the root .env)
 │   ├── migrations/               database schema history (Alembic)
 │   ├── rules/ policy/ models/    versioned risk assets (YAML rules, thresholds, model JSON)
 │   ├── scripts/                  admin tools: create client, seed data, train/register model, replay check
 │   └── tests/                    unit/, integration/ (real Postgres/Redis/Redpanda), concurrency/
 ├── frontend/                     Next.js analyst dashboard (M9, not created yet)
-├── infra/                        Dockerfiles + config for Postgres, OTel, Prometheus, Grafana
+├── infra/                        Dockerfiles + config: Postgres, OTel, Prometheus (+ alert rules),
+│                                 Grafana (+ dashboard), bench/scale.yml (API replicas)
 ├── docker-compose.yml            local stack (and the containerised API/workers profiles)
-├── load/                         k6 load test + committed benchmark results
-├── scripts/dev.ps1, Makefile     task runners: same targets on Windows and Linux
+├── load/                         k6 suite (hot, mixed, soak) + committed benchmark results
+├── scripts/                      dev.ps1 + Makefile task runners; chaos.py (failure drill),
+│                                 scale_test.py (replicas, PgBouncer)
 └── docs/                         architecture, decisions (ADRs), tasks, benchmarks, this map
 ```
 
