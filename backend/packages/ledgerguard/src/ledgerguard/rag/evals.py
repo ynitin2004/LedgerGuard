@@ -79,11 +79,15 @@ class QuestionResult:
     rr: float
     overlap: float  # share of the question's stemmed terms found in its best relevant document
     ranked: tuple[str, ...]
+    # A document of a kind none of the relevant ones has (e.g. a handbook section for a
+    # question about past cases) holds a top-k place: a ranking/intent problem.
+    other_kind: bool = False
 
 
 def score(
     question: GoldenQuestion, ranked: Sequence[str], overlap: float, k: int
 ) -> QuestionResult:
+    kinds = {_kind(key) for key in question.relevant}
     return QuestionResult(
         question.id,
         question.group,
@@ -92,7 +96,12 @@ def score(
         reciprocal_rank(ranked, question.relevant),
         overlap,
         tuple(ranked),
+        any(_kind(key) not in kinds for key in ranked[:k]),
     )
+
+
+def _kind(source_key: str) -> str:
+    return source_key.split("/", 1)[0]
 
 
 def summarize(results: Sequence[QuestionResult]) -> dict[str, Any]:
@@ -113,6 +122,7 @@ def summarize(results: Sequence[QuestionResult]) -> dict[str, Any]:
         "by_group": {g: means([r for r in results if r.group == g]) for g in groups},
         "misses": len(misses),
         "vocabulary_mismatch_misses": sum(r.overlap < VOCABULARY_MISMATCH for r in misses),
+        "other_kind_misses": sum(r.other_kind for r in misses),
         "low_overlap_questions": sum(r.overlap < VOCABULARY_MISMATCH for r in results),
     }
 

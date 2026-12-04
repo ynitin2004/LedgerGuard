@@ -19,12 +19,14 @@ from ledgerguard.rag.corpus import (
     parse_sections,
 )
 from ledgerguard.rag.evals import (
+    GoldenQuestion,
     QuestionResult,
     hit_at_k,
     load_golden,
     percentile,
     recall_at_k,
     reciprocal_rank,
+    score,
     summarize,
 )
 
@@ -139,6 +141,13 @@ def test_summary_counts_misses_by_cause() -> None:
     assert s["misses"] == 2
     assert s["vocabulary_mismatch_misses"] == 1
     assert s["by_group"]["policy"]["questions"] == 2
+
+
+def test_score_flags_other_kind_documents_in_the_top_k() -> None:
+    question = GoldenQuestion("Q", "q", frozenset({"case-note/CN-0001"}), "case_specific")
+    assert score(question, ["case-note/CN-0002", "handbook/H-01"], 0.9, 6).other_kind
+    assert not score(question, ["case-note/CN-0002", "case-note/CN-0001"], 0.9, 6).other_kind
+    assert not score(question, ["case-note/CN-0002", "handbook/H-01"], 0.9, 1).other_kind
 
 
 def test_percentile_matches_linear_interpolation() -> None:

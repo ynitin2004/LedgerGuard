@@ -77,6 +77,7 @@ async def evaluate(golden_path: Path, k: int, repeat: int) -> dict[str, Any]:
                             "hit": r.hit,
                             "rr": round(r.rr, 4),
                             "overlap": round(r.overlap, 4),
+                            "other_kind_in_top": r.other_kind,
                             "top": list(r.ranked),
                         }
                         for r in results
@@ -124,7 +125,10 @@ def _print(report: dict[str, Any]) -> None:
         s, lat = data["summary"], data["latency_ms"]
         print()
         print(f"[{mode}] recall@{k} {s['recall']:.3f}  hit@{k} {s['hit']:.3f}  MRR {s['mrr']:.3f}")
-        print(f"  misses {s['misses']}, vocabulary mismatch {s['vocabulary_mismatch_misses']}")
+        print(
+            f"  misses {s['misses']}: vocabulary mismatch {s['vocabulary_mismatch_misses']}, "
+            f"other-kind documents in the top {k} {s['other_kind_misses']}"
+        )
         for group, g in s["by_group"].items():
             print(
                 f"  {group:14} n={g['questions']:2}  recall {g['recall']:.3f}  hit {g['hit']:.3f}"
