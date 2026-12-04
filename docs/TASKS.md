@@ -165,6 +165,20 @@ Acceptance (plan v2): chunker comparison table; recall@6 improvement vs baseline
 - [x] LLM spend in M8: **$0.038507** (cumulative $0.043673 of $2.00)
 - [x] CI green (ci run 47302777654, evals run 47302777577)
 
+## M8.1 — Retrieval optimisation (in progress, ADR-044)
+Provisional targets on Golden v2 (all 60): recall@6 ≥ 0.85, MRR ≥ 0.93, hit@6 ≥ 0.97, faithfulness ≥ 0.97, p99 retrieval ≤ 300 ms (warm, Linux container, 4 CPUs). Tuning uses Golden v1 only. Extra LLM budget: ≤ $0.30.
+
+- [x] Golden v2: 60 questions by a separate agent (corpus only), hashed (`dcdc44c7…`) and committed before any pipeline change; pinned by a unit test
+- [ ] Frozen M8 pipeline on v2 (first of the two v2 runs) + M8 latency re-measured in the container (warm and cold)
+- [ ] Stage profiling (embed / lexical / dense / fuse / rerank)
+- [ ] Weighted title field for chunk lexical search
+- [ ] Soft, confidence-aware routing by document kind (tuned on v1)
+- [ ] Reranker optimisation (int8, batching, threads, truncation, fewer candidates) within the quality guard
+- [ ] Long-running internal retrieval service (container)
+- [ ] Small-to-big context for answers; extractive prompt; independent judge model (price verified first)
+- [ ] Human review of about 40 judged claims (pending the user's agreement)
+- [ ] Final candidate on v2 (second and last v2 run): per-category results, 95 % intervals, trade-offs
+
 ## M9 — Analyst dashboard (planned)
 Acceptance (plan v2): analyst end-to-end flow recorded in a demo video.
 

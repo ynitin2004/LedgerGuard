@@ -226,3 +226,30 @@ def test_policy_excerpts_become_citable_kb_items() -> None:
     assert kb["kind"] == "policy"
     assert len(kb["text"]) == 400
     assert policy_query(decision) == "VELOCITY_5M decline"
+
+
+# --- Golden v2 (ADR-044) ----------------------------------------------------------------
+
+
+def test_golden_v2_is_frozen_and_valid() -> None:
+    """v2 was written by a separate agent before any M8.1 tuning; any edit must be deliberate
+    (and logged in ADR-044), so the file is pinned by its hash."""
+    import hashlib
+    from collections import Counter
+    from pathlib import Path
+
+    from ledgerguard.infrastructure.rag_assets import load_corpus, load_golden_file
+
+    backend = Path(__file__).resolve().parents[2]
+    path = backend / "evals" / "golden_v2.yaml"
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == (
+        "dcdc44c7ad96ea5c68b2fdae387d94fd0080f9a60525461e781857a21a7ae5f3"
+    )
+    version, questions = load_golden_file(path, load_corpus(backend))
+    assert version == "2.0"
+    assert Counter(q.group for q in questions) == {
+        "policy": 25,
+        "definition": 11,
+        "case_pattern": 16,
+        "case_specific": 8,
+    }

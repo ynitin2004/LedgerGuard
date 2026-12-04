@@ -1,0 +1,68 @@
+# Golden set 2.0 for retrieval over corpus 1.0 (ADR-044). Written independently, before any tuning.
+version: "2.0"
+corpus_sha256: 2cadd6e25bf0fc26189cbed54da26a4b06df28e876af4965b80e0e6d3bb770e7
+questions:
+  # --- policy ---
+  - {id: V01, question: "what are the velocity thresholds for the short and the hourly window, and do they decline or only send to review?", relevant: [handbook/H-05, glossary/velocity-5m, glossary/velocity-1h]}
+  - {id: V02, question: "customer got hard declined after a few failed tries and says it's really them, am I allowed to flip it to approve?", relevant: [handbook/H-09]}
+  - {id: V03, question: "furniture merchant keeps getting big orders blocked by the per-payment cap. what do I tell them, and is it ok if the buyer just splits it into two payments?", relevant: [handbook/H-10]}
+  - {id: V04, question: "at what score does the engine decline automatically instead of queueing for review?", relevant: [handbook/H-02, glossary/combined-score]}
+  - {id: V05, question: "how fast do I need to pick up a high priority case, and what makes a case high vs medium priority?", relevant: [handbook/H-03]}
+  - {id: V06, question: "customer abroad got flagged for a hotel and car rental right after a flight booking. what should I check before I decline?", relevant: [handbook/H-14]}
+  - {id: V07, question: "which merchant categories are treated as higher risk?", relevant: [handbook/H-15]}
+  - {id: V08, question: "why can't I just edit a decision after approving it from the queue? how do I reverse my own override?", relevant: [handbook/H-16, glossary/override]}
+  - {id: V09, question: "when should a case go up to the shift lead rather than me deciding it?", relevant: [handbook/H-17]}
+  - {id: V10, question: "Can I put the customer's name or email address in the case note so the next person knows who it is?", relevant: [handbook/H-18]}
+  - {id: V11, question: "the AI summary on my case says decline - do I have to go with it?", relevant: [handbook/H-19]}
+  - {id: V12, question: "looks like the same ring is hitting two different merchant platforms. can I paste the evidence from one tenant's case into the other?", relevant: [handbook/H-20]}
+  - {id: V13, question: "do I need to contact the merchant myself after overriding a payment, and how often are failed notifications retried?", relevant: [handbook/H-21]}
+  - {id: V14, question: "I'm pretty sure the engine got this one wrong. can we fix the rule version that produced it?", relevant: [handbook/H-22]}
+  - {id: V15, question: "redis is having an outage - are velocity checks still being applied or are they off?", relevant: [handbook/H-23, handbook/H-05]}
+  - {id: V16, question: "how long do we keep idempotency records and event bookkeeping, and does anything financial ever get deleted?", relevant: [handbook/H-24]}
+  - {id: V17, question: "merchant that onboarded a couple of months ago suddenly has a big volume spike, lots of round-number payments in the middle of the night. is this a known pattern and what do I do?", relevant: [handbook/H-25, glossary/bust-out]}
+  - {id: V18, question: "dozens of tiny payments under 5 at a donation page, several failing the CVV check. what actions should I take?", relevant: [handbook/H-04]}
+  - {id: V19, question: "seeing lots of small identical first payments at a subscription service and the renewals all fail. what should I record and suggest to the merchant?", relevant: [handbook/H-27]}
+  - {id: V20, question: "a chargeback just landed on something I approved months ago - how long do cardholders have to dispute?", relevant: [handbook/H-28]}
+  - {id: V21, question: "customer keeps saying parcels arrive empty and gets refunds. what should go in my note?", relevant: [handbook/H-13]}
+  - {id: V22, question: "cardholder disputes a purchase saying it never arrived but it looks like their usual behaviour. what evidence helps the merchant?", relevant: [handbook/H-12]}
+  - {id: V23, question: "big jump in amount from a customer who just signed up last week, why didn't the unusual amount rule fire?", relevant: [handbook/H-06, glossary/amount-zscore]}
+  - {id: V24, question: "first purchase at a merchant the customer never used got flagged. what's the trigger condition and what should I look at?", relevant: [handbook/H-07, glossary/new-merchant]}
+  - {id: V25, question: "what are the red flags that an account has been taken over, and what happens once we confirm it?", relevant: [handbook/H-11, glossary/account-takeover]}
+  # --- definition ---
+  - {id: V26, question: "what exactly is a customer token?", relevant: [glossary/customer-token]}
+  - {id: V27, question: "what does a string like rules@1.0+model@v1+thresholds@1.0 on a decision mean?", relevant: [glossary/policy-version]}
+  - {id: V28, question: "merchant retried a payment with the same idempotency key but a different body, what happens?", relevant: [glossary/idempotency-key]}
+  - {id: V29, question: "what's an evidence ID?", relevant: [glossary/evidence-id]}
+  - {id: V30, question: "define chargeback - who ends up losing the money?", relevant: [glossary/chargeback]}
+  - {id: V31, question: "what do we mean by a false positive here?", relevant: [glossary/false-positive]}
+  - {id: V32, question: "what does reason code REPEAT_FAIL_24H mean?", relevant: [glossary/repeat-fail-24h, handbook/H-09]}
+  - {id: V33, question: "meaning of the CATEGORY_SHIFT code", relevant: [glossary/category-shift, handbook/H-08]}
+  - {id: V34, question: "what kind of merchant is MCC 6051?", relevant: [glossary/merchant-category-code-mcc, handbook/H-15]}
+  - {id: V35, question: "how is the combined score worked out?", relevant: [glossary/combined-score]}
+  - {id: V36, question: "how much weight does the one hour velocity rule add?", relevant: [glossary/velocity-1h]}
+  # --- case_pattern ---
+  - {id: V37, question: "have we seen cases of bursts of tiny payments at streaming or donation checkouts where someone is probing cards?", relevant_scenario: card_testing}
+  - {id: V38, question: "past cases where a brand new token made a handful of micro-payments in a few minutes and we declined the rest?", relevant_scenario: card_testing}
+  - {id: V39, question: "any previous cases where the email or password was changed right before an expensive electronics order?", relevant_scenario: account_takeover}
+  - {id: V40, question: "examples of a customer who only ever bought groceries suddenly buying high-value resellable goods from a new device", relevant_scenario: account_takeover}
+  - {id: V41, question: "have we had travellers flagged for restaurant or car rental spend after booking a flight, that turned out fine?", relevant_scenario: travel_false_positive}
+  - {id: V42, question: "show me holiday spending cases that got overridden to approve", relevant_scenario: travel_false_positive}
+  - {id: V43, question: "cases where a merchant's refunds went to different cards than the ones that were charged?", relevant_scenario: merchant_collusion}
+  - {id: V44, question: "have we seen lots of different tokens paying round amounts at one shop between 1 and 4 am?", relevant_scenario: merchant_collusion}
+  - {id: V45, question: "previous cases of a customer switching overnight from normal spending to betting deposits and crypto", relevant_scenario: gambling_cash_out}
+  - {id: V46, question: "money sent on by transfer within the hour after a sudden move into gambling - seen that before?", relevant_scenario: gambling_cash_out}
+  - {id: V47, question: "customers claiming parcels were empty or damaged and filing refunds right after delivery - past cases?", relevant_scenario: refund_abuse}
+  - {id: V48, question: "have we flagged anyone with a lot of refund claims across several discount shops in the last 3 months?", relevant_scenario: refund_abuse}
+  - {id: V49, question: "earlier cases where a legit big purchase like furniture or a holiday package got blocked by the single payment limit", relevant_scenario: business_limit}
+  - {id: V50, question: "cardholder says they didn't authorise it but delivery was signed for at their usual address - other cases like this?", relevant_scenario: friendly_fraud}
+  - {id: V51, question: "have we seen someone guessing expiry dates and postcodes with many failed attempts before the decline?", relevant_scenario: repeat_failures}
+  - {id: V52, question: "lots of new tokens grabbing the same free trial from one device, then failing renewal. any precedent?", relevant_scenario: trial_abuse}
+  # --- case_specific ---
+  - {id: V53, question: "the Granite Gems case in Lisbon, almost 17k USD at a jewelry store - why was it declined?", relevant: [case-note/CN-0012]}
+  - {id: V54, question: "what did the analyst conclude on CN-0028?", relevant: [case-note/CN-0028]}
+  - {id: V55, question: "Blue Charity donation case in Bergen, how many small payments were there?", relevant: [case-note/CN-0034]}
+  - {id: V56, question: "Cedar Casino in Vienna in November - did we approve or decline that betting deposit?", relevant: [case-note/CN-0038]}
+  - {id: V57, question: "the Fern TV free trial case from Leeds, what did we ask the merchant to do?", relevant: [case-note/CN-0002]}
+  - {id: V58, question: "500 EUR payment at Zephyr Goods in Antwerp at the end of November - what happened with it?", relevant: [case-note/CN-0003]}
+  - {id: V59, question: "Raven Interiors in Oslo, the dining table one over 20k - was the customer's history ok?", relevant: [case-note/CN-0043]}
+  - {id: V60, question: "how many failed attempts were there before the decline on the Orchid Grocers case in Zurich?", relevant: [case-note/CN-0018]}

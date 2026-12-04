@@ -314,3 +314,46 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 - **Bounded:** each excerpt is truncated to 400 characters, so the prompt grows by about 200 tokens.
 - The excerpts come from the corpus, which is repository-controlled and read-only for the app role. The output contract is unchanged: every cited ID must exist in the evidence pack.
 
+
+## ADR-044 M8.1 retrieval optimisation: targets, evaluation rules and design (fixed before any tuning)
+**Status:** Accepted 2026-12-04 (user-approved plan; amendments agreed in chat). The outcome is added at the end; the rules below do not change.
+
+**Baseline (frozen).** M8 as released at `40cbbb7`: recursive / hybrid_rerank, `evals/baseline.json`, `evals/results/m8-matrix.json`.
+
+**Question sets.**
+- **Golden v1 (all 60) is the tuning set.** Its held-out half has already been seen. The CI recall gate stays on v1.
+- **Golden v2** has 60 new questions written by a separate agent that sees only the corpus and the file format: not v1, not the pipeline, not any result. Same group mix as v1 (25 policy, 11 definition, 16 past cases by pattern, 8 one specific case). It is hashed and committed before any pipeline change.
+- v2 is evaluated exactly twice: once on the frozen M8 pipeline, once on the final candidate. It is never used for tuning or in CI.
+- **Written 2026-12-04:** `evals/golden_v2.yaml`, SHA-256 `dcdc44c7ad96ea5c…`, pinned by a unit test. The author saw only an export of the corpus and a format description, and checked that each specific-case question identifies exactly one note. No question repeats a v1 question.
+- **The author flagged possible label ambiguities**, kept as written (editing them after the fact would break the independence):
+  - V23: H-26 is arguably partly relevant.
+  - V17, V08: the glossary entry defines the term but doesn't say what to do.
+  - V02, V03, V20, V22: glossary entries left out on purpose.
+  - Handbook sections H-01, H-08, H-26, H-29 and H-30 have no question of their own.
+  - Overlap with v1 is by topic only: with 10 scenarios, the 16 past-case questions necessarily reuse v1's scenarios.
+
+**Provisional targets** (on Golden v2, all 60; the frozen M8 pipeline is reported on v2 alongside):
+
+| Metric | Target |
+|---|---|
+| recall@6 | ≥ 0.85 |
+| MRR | ≥ 0.93 |
+| hit@6 | ≥ 0.97 |
+| Faithfulness | ≥ 0.97 |
+| p99 retrieval latency | ≤ 300 ms |
+
+- **Met** means the point estimate reaches the target. Every metric is reported with a 95 % bootstrap interval over questions, and per category.
+- **Latency:** one query at a time, warm models, in a Linux container with 4 CPUs, at least 600 samples, p50/p93/p97/p99. M8 is re-measured the same way first. Cold start (model load plus first query) is reported separately.
+
+**Quality guard.** A latency optimisation is accepted only if v1 recall@6 and MRR fall by at most 1 point and no category falls by more than 2 points. Retrieval quality is never traded for latency automatically: if 300 ms is unreachable within the guard, the measured latency is reported.
+
+**Design, in build order:**
+1. **Stage profiling:** spans and timers per stage (embed, lexical, dense, fuse, rerank).
+2. **Weighted title field** for chunk lexical search, as in M7.
+3. **Soft, confidence-aware routing** by document kind. The question is compared with kind descriptions; when confident, the predicted kind gets a boost, never a hard filter. Thresholds are tuned on v1 only, and no golden question is used as training data.
+4. **Reranker optimisation:** int8 model, one batch, fixed thread count, input truncation, fewer candidates.
+5. **Long-running retrieval service:** an internal-only container with the `rag` dependency group and the read-only app role. The API image stays without models; M9 calls this service. It is never on the payment path.
+6. **Small-to-big context:** retrieve chunks, give the answer model their parent documents (capped in size). The judge checks claims against the cited parent.
+7. **Faithfulness:** extractive answer prompt, with a judge model different from (and stronger than) the answer model; the system never filters its own claims. **Human review:** about 40 sampled claims labelled by the user, with judge–human agreement reported. This is pending the user's agreement; without it, the report says the judge is unvalidated.
+
+**Budget.** At most $0.30 of additional LLM spend, within the $0.25 daily cap, so paid runs span at least two days. No paid run before the model's price is verified on the provider's page and the cost estimate is announced.
