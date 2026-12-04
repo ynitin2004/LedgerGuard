@@ -1,0 +1,1850 @@
+{
+  "date": "2026-12-04T11:18:27+00:00",
+  "provider": "openai",
+  "answer_model": "gpt-5.4-nano",
+  "judge_model": "gpt-5.4-mini",
+  "judge_prompt_version": "rag-judge-v1",
+  "pipeline": "recursive/hybrid_rerank",
+  "pipeline_settings": {
+    "reranker_model": "Xenova/ms-marco-MiniLM-L-6-v2-int8",
+    "rerank_candidates": 15,
+    "routing": true
+  },
+  "golden_set": "golden_v1.yaml",
+  "split": "dev",
+  "questions": 30,
+  "k": 6,
+  "phase_cost_usd": 0.0765518,
+  "cumulative_llm_cost_usd": 0.1202243,
+  "arms": [
+    {
+      "arm": "chunks:rag-answer-v1",
+      "answers": 30,
+      "failed": 0,
+      "abstentions": 0,
+      "claims": 81,
+      "faithfulness": 0.9012,
+      "unsupported_claim_rate": 0.0988,
+      "fully_faithful_answers": 0.7667,
+      "out_of_context_citation_rate": 0.0,
+      "cost_usd": 0.04556235,
+      "stopped": null,
+      "per_question": [
+        {
+          "question_id": "Q01",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 2,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "High priority cases must receive a first analyst action within 2 hours during staffed hours.",
+              "cited": [
+                "handbook/H-03#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "If a case breaches its response time, it is flagged on the team board and the shift lead reassigns it.",
+              "cited": [
+                "handbook/H-03#1"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q03",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 8,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "This pattern is consistent with card testing: many tiny donation-page charges in quick succession, often failing, with VELOCITY_5M indicating 4+ payments from the same token in 5 minutes.",
+              "cited": [
+                "handbook/H-04#0",
+                "case-note/CN-0244#0",
+                "case-note/CN-0116#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "In past cases on donation platforms (MCC 8398), analysts confirmed fraud and blocked the token after bursts of tiny payments (e.g., 14 in 4 minutes; 6 in 5 minutes).",
+              "cited": [
+                "case-note/CN-0244#0",
+                "case-note/CN-0116#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "You should decline and block the token, and request the donation merchant add stronger checkout authentication (as done in multiple confirmed-fraud cases).",
+              "cited": [
+                "case-note/CN-0244#0",
+                "case-note/CN-0116#0",
+                "case-note/CN-0167#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q05",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 7,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Common signs include burst spending soon after a password reset or email change, plus a new device and delivery to a new address.",
+              "cited": [
+                "handbook/H-11#0",
+                "glossary/account-takeover#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "High-value purchases of easily resold goods (e.g., phones, laptops, gift cards) can indicate hijacking.",
+              "cited": [
+                "handbook/H-11#0",
+                "glossary/account-takeover#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Confirmed takeover patterns in cases include recent email change shortly before purchase and mismatched spending patterns (e.g., AMOUNT_ZSCORE) followed by decline/token block and customer advised to reset via bank.",
+              "cited": [
+                "case-note/CN-0081#0",
+                "case-note/CN-0055#0",
+                "handbook/H-11#1"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q07",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Escalate to the shift lead when the case involves suspected organized fraud affecting several merchants, possible merchant collusion, or amounts above 25,000 across related payments.",
+              "cited": [
+                "handbook/H-17#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Also escalate to the shift lead for law-enforcement requests or customer complaints mentioning legal action; escalation changes status and records the reason.",
+              "cited": [
+                "handbook/H-17#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "If a case breaches response time, it is flagged on the team board and the shift lead reassigns it.",
+              "cited": [
+                "handbook/H-03#1"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q09",
+          "answerable": true,
+          "claims": 3,
+          "supported": 2,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "You should not rely on the AI summary as a decision; it\u2019s advisory only and never changes decisions, scores, or case status.",
+              "cited": [
+                "handbook/H-19#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Check every cited factor against the case evidence before acting on it; ignore recommendations the evidence doesn\u2019t support.",
+              "cited": [
+                "handbook/H-19#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "If the AI summary failed validation, the case will show as needing manual review without a summary\u2014so don\u2019t treat it as trustworthy.",
+              "cited": [
+                "handbook/H-19#1"
+              ],
+              "supported": false
+            }
+          ]
+        },
+        {
+          "question_id": "Q11",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 2,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "No\u2014analysts do not contact merchants for routine overrides after approving a payment; the merchant is informed via signed webhooks.",
+              "cited": [
+                "handbook/H-21#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "If the case is escalated, the shift lead contacts the merchant directly.",
+              "cited": [
+                "handbook/H-21#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q13",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 7,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Likely a false positive when hotel and car rental occur as part of a coherent trip during cross-border travel.",
+              "cited": [
+                "handbook/H-14#0",
+                "case-note/CN-0075#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Confirm whether purchases connect to earlier flight booking (often same token) and amounts are typical for the destination before declining.",
+              "cited": [
+                "handbook/H-14#0",
+                "case-note/CN-0146#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "In prior flagged cases, analysts approved/kept payments after verifying travel coherence, closing as travel false positives (hotel + car hire).",
+              "cited": [
+                "case-note/CN-0094#0",
+                "case-note/CN-0060#0",
+                "case-note/CN-0156#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q15",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Idempotency records expire after 24 hours, and event-delivery bookkeeping is purged after seven to fourteen days, but financial and audit records stay.",
+              "cited": [
+                "handbook/H-24#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Payments, decisions, and audit events are append-only: they are never edited or deleted by the application.",
+              "cited": [
+                "handbook/H-24#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Auditors can reconstruct who decided what, when, and with which versions because financial and audit records remain.",
+              "cited": [
+                "handbook/H-24#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q17",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 5,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Look for synthetic/new customers that behave normally for weeks, then show a burst of high-value purchases; velocity may be the first signal.",
+              "cited": [
+                "handbook/H-26#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Check for account takeover patterns: burst of spending after password reset/email change, new device, new delivery address, and easily resold goods (phones/laptops/gift cards).",
+              "cited": [
+                "handbook/H-11#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Examine category shifts that accompany the burst (e.g., jump from groceries/restaurants to jewelry, money transfer, or betting), and consider travel as a common false positive.",
+              "cited": [
+                "handbook/H-08#0",
+                "handbook/H-14#0",
+                "handbook/H-08#1"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q19",
+          "answerable": true,
+          "claims": 1,
+          "supported": 1,
+          "citations": 1,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "In this simulation, the cardholder dispute window is 120 days after purchase.",
+              "cited": [
+                "handbook/H-28#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q21",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 4,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "At shift end, hand over all open high-priority cases in person or via the handover channel, listing the case, what was checked, and what remains.",
+              "cited": [
+                "handbook/H-30#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Before handover, ensure notes are up to date so the next analyst can decide without needing to ask.",
+              "cited": [
+                "handbook/H-30#0",
+                "handbook/H-18#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "If a case is assigned to someone going off shift, return it to the queue unless it is close to a decision.",
+              "cited": [
+                "handbook/H-30#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q23",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "No\u2014three or more failed payments from the same customer token in 24 hours triggers a hard rule decline of the next attempt, with no review or analyst override.",
+              "cited": [
+                "handbook/H-09#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "These events are consistent with card-code guessing; analysts cannot override a hard-rule decline into an approval without the shift lead\u2019s sign-off.",
+              "cited": [
+                "handbook/H-09#0",
+                "handbook/H-02#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Case notes show tokens making multiple low-value attempts with wrong security codes being declined/blocked rather than approved (e.g., CN-0015, CN-0152, CN-0118).",
+              "cited": [
+                "case-note/CN-0015#0",
+                "case-note/CN-0152#0",
+                "case-note/CN-0118#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q25",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 5,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "A review is when the platform accepts the payment but opens an investigation case for an analyst to decide keep or reverse it.",
+              "cited": [
+                "handbook/H-02#0",
+                "handbook/H-01#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "A decline is when the payment is refused immediately; a hard rule or a combined score at/above 0.80 causes a decline.",
+              "cited": [
+                "handbook/H-02#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Analyst actions on a reviewed payment are stored as override decisions and do not change the original decision record.",
+              "cited": [
+                "glossary/override#0",
+                "handbook/H-16#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q27",
+          "answerable": true,
+          "claims": 3,
+          "supported": 2,
+          "citations": 5,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "The combined score equals the model probability plus the weights of every fired soft rule, clamped between 0 and 1.",
+              "cited": [
+                "glossary/combined-score#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "With thresholds v1.0, combined score \u22650.30 triggers review.",
+              "cited": [
+                "glossary/combined-score#0",
+                "handbook/H-01#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "With thresholds v1.0, combined score \u22650.80 triggers decline (otherwise falls between review and decline).",
+              "cited": [
+                "glossary/combined-score#0",
+                "handbook/H-01#0"
+              ],
+              "supported": false
+            }
+          ]
+        },
+        {
+          "question_id": "Q29",
+          "answerable": true,
+          "claims": 1,
+          "supported": 1,
+          "citations": 2,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "MCC 7995 corresponds to betting and gambling merchants.",
+              "cited": [
+                "handbook/H-15#0",
+                "glossary/merchant-category-code-mcc#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q31",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 4,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "It denotes the policy version: the specific combination of rules, model, and threshold versions used to produce a decision (rules@1.0 + model@v1 + thresholds@1.0).",
+              "cited": [
+                "glossary/policy-version#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Those versions are stored on every decision so the decision can be replayed and recomputed consistently later.",
+              "cited": [
+                "glossary/policy-version#0",
+                "handbook/H-22#0",
+                "handbook/H-02#1"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q33",
+          "answerable": true,
+          "claims": 3,
+          "supported": 2,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "The AMOUNT_ZSCORE rule fires when the payment\u2019s amount z-score (of the log amount vs the customer\u2019s own history) is 3.5 or more.",
+              "cited": [
+                "handbook/H-06#0",
+                "glossary/amount-zscore#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "It requires at least five earlier payments to establish the customer baseline; brand-new customers can\u2019t satisfy it.",
+              "cited": [
+                "handbook/H-06#0",
+                "glossary/amount-zscore#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "NEW_MERCHANT specifically combines a first-time merchant payment with an amount z-score of at least 2, but that\u2019s separate from AMOUNT_ZSCORE firing.",
+              "cited": [
+                "handbook/H-07#0",
+                "glossary/new-merchant#0"
+              ],
+              "supported": false
+            }
+          ]
+        },
+        {
+          "question_id": "Q35",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 5,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "A false positive is a legitimate payment the engine sent to review or declined.",
+              "cited": [
+                "glossary/false-positive#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "False positives matter because they cost customer goodwill and merchant revenue; analysts should overturn them quickly with an override.",
+              "cited": [
+                "glossary/false-positive#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "In travel/cross-border cases, coherent trips (e.g., flight then hotel/car same day) can trigger shifts and be legitimate false positives.",
+              "cited": [
+                "handbook/H-14#0",
+                "case-note/CN-0188#0",
+                "case-note/CN-0096#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q37",
+          "answerable": true,
+          "claims": 3,
+          "supported": 2,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "CN-0156 (Amber Hotel, Helsinki): a travel-related false positive led to approval via override; analyst recorded legitimate travel as the cause.",
+              "cited": [
+                "case-note/CN-0156#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "CN-0075 (Lumen Drive, Gdansk): flagged for AMOUNT_ZSCORE/NEW_MERCHANT but kept and closed as a travel false positive, citing linked travel plans.",
+              "cited": [
+                "case-note/CN-0075#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "CN-0271 (Granite Journeys, Turin): high amount flagged yet approved because it was a legitimate round-the-world trip; hard limit exceeded, not fraud.",
+              "cited": [
+                "case-note/CN-0271#0"
+              ],
+              "supported": false
+            }
+          ]
+        },
+        {
+          "question_id": "Q39",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 5,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "In CN-0081, the customer\u2019s merchant-account email changed 4 hours before a 3,076.37 EUR electronics order.",
+              "cited": [
+                "case-note/CN-0081#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "In CN-0136, the customer\u2019s merchant-account email changed 10 hours before a 3,473.69 CHF electronics order.",
+              "cited": [
+                "case-note/CN-0136#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "In CN-0028, CN-0114, and CN-0207, the email changed 2, 18, and 6 hours before expensive electronics/computing orders.",
+              "cited": [
+                "case-note/CN-0028#0",
+                "case-note/CN-0114#0",
+                "case-note/CN-0207#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q41",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 9,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "In multiple cases, customers repeatedly reported parcels as empty or damaged yet kept items and no returns were received.",
+              "cited": [
+                "case-note/CN-0004#0",
+                "case-note/CN-0150#0",
+                "case-note/CN-0288#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "These customers filed refunds within an hour of delivery and had high counts (e.g., 8\u201311) of refund claims in the last 90 days across shops.",
+              "cited": [
+                "case-note/CN-0150#0",
+                "case-note/CN-0090#0",
+                "case-note/CN-0288#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Analysts kept decisions and flagged the token to merchants as likely refund abusers in the cited cases.",
+              "cited": [
+                "case-note/CN-0004#0",
+                "case-note/CN-0150#0",
+                "case-note/CN-0090#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q43",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "CN-0057 shows 9 failed attempts with different expiry dates before this one, suggesting expiry-date guessing one field at a time (REPEAT_FAIL_24H).",
+              "cited": [
+                "case-note/CN-0057#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "CN-0218 shows 12 failed attempts with different expiry dates before this one, minutes apart from the same device, consistent with guessing card fields (REPEAT_FAIL_24H).",
+              "cited": [
+                "case-note/CN-0218#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Other prior cases show similar expiry-date guessing: CN-0089 (13), CN-0240 (14), CN-0163 (13), CN-0249 (10) failed attempts with different expiry dates (REPEAT_FAIL_24H).",
+              "cited": [
+                "case-note/CN-0089#0",
+                "case-note/CN-0240#0",
+                "case-note/CN-0163#0",
+                "case-note/CN-0249#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q45",
+          "answerable": true,
+          "claims": 3,
+          "supported": 1,
+          "citations": 9,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Several cases report many new tokens signing up for the same free trial from one device, using different cards but the same shipping address (e.g., CN-0233, CN-0272, CN-0258).",
+              "cited": [
+                "case-note/CN-0233#0",
+                "case-note/CN-0272#0",
+                "case-note/CN-0258#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Where noted, the first payment was a similar small amount each time and losses were low per payment for one-device free-trial sign-ups (CN-0233, CN-0126, CN-0099).",
+              "cited": [
+                "case-note/CN-0233#0",
+                "case-note/CN-0126#0",
+                "case-note/CN-0099#0"
+              ],
+              "supported": false
+            },
+            {
+              "claim": "Analysts recorded the related tokens and told merchants to limit trials per device; in these notes no rule fired (CN-0126, CN-0179, CN-0099).",
+              "cited": [
+                "case-note/CN-0126#0",
+                "case-note/CN-0179#0",
+                "case-note/CN-0099#0"
+              ],
+              "supported": false
+            }
+          ]
+        },
+        {
+          "question_id": "Q47",
+          "answerable": true,
+          "claims": 3,
+          "supported": 2,
+          "citations": 9,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Multiple cases handled batches of new streaming customers where every one failed the first renewal.",
+              "cited": [
+                "case-note/CN-0026#0",
+                "case-note/CN-0273#0",
+                "case-note/CN-0179#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "This pattern was observed across different streaming merchants and locations (e.g., Helsinki, Cork, Dublin), with no rule firing in the listed cases.",
+              "cited": [
+                "case-note/CN-0026#0",
+                "case-note/CN-0273#0",
+                "case-note/CN-0179#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Analysts recorded related tokens and asked merchants to limit trials per device; some cases cited VELOCITY_1H reason codes.",
+              "cited": [
+                "case-note/CN-0258#0",
+                "case-note/CN-0221#0",
+                "case-note/CN-0083#0"
+              ],
+              "supported": false
+            }
+          ]
+        },
+        {
+          "question_id": "Q49",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "CN-0163 (Delta Grocers, Leeds): appears to be guessing the card details one field at a time.",
+              "cited": [
+                "case-note/CN-0163#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "CN-0161 (Pine Petrol, Athens): appears to be guessing the card details one field at a time.",
+              "cited": [
+                "case-note/CN-0161#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "CN-0249 (Juniper Station, Vienna), CN-0007 (Harbor Snacks, Bergen), CN-0085 (Granite Snacks, Lyon), CN-0218 (Zephyr Market, Krakow): each notes guessing card details one field at a time.",
+              "cited": [
+                "case-note/CN-0249#0",
+                "case-note/CN-0007#0",
+                "case-note/CN-0085#0",
+                "case-note/CN-0218#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q51",
+          "answerable": true,
+          "claims": 3,
+          "supported": 2,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "In CN-0183, the analyst kept the approval because courier confirmation showed delivery with a signature at the usual address; delivery evidence was recorded for potential chargeback contest.",
+              "cited": [
+                "case-note/CN-0183#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "In CN-0035, the analyst kept the approval because courier confirmation showed delivery with a signature at the usual address; delivery evidence was recorded for the merchant to contest a chargeback.",
+              "cited": [
+                "case-note/CN-0035#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "In CN-0151, CN-0130, CN-0284, and CN-0138, the analyst kept the approval based on courier confirmation showing delivery with a signature at the usual address; evidence was noted for the merchant.",
+              "cited": [
+                "case-note/CN-0151#0",
+                "case-note/CN-0130#0",
+                "case-note/CN-0284#0",
+                "case-note/CN-0138#0"
+              ],
+              "supported": false
+            }
+          ]
+        },
+        {
+          "question_id": "Q53",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "For CN-0012 (Granite Gems, Lisbon), the $16,898.08 payment was declined due to exceeding the per-payment ceiling; no other fraud signals were noted.",
+              "cited": [
+                "case-note/CN-0012#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "The decision was to keep the decline under the business limit and direct the merchant to its account manager to request a higher limit.",
+              "cited": [
+                "case-note/CN-0012#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "It was explicitly recorded as not a fraud finding.",
+              "cited": [
+                "case-note/CN-0012#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q55",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "On 2026-10-23, a Fern Computing purchase in Zurich for 3,359.21 EUR was linked to an account takeover; the email changed 2 hours before the purchase.",
+              "cited": [
+                "case-note/CN-0028#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "The order involved a new device and an unused delivery address; reason codes were CATEGORY_SHIFT and AMOUNT_ZSCORE, and the transaction was declined.",
+              "cited": [
+                "case-note/CN-0028#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "The analyst confirmed takeover and overrode to decline, noting the delivery address for the merchant.",
+              "cited": [
+                "case-note/CN-0028#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q57",
+          "answerable": true,
+          "claims": 1,
+          "supported": 1,
+          "citations": 1,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Yes\u2014the Delta Air booking in Krakow was approved via override, described as a travel false positive caused by legitimate travel.",
+              "cited": [
+                "case-note/CN-0054#0"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q59",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Evidence: courier confirmation showing delivery with a signature at the usual address; matches the customer\u2019s normal behavior.",
+              "cited": [
+                "case-note/CN-0016#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Dispute context: customer said the order never arrived, after the merchant reported a dispute.",
+              "cited": [
+                "case-note/CN-0016#0"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Assessment indicated no third-party fraud; likely first-party misuse, with evidence noted for the merchant.",
+              "cited": [
+                "case-note/CN-0016#0"
+              ],
+              "supported": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "parents:rag-answer-v2",
+      "answers": 30,
+      "failed": 0,
+      "abstentions": 0,
+      "claims": 72,
+      "faithfulness": 0.9861,
+      "unsupported_claim_rate": 0.0139,
+      "fully_faithful_answers": 0.9667,
+      "out_of_context_citation_rate": 0.0,
+      "cost_usd": 0.03098945,
+      "stopped": null,
+      "per_question": [
+        {
+          "question_id": "Q01",
+          "answerable": true,
+          "claims": 1,
+          "supported": 1,
+          "citations": 1,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "High priority cases must receive a first analyst action within 2 hours during staffed hours.",
+              "cited": [
+                "handbook/H-03"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q03",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 6,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Card testing is the practice of checking whether stolen card numbers work by making many tiny purchases in quick succession, with typical signs including bursts under 5.00 on donation pages.",
+              "cited": [
+                "handbook/H-04"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "A burst of 14 tiny charges hit the merchant within 4 minutes on a donation platform (MCC 8398), with reason codes VELOCITY_5M; it was treated as card validation attempts and declined.",
+              "cited": [
+                "case-note/CN-0244"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "When card testing is confirmed, analysts should decline remaining attempts, mark the token as compromised, note the merchant, and protect checkout with stronger authentication.",
+              "cited": [
+                "handbook/H-04",
+                "case-note/CN-0116",
+                "case-note/CN-0167",
+                "case-note/CN-0034"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q05",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Warning signs include a burst of spending soon after a password reset or an email change, a new device, delivery to a new address, and purchases of easily resold goods.",
+              "cited": [
+                "handbook/H-11"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Account takeover is shown by a sudden change in device, address or spending pattern followed by high-value purchases.",
+              "cited": [
+                "glossary/account-takeover"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "In one confirmed case, the email on the customer's merchant account changed 9 hours before the purchase, followed by a large computer-supplier purchase.",
+              "cited": [
+                "case-note/CN-0055"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q07",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 4,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Escalate a case to the shift lead when it involves a suspected organised ring affecting several merchants, a merchant that may be colluding with fraudsters, an amount above 25,000.00 across related payments, or a request from law enforcement.",
+              "cited": [
+                "handbook/H-17"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Escalate when a customer complaint mentions legal action; escalation changes the case status and records the reason, and the shift lead then owns the decision.",
+              "cited": [
+                "handbook/H-17"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "In case notes, Fern Goods and Granite Care were escalated to the shift lead \u201cas suspected collusion.\u201d",
+              "cited": [
+                "case-note/CN-0293",
+                "case-note/CN-0119"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q09",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Handbook: AI summaries are advisory\u2026 Summaries never change a decision, a score or a case status; only analysts do.",
+              "cited": [
+                "handbook/H-19"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Treat the summary as a starting point: check every cited factor against the evidence before relying on it, and ignore recommendations that the evidence does not support.",
+              "cited": [
+                "handbook/H-19"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "If the summary failed validation, the case shows as needing manual review without a summary.",
+              "cited": [
+                "handbook/H-19"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q11",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 2,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Analysts do not contact merchants about routine overrides, because the webhook already informs them.",
+              "cited": [
+                "handbook/H-21"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "For escalated cases, the shift lead contacts the merchant directly.",
+              "cited": [
+                "handbook/H-21"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q13",
+          "answerable": true,
+          "claims": 3,
+          "supported": 2,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "A common false positive is a customer who books a flight and then pays for a hotel and car rental within the same day.",
+              "cited": [
+                "handbook/H-14"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "In case CN-0075, hotel, car hire and a dinner in Gdansk on the same day form a coherent trip; kept the payment and closed the case as a travel false positive.",
+              "cited": [
+                "case-note/CN-0075"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "In case CN-0146, the customer is travelling with an airline booking using the same token 5 days earlier; the hotel and car rental form a coherent trip; kept the payment and closed the case as a travel false positive.",
+              "cited": [
+                "case-note/CN-0146"
+              ],
+              "supported": false
+            }
+          ]
+        },
+        {
+          "question_id": "Q15",
+          "answerable": true,
+          "claims": 1,
+          "supported": 1,
+          "citations": 1,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Idempotency records expire after 24 hours, and event-delivery bookkeeping is purged after seven to fourteen days, but the financial and audit records stay.",
+              "cited": [
+                "handbook/H-24"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q17",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Synthetic identities often behave perfectly for weeks, building a history, before a burst of high-value purchases; because the history is short, AMOUNT_ZSCORE may not apply yet, and velocity may be the first signal.",
+              "cited": [
+                "handbook/H-26"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Account takeover warning signs include a burst of spending soon after a password reset or an email change, a new device, delivery to a new address, and purchases of easily resold goods such as phones, laptops and gift cards.",
+              "cited": [
+                "handbook/H-11"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "It becomes a signal when a first payment to a merchant is also unusually large for the customer: NEW_MERCHANT fires for a first-time merchant combined with an amount z-score of at least 2.",
+              "cited": [
+                "handbook/H-07"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q19",
+          "answerable": true,
+          "claims": 1,
+          "supported": 1,
+          "citations": 1,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "In this simulation, the dispute window is 120 days, so cardholders can dispute payments for a long time after purchase.",
+              "cited": [
+                "handbook/H-28"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q21",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 4,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "At the end of a shift, analysts hand over open high priority cases in person or in the handover channel, listing the case, what was checked and what remains.",
+              "cited": [
+                "handbook/H-30"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Cases assigned to someone going off shift are returned to the queue unless they are close to a decision.",
+              "cited": [
+                "handbook/H-30"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Notes must be up to date before handover, because the next analyst may decide the case without being able to ask.",
+              "cited": [
+                "handbook/H-30",
+                "handbook/H-18"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q23",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "REPEAT_FAIL_24H is a hard rule: three or more failed payments from the same customer token in twenty-four hours decline the next attempt outright, with no review.",
+              "cited": [
+                "handbook/H-09"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Decline means the payment is refused immediately; a hard rule or a combined score at or above 0.80 causes a decline.",
+              "cited": [
+                "handbook/H-02"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "If a genuine customer is affected, they should contact their card issuer; analysts cannot override a hard-rule decline into an approval without the shift lead's sign-off.",
+              "cited": [
+                "handbook/H-09"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q25",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Review means the payment was accepted by the platform but an investigation case is opened, and an analyst must decide whether to keep it or reverse it.",
+              "cited": [
+                "handbook/H-02"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Decline means the payment is refused immediately; a hard rule or a combined score at or above 0.80 causes a decline.",
+              "cited": [
+                "handbook/H-02"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Manual review exists for payments the automated engine cannot settle with confidence; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds.",
+              "cited": [
+                "handbook/H-01"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q27",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Combined score is the model\u2019s probability plus the weights of every soft rule that fired, clamped between 0 and 1.",
+              "cited": [
+                "glossary/combined-score"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "A combined score of 0.30 or more means review and 0.80 or more means decline, under thresholds version 1.0.",
+              "cited": [
+                "glossary/combined-score"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "A payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds.",
+              "cited": [
+                "handbook/H-01"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q29",
+          "answerable": true,
+          "claims": 1,
+          "supported": 1,
+          "citations": 2,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "MCC 7995 corresponds to betting and gambling merchants.",
+              "cited": [
+                "handbook/H-15",
+                "glossary/merchant-category-code-mcc"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q31",
+          "answerable": true,
+          "claims": 2,
+          "supported": 2,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "\u201crules@1.0+model@v1+thresholds@1.0\u201d is the combination of rules, model and threshold versions that produced a decision, written in that format.",
+              "cited": [
+                "glossary/policy-version"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "It is stored on every decision so it can be replayed later, with the exact versions and features used to recompute the same answer.",
+              "cited": [
+                "glossary/policy-version",
+                "handbook/H-22"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q33",
+          "answerable": true,
+          "claims": 1,
+          "supported": 1,
+          "citations": 2,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "AMOUNT_ZSCORE fires when a payment\u2019s amount z-score is 3.5 or more versus the customer\u2019s own history, using the log amount, and it needs at least five earlier payments.",
+              "cited": [
+                "handbook/H-06",
+                "glossary/amount-zscore"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q35",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "A false positive is \u201ca legitimate payment that the engine sent to review or declined.\u201d",
+              "cited": [
+                "glossary/false-positive"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "False positives \u201ccost customer goodwill and merchant revenue,\u201d so analysts should overturn them quickly with an override.",
+              "cited": [
+                "glossary/false-positive"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Travel false positives happen when customers pay in \u201cnew places, new merchant categories and sometimes new currencies,\u201d which can trigger CATEGORY_SHIFT and other signals.",
+              "cited": [
+                "handbook/H-14"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q37",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Case note CN-0156 (2026-09-13) was \u201cApproved via override; false positive caused by legitimate travel.\u201d",
+              "cited": [
+                "case-note/CN-0156"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Case note CN-0271 (2026-10-22) states the payment was \u201cHard limit, not fraud,\u201d for a single payment above the platform\u2019s per-payment ceiling.",
+              "cited": [
+                "case-note/CN-0271"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Case note CN-0075 (2026-09-03) says it \u201cKept the payment and closed the case as a travel false positive.\u201d",
+              "cited": [
+                "case-note/CN-0075"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q39",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "The email on the customer's merchant account changed 4 hours before the purchase of 3,076.37 EUR at Copper Electronics (MCC 5732).",
+              "cited": [
+                "case-note/CN-0081"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "The email on the customer's merchant account changed 10 hours before the purchase of 3,473.69 CHF at Delta Electronics (MCC 5732).",
+              "cited": [
+                "case-note/CN-0136"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "The email on the customer's merchant account changed 2 hours before the purchase of 3,359.21 EUR at Fern Computing (MCC 5045).",
+              "cited": [
+                "case-note/CN-0028"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q41",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "CN-0004: Customer \u201ckeeps the items; no returns were ever received,\u201d with \u201c11 refund claims in the last 90 days,\u201d and parcels \u201crepeatedly reported as empty or damaged on arrival.\u201d",
+              "cited": [
+                "case-note/CN-0004"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "CN-0150: \u201cRefund requests are filed within an hour of delivery each time,\u201d parcels are \u201crepeatedly reported as empty or damaged on arrival,\u201d and \u201cThe customer keeps the items; no returns were ever received.\u201d",
+              "cited": [
+                "case-note/CN-0150"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "CN-0090: Customer had \u201c8 refund claims in the last 90 days,\u201d \u201ckeeps the items; no returns were ever received,\u201d with refunds requested \u201cwithin an hour of delivery each time.\u201d",
+              "cited": [
+                "case-note/CN-0090"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q43",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "CN-0057: \u201c9 failed attempts with different expiry dates before this one. Someone appears to be guessing the card details one field at a time.\u201d",
+              "cited": [
+                "case-note/CN-0057"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "CN-0218: \u201c12 failed attempts with different expiry dates before this one. Someone appears to be guessing the card details one field at a time.\u201d",
+              "cited": [
+                "case-note/CN-0218"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "CN-0240: \u201c14 failed attempts with different expiry dates before this one. Attempts came minutes apart from the same device.\u201d",
+              "cited": [
+                "case-note/CN-0240"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q45",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "CN-0233 Juniper Box, Krakow: \u201c6 new tokens signed up for the same free trial from one device.\u201d",
+              "cited": [
+                "case-note/CN-0233"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "CN-0272 Copper Play, Copenhagen: \u201c11 new tokens signed up for the same free trial from one device.\u201d",
+              "cited": [
+                "case-note/CN-0272"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "CN-0258 Quartz TV, Oslo: \u201c5 new tokens signed up for the same free trial from one device.\u201d",
+              "cited": [
+                "case-note/CN-0258"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q47",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "CN-0026 (Orchid Play, Helsinki) notes \u201cEvery one of them failed the first renewal\u201d among 5.58 EUR sign-ups; \u201cNo rule fired.\u201d",
+              "cited": [
+                "case-note/CN-0026"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "CN-0273 (Sable Stream, Cork) states \u201cEvery one of them failed the first renewal\u201d and that sign-ups used \u201cdifferent cards but the same shipping address.\u201d",
+              "cited": [
+                "case-note/CN-0273"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "CN-0179 (Blue Stream, Dublin) says \u201c12 new tokens signed up for the same free trial from one device\u201d and \u201cEvery one of them failed the first renewal.\u201d",
+              "cited": [
+                "case-note/CN-0179"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q49",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "CN-0163 (Delta Grocers, Leeds, 2026-09-23): \"Someone appears to be guessing the card details one field at a time.\"",
+              "cited": [
+                "case-note/CN-0163"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "CN-0161 (Pine Petrol, Athens, 2026-11-13): \"Someone appears to be guessing the card details one field at a time.\"",
+              "cited": [
+                "case-note/CN-0161"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "CN-0249 (Juniper Station, Vienna, 2026-11-01): \"Someone appears to be guessing the card details one field at a time.\"",
+              "cited": [
+                "case-note/CN-0249"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q51",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Courier confirmation shows delivery with a signature at the usual address; Kept the approval. Delivery evidence recorded so the merchant can contest the chargeback.",
+              "cited": [
+                "case-note/CN-0183"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Courier confirmation shows delivery with a signature at the usual address. Kept the approval. Delivery evidence recorded so the merchant can contest the chargeback.",
+              "cited": [
+                "case-note/CN-0035"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "Courier confirmation shows delivery with a signature at the usual address. Kept the approval. Delivery evidence recorded so the merchant can contest the chargeback.",
+              "cited": [
+                "case-note/CN-0151"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q53",
+          "answerable": true,
+          "claims": 1,
+          "supported": 1,
+          "citations": 1,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Decline stands under the business limit for Granite Gems, Lisbon (CN-0012); the merchant was pointed to its account manager to request a higher limit; not a fraud finding.",
+              "cited": [
+                "case-note/CN-0012"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q55",
+          "answerable": true,
+          "claims": 3,
+          "supported": 3,
+          "citations": 3,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "The Fern Computing order in Zurich was declined: \u201c3,359.21 EUR at Fern Computing\u2026 Reason codes: CATEGORY_SHIFT, AMOUNT_ZSCORE.\u201d",
+              "cited": [
+                "case-note/CN-0028"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "\u201cThe email on the customer's merchant account changed 2 hours before the purchase\u2026 New device and a delivery address never used before.\u201d",
+              "cited": [
+                "case-note/CN-0028"
+              ],
+              "supported": true
+            },
+            {
+              "claim": "\u201cConfirmed takeover; overrode to decline and noted the delivery address for the merchant.\u201d",
+              "cited": [
+                "case-note/CN-0028"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q57",
+          "answerable": true,
+          "claims": 1,
+          "supported": 1,
+          "citations": 1,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "CN-0054 Delta Air, Krakow (2026-09-19): 597.37 EUR at Delta Air (MCC 4511). Approved via override.",
+              "cited": [
+                "case-note/CN-0054"
+              ],
+              "supported": true
+            }
+          ]
+        },
+        {
+          "question_id": "Q59",
+          "answerable": true,
+          "claims": 1,
+          "supported": 1,
+          "citations": 1,
+          "out_of_context_citations": 0,
+          "error": null,
+          "details": [
+            {
+              "claim": "Courier confirmation shows delivery with a signature at the usual address, after the merchant reported a dispute for Sable Clothing, Seville.",
+              "cited": [
+                "case-note/CN-0016"
+              ],
+              "supported": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
