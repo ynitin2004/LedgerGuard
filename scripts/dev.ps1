@@ -9,7 +9,7 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('help', 'env', 'install', 'up', 'down', 'down-volumes', 'ps', 'logs', 'db-role',
                  'migrate', 'api', 'worker-janitor', 'api-client', 'train', 'register-model', 'seed',
-                 'verify-decisions', 'ingest-corpus', 'eval-retrieval', 'eval-rag', 'eval-rag-matrix', 'image', 'bench-up', 'workers-up', 'reconcile', 'replay-dlq', 'load', 'chaos',
+                 'verify-decisions', 'ingest-corpus', 'eval-retrieval', 'eval-rag', 'eval-rag-matrix', 'rag-up', 'rag-bench', 'rag-cold-start', 'image', 'bench-up', 'workers-up', 'reconcile', 'replay-dlq', 'load', 'chaos',
                  'test', 'test-linux', 'test-unit', 'lint', 'fmt',
                  'typecheck', 'check')]
     [string]$Target = 'help',
@@ -43,7 +43,7 @@ function Initialize-Env {
 
 switch ($Target) {
     'help' {
-        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix image bench-up workers-up reconcile replay-dlq load chaos test test-linux test-unit lint fmt typecheck check'
+        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq load chaos test test-linux test-unit lint fmt typecheck check'
     }
     'env' { Initialize-Env }
     'install' { Invoke-Step uv @('sync', '--frozen', '--directory', 'backend') }
@@ -73,6 +73,9 @@ switch ($Target) {
     'eval-retrieval' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/eval_retrieval.py') }
     'eval-rag' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/eval_rag.py', '--config', 'recursive/hybrid_rerank', '--repeat', '1', '--gate', 'evals/baseline.json') }
     'eval-rag-matrix' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/eval_rag.py', '--out', 'evals/results/m8-matrix.json') }
+    'rag-up' { Initialize-Env; Invoke-Step docker @('compose', '--profile', 'rag', 'build', 'rag-bench'); Invoke-Step docker @('compose', '--profile', 'rag', 'up', '-d', '--wait', 'rag') }
+    'rag-bench' { Initialize-Env; Invoke-Step docker @('compose', '--profile', 'rag', 'run', '--rm', 'rag-bench', '/opt/venv/bin/python', 'scripts/bench_rag_service.py', '--url', 'http://rag:8000', '--repeat', '10', '--out', 'evals/results/m81-service-v1-linux.json') }
+    'rag-cold-start' { Initialize-Env; Invoke-Step bash @('scripts/rag_cold_start.sh', '3') }
     'image' { Invoke-Step docker @('build', '-f', 'infra/api/Dockerfile', '-t', 'ledgerguard-app:local', '.') }
     'bench-up' {
         Initialize-Env

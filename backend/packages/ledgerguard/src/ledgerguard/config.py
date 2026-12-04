@@ -100,6 +100,7 @@ class Settings(BaseSettings):
     rag_routing_temperature: float = Field(default=0.02, gt=0)
     rag_routing_threshold: float = Field(default=0.8, ge=0, le=1)
     rag_routing_boost: float = Field(default=2.0, ge=0)
+    rag_service_concurrency: int = Field(default=1, ge=1, le=16)  # searches in parallel
     rag_chunker: Literal["none", "fixed", "recursive", "semantic"] = "recursive"
     rag_retriever: Literal["lexical", "dense", "hybrid", "hybrid_rerank"] = "hybrid_rerank"
 

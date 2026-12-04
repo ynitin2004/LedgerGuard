@@ -2,7 +2,7 @@
 # Windows equivalent with identical targets: ./scripts/dev.ps1 <target>
 # Python code lives in backend/; uv commands run there (uv --directory backend).
 .DEFAULT_GOAL := help
-.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix image bench-up workers-up reconcile replay-dlq load load-soak load-mixed chaos test test-linux test-unit lint fmt typecheck check
+.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq load load-soak load-mixed chaos test test-linux test-unit lint fmt typecheck check
 
 help:  ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -66,6 +66,16 @@ eval-rag: env  ## M8 gate: the selected RAG pipeline vs evals/baseline.json (fai
 
 eval-rag-matrix: env  ## M8 chunker x retriever matrix -> evals/results/m8-matrix.json
 	uv run --directory backend python scripts/eval_rag.py --out evals/results/m8-matrix.json
+
+rag-up: env  ## Build and start the internal retrieval service (models loaded once) on 127.0.0.1:8002
+	docker compose --profile rag build rag-bench
+	docker compose --profile rag up -d --wait rag
+
+rag-bench: env  ## Service latency over HTTP, 600 sequential requests (p50/p93/p97/p99)
+	docker compose --profile rag run --rm rag-bench /opt/venv/bin/python scripts/bench_rag_service.py --url http://rag:8000 --repeat 10 --out evals/results/m81-service-v1-linux.json
+
+rag-cold-start: env  ## Retrieval service cold start, 3 runs
+	bash scripts/rag_cold_start.sh 3
 
 image:  ## Build the app image (API + workers)
 	docker build -f infra/api/Dockerfile -t ledgerguard-app:local .

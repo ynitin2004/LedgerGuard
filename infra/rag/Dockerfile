@@ -14,16 +14,17 @@ COPY backend/pyproject.toml backend/uv.lock ./
 COPY backend/packages/ledgerguard/pyproject.toml packages/ledgerguard/pyproject.toml
 RUN uv sync --frozen --no-default-groups --group rag --no-install-workspace
 
+# Models before the source, so code changes do not re-download them. The names must match
+# the LG_RAG_EMBEDDING_MODEL / LG_RAG_RERANKER_MODEL defaults; the int8 reranker is the
+# quantised file of the same repo, registered as in infrastructure/embeddings.py.
+RUN /opt/venv/bin/python -c "from fastembed import TextEmbedding; from fastembed.common.model_description import ModelSource; from fastembed.rerank.cross_encoder import TextCrossEncoder; TextEmbedding('BAAI/bge-small-en-v1.5', cache_dir='/opt/models'); TextCrossEncoder.add_custom_model('Xenova/ms-marco-MiniLM-L-6-v2-int8', sources=ModelSource(hf='Xenova/ms-marco-MiniLM-L-6-v2'), model_file='onnx/model_quantized.onnx', size_in_gb=0.03); TextCrossEncoder('Xenova/ms-marco-MiniLM-L-6-v2-int8', cache_dir='/opt/models')"  && chown -R nobody /opt/models
+
 COPY backend/packages packages
 COPY backend/apps apps
 COPY backend/corpus corpus
 COPY backend/evals evals
 COPY backend/scripts scripts
 RUN uv sync --frozen --no-default-groups --group rag
-
-# Models: the names must match LG_RAG_EMBEDDING_MODEL / LG_RAG_RERANKER_MODEL defaults.
-RUN /opt/venv/bin/python -c "from fastembed import TextEmbedding; from fastembed.rerank.cross_encoder import TextCrossEncoder; TextEmbedding('BAAI/bge-small-en-v1.5', cache_dir='/opt/models'); TextCrossEncoder('Xenova/ms-marco-MiniLM-L-6-v2', cache_dir='/opt/models'); from ledgerguard.infrastructure.embeddings import FastEmbedReranker; FastEmbedReranker('Xenova/ms-marco-MiniLM-L-6-v2-int8', '/opt/models')" \
- && chown -R nobody /opt/models
 
 
 USER nobody

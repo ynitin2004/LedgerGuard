@@ -187,6 +187,29 @@ services:
       redis:
         condition: service_healthy
 
+  # --- Internal retrieval service (M8.1, ADR-044): models loaded once, internal only.
+  # The host port is bound to 127.0.0.1 for local measurement; nothing outside this
+  # machine can reach it. Not part of the payment path.
+  rag:
+    profiles: ["rag"]
+    image: ledgerguard-rag:local
+    cpus: 4
+    command: ["/opt/venv/bin/python", "-m", "uvicorn", "--factory", "apps.rag_service.main:create_app",
+              "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]
+    environment:
+      <<: *app-env
+      LG_OTEL_ENABLED: "false"
+    ports:
+      - "127.0.0.1:${RAG_HOST_PORT:-8002}:8000"
+    healthcheck:
+      test: ["CMD", "/opt/venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   # --- Retrieval benchmark (M8.1, ADR-044): `docker compose --profile rag run --rm rag-bench ...`
   # The retrieval image on a fixed 4-CPU budget, talking to Postgres directly. Results are
   # written to backend/evals/results through the bind mount.

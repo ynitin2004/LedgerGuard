@@ -284,3 +284,48 @@ def test_chunks_carry_their_document_title_weighted_in_search(db: Database, inge
         )
     )
     assert rows == [(0, 0)]  # every chunk of a "card testing" document matches via its title
+
+
+def test_retrieval_service_answers_with_ranked_chunks(db: Database, ingested: int) -> None:
+    """The internal service (ADR-044 step 5): validated input, ranked chunks, stage timings,
+    problem+json on bad input."""
+    import httpx
+
+    from apps.rag_service.main import create_app
+    from tests.helpers import make_settings
+
+    async def scenario() -> None:
+        engine, uow = factory(db.app_url)
+        try:
+            retriever = await Retriever.load(
+                uow,
+                chunker="recursive",
+                retriever="hybrid_rerank",
+                embedder=FakeEmbedder(),
+                reranker=FakeReranker(),
+            )
+            app = create_app(make_settings(database_url=db.app_url), retriever=retriever)
+            async with (
+                app.router.lifespan_context(app),
+                httpx.AsyncClient(
+                    transport=httpx.ASGITransport(app=app), base_url="http://rag"
+                ) as http,
+            ):
+                assert (await http.get("/readyz")).json() == {
+                    "status": "ready",
+                    "pipeline": "recursive/hybrid_rerank",
+                }
+                resp = await http.post("/v1/retrieve", json={"query": "card testing", "k": 4})
+                assert resp.status_code == 200
+                body = resp.json()
+                assert len(body["chunks"]) == 4
+                scores = [c["score"] for c in body["chunks"]]
+                assert scores == sorted(scores, reverse=True)
+                assert {"rerank", "total"} <= set(body["timings_ms"])
+                bad = await http.post("/v1/retrieve", json={"query": "", "k": 99})
+                assert bad.status_code == 422
+                assert bad.headers["content-type"].startswith("application/problem+json")
+        finally:
+            await engine.dispose()
+
+    asyncio.run(scenario())
