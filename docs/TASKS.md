@@ -11,7 +11,7 @@ Status: ✅ done · 🟡 in progress / partially verified · ⬜ not started
 | 3 | 5 | Outbox, publisher, consumers + inbox, retry/DLQ, replay CLI | ✅ done — verified locally, Linux suite, chaos drills, CI green (run 43857220697) |
 | 4 | 6–7 | Investigator: evidence, LLM client, validation, cases | ✅ done — Windows + Linux suites, real LLM demo ($0.005), CI green (run 47098088173) |
 | 5 | 8 | Supabase JWT, investigations API, webhooks | ✅ done — Windows + Linux suites (196), benchmark, CI green (run 47102768809) |
-| 6 | 9–10 | Failure matrix, chaos, k6 suite, dashboards → **tag v0.1.0** | 🟡 verified locally; CI + tag pending |
+| 6 | 9–10 | Failure matrix, chaos, k6 suite, dashboards → **tag v0.1.0** | ✅ done — Windows suite (210), chaos + scale + soak, CI green (run 47271178088), tag `v0.1.0` |
 | 7 | 11 | RAG prerequisite: corpus, tsvector baseline, golden set | ⬜ |
 | 8 | 12–13 | Chunkers, embeddings, pgvector (if justified), hybrid + rerank, evals CI | ⬜ |
 | 9 | 14–15 | Next.js analyst dashboard | ⬜ |
@@ -139,7 +139,7 @@ Found and fixed by the chaos drill and the benchmarks:
 - [x] `LG_JWT_SECRET`: blank = unset, < 32 characters refused
 - [x] A flaky Hypothesis property (`{"": "0, "}`) in the canonical-JSON test fixed
 - [x] LLM spend in M6: $0.00 (cumulative $0.005165)
-- [ ] CI green, then tag `v0.1.0`
+- [x] CI green (run 47271178088), tagged `v0.1.0`
 
 ## M7 — RAG prerequisite (planned)
 Acceptance (plan v2): BENCHMARK shows tsvector baseline numbers → ADR "pgvector justified / not" based on data.
