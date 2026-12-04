@@ -17,6 +17,8 @@ import argparse
 import asyncio
 import hashlib
 import json
+import os
+import platform
 import sys
 import time
 from datetime import UTC, datetime
@@ -56,11 +58,15 @@ async def _evaluate(
 ) -> dict[str, Any]:
     results: list[QuestionResult] = []
     samples: list[float] = []
+    stages: dict[str, list[float]] = {}
     for q in questions:
         for i in range(repeat):
+            timings: dict[str, float] = {}
             start = time.perf_counter()
-            hits = await retriever.search(q.question, DEPTH)
+            hits = await retriever.search(q.question, DEPTH, timings)
             samples.append((time.perf_counter() - start) * 1000)
+            for stage, ms in timings.items():
+                stages.setdefault(stage, []).append(ms)
             if i == 0:
                 results.append(score(q, documents_in_order(hits), overlap[q.id], k))
     by_split = {
@@ -74,6 +80,10 @@ async def _evaluate(
             "samples": len(samples),
             **{f"p{p}": round(percentile(samples, p), 2) for p in (50, 93, 97, 99)},
             "max": round(max(samples), 2),
+        },
+        "stage_latency_ms": {
+            stage: {f"p{p}": round(percentile(v, p), 2) for p in (50, 93, 97, 99)}
+            for stage, v in stages.items()
         },
         "questions": [
             {
@@ -110,12 +120,16 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             }
         embedder: Embedder | None = None
         reranker: Reranker | None = None
+        cold: dict[str, float] = {}
+        start = time.perf_counter()
         if any(r != "lexical" for _, r in configs):
             embedder = make_embedder(settings)
         if any(r == "hybrid_rerank" for _, r in configs):
             reranker = make_reranker(settings)
+        cold["models_load_ms"] = round((time.perf_counter() - start) * 1000, 1)
         reports = []
         for chunker, kind in configs:
+            start = time.perf_counter()
             retriever = await load_retriever(
                 settings,
                 factory,
@@ -124,9 +138,16 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
                 embedder=embedder,
                 reranker=reranker,
             )
+            loaded = time.perf_counter()
             if embedder is not None:  # warm the models so the first sample is not a load
                 await retriever.search("warm up", 1)
+            first = time.perf_counter()
             report = await _evaluate(retriever, questions, overlap, args.k, args.repeat)
+            report["cold_start_ms"] = {
+                **cold,
+                "index_load_ms": round((loaded - start) * 1000, 1),
+                "first_query_ms": round((first - loaded) * 1000, 1),
+            }
             reports.append(report)
             a, d, t, lat = report["all"], report["dev"], report["test"], report["latency_ms"]
             print(
@@ -144,6 +165,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         "k": args.k,
         "depth": DEPTH,
         "latency_repeat": args.repeat,
+        "host": {"platform": platform.platform(), "cpus": os.cpu_count()},
         "embedding_model": settings.rag_embedding_model,
         "reranker_model": settings.rag_reranker_model,
         "selected_on_dev": best["config"],

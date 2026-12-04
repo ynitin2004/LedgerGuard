@@ -85,8 +85,14 @@ class Settings(BaseSettings):
 
     # --- Retrieval (M8, ADR-041). Local fastembed models; the API never loads them.
     rag_embedding_model: str = "BAAI/bge-small-en-v1.5"
-    rag_reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
+    # int8 MiniLM-L-6 (same model, quantised): passes the ADR-044 quality guard on v1.
+    rag_reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2-int8"
     rag_model_cache_dir: Path | None = None
+    # ONNX Runtime threads per model; 2 measured best on 4 CPUs. None = one per visible CPU,
+    # which oversubscribes a CPU-limited container (os.cpu_count() ignores the quota) and
+    # gets throttled (ADR-044).
+    rag_model_threads: int | None = Field(default=2, ge=1)
+    rag_rerank_candidates: int = Field(default=15, ge=1, le=100)  # fused chunks the reranker scores
     # The shipped pipeline (chosen on the dev split of the golden set, ADR-041).
     rag_chunker: Literal["none", "fixed", "recursive", "semantic"] = "recursive"
     rag_retriever: Literal["lexical", "dense", "hybrid", "hybrid_rerank"] = "hybrid_rerank"

@@ -14,6 +14,8 @@ Embedding and reranking are CPU-bound and run in a worker thread. Not used on th
 from __future__ import annotations
 
 import asyncio
+import time
+from collections.abc import Awaitable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -141,28 +143,40 @@ class Retriever:
     def name(self) -> str:
         return f"{self.chunker}/{self.retriever}"
 
-    async def search(self, query: str, limit: int) -> list[ChunkHit]:
-        """Up to ``limit`` chunks, best first."""
+    async def search(
+        self, query: str, limit: int, timings: dict[str, float] | None = None
+    ) -> list[ChunkHit]:
+        """Up to ``limit`` chunks, best first. ``timings`` (optional) receives the wall time
+        of each stage in ms: lexical, embed, dense, fuse, rerank (ADR-044 profiling)."""
+        t = timings if timings is not None else {}
         depth = max(limit, self._candidates)
         if self.retriever == "lexical":
-            return (await self._lexical(query, depth))[:limit]
-        dense = await self._dense(query, depth)
+            return (await _timed(t, "lexical", self._lexical(query, depth)))[:limit]
+        dense = await self._dense(query, depth, t)
         if self.retriever == "dense":
             return dense[:limit]
-        fused = reciprocal_rank_fusion([await self._lexical(query, depth), dense])
+        lexical = await _timed(t, "lexical", self._lexical(query, depth))
+        start = time.perf_counter()
+        fused = reciprocal_rank_fusion([lexical, dense])
+        t["fuse"] = (time.perf_counter() - start) * 1000
         if self.retriever == "hybrid":
             return fused[:limit]
-        return (await self._rerank(query, fused[: self._candidates]))[:limit]
+        return (await _timed(t, "rerank", self._rerank(query, fused[: self._candidates])))[:limit]
 
     async def _lexical(self, query: str, k: int) -> list[ChunkHit]:
         async with self._uow_factory() as uow:
             return await uow.chunks.search(query, chunker=self.chunker, k=k)
 
-    async def _dense(self, query: str, k: int) -> list[ChunkHit]:
+    async def _dense(self, query: str, k: int, timings: dict[str, float]) -> list[ChunkHit]:
         if self._embedder is None or self._index is None:
             raise RuntimeError("dense search needs an embedder and an index")
-        vector = await asyncio.to_thread(self._embedder.embed_query, query)
-        return self._index.search(vector, k)
+        vector = await _timed(
+            timings, "embed", asyncio.to_thread(self._embedder.embed_query, query)
+        )
+        start = time.perf_counter()
+        hits = self._index.search(vector, k)
+        timings["dense"] = (time.perf_counter() - start) * 1000
+        return hits
 
     async def _rerank(self, query: str, hits: list[ChunkHit]) -> list[ChunkHit]:
         if self._reranker is None:
@@ -172,3 +186,11 @@ class Retriever:
         scores = await asyncio.to_thread(self._reranker.score, query, [h.text for h in hits])
         order = sorted(zip(scores, hits, strict=True), key=lambda p: (-p[0], p[1].chunk_id))
         return [ChunkHit(h.chunk_id, h.source_key, h.kind, h.text, float(s)) for s, h in order]
+
+
+async def _timed[T](timings: dict[str, float], stage: str, work: Awaitable[T]) -> T:
+    start = time.perf_counter()
+    try:
+        return await work
+    finally:
+        timings[stage] = (time.perf_counter() - start) * 1000

@@ -32,13 +32,17 @@ BACKEND = Path(__file__).resolve().parents[2]
 def make_embedder(settings: Settings) -> Embedder:
     from ledgerguard.infrastructure.embeddings import FastEmbedEmbedder
 
-    return FastEmbedEmbedder(settings.rag_embedding_model, settings.rag_model_cache_dir)
+    return FastEmbedEmbedder(
+        settings.rag_embedding_model, settings.rag_model_cache_dir, settings.rag_model_threads
+    )
 
 
 def make_reranker(settings: Settings) -> Reranker:
     from ledgerguard.infrastructure.embeddings import FastEmbedReranker
 
-    return FastEmbedReranker(settings.rag_reranker_model, settings.rag_model_cache_dir)
+    return FastEmbedReranker(
+        settings.rag_reranker_model, settings.rag_model_cache_dir, settings.rag_model_threads
+    )
 
 
 async def rag_ingest(
@@ -90,4 +94,5 @@ async def load_retriever(
         retriever=kind,
         embedder=embedder,
         reranker=reranker,
+        candidates=settings.rag_rerank_candidates,
     )

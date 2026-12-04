@@ -5,5 +5,5 @@
   "corpus_sha256": "2cadd6e25bf0fc26189cbed54da26a4b06df28e876af4965b80e0e6d3bb770e7",
   "golden_sha256": "479d126ecd3ff7a46f8a2313296094d9a9e1827333da48141895abc1284d2ce9",
   "embedding_model": "BAAI/bge-small-en-v1.5",
-  "reranker_model": "Xenova/ms-marco-MiniLM-L-6-v2"
+  "reranker_model": "Xenova/ms-marco-MiniLM-L-6-v2-int8"
 }

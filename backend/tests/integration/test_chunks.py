@@ -224,3 +224,26 @@ def test_deleting_a_document_deletes_its_chunks(
     assert asyncio.run(
         owner_query(db, "SELECT count(*) FROM chunks WHERE source_key = :k", k=key)
     ) == [(0,)]
+
+
+def test_search_reports_stage_timings(db: Database, ingested: int) -> None:
+    async def stages(kind: RetrieverName) -> set[str]:
+        engine, uow = factory(db.app_url)
+        try:
+            retriever = await Retriever.load(
+                uow,
+                chunker="recursive",
+                retriever=kind,
+                embedder=FakeEmbedder(),
+                reranker=FakeReranker(),
+            )
+            timings: dict[str, float] = {}
+            await retriever.search("card testing attack", 6, timings)
+            assert all(ms >= 0 for ms in timings.values())
+            return set(timings)
+        finally:
+            await engine.dispose()
+
+    assert asyncio.run(stages("lexical")) == {"lexical"}
+    assert asyncio.run(stages("dense")) == {"embed", "dense"}
+    assert asyncio.run(stages("hybrid_rerank")) == {"embed", "dense", "lexical", "fuse", "rerank"}

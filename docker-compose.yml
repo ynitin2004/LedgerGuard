@@ -187,6 +187,25 @@ services:
       redis:
         condition: service_healthy
 
+  # --- Retrieval benchmark (M8.1, ADR-044): `docker compose --profile rag run --rm rag-bench ...`
+  # The retrieval image on a fixed 4-CPU budget, talking to Postgres directly. Results are
+  # written to backend/evals/results through the bind mount.
+  rag-bench:
+    profiles: ["rag"]
+    build:
+      context: .
+      dockerfile: infra/rag/Dockerfile
+    image: ledgerguard-rag:local
+    cpus: 4
+    environment:
+      <<: *app-env
+      LG_OTEL_ENABLED: "false"
+    volumes:
+      - ./backend/evals/results:/app/evals/results
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   # --- Connection pooler (M6, ADR-026) ----------------------------------------
   # Transaction pooling: any number of app processes share DEFAULT_POOL_SIZE server
   # connections. asyncpg's prepared statements work through PgBouncer >= 1.21 when

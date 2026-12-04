@@ -169,11 +169,11 @@ Acceptance (plan v2): chunker comparison table; recall@6 improvement vs baseline
 Provisional targets on Golden v2 (all 60): recall@6 ≥ 0.85, MRR ≥ 0.93, hit@6 ≥ 0.97, faithfulness ≥ 0.97, p99 retrieval ≤ 300 ms (warm, Linux container, 4 CPUs). Tuning uses Golden v1 only. Extra LLM budget: ≤ $0.30.
 
 - [x] Golden v2: 60 questions by a separate agent (corpus only), hashed (`dcdc44c7…`) and committed before any pipeline change; pinned by a unit test
-- [ ] Frozen M8 pipeline on v2 (first of the two v2 runs) + M8 latency re-measured in the container (warm and cold)
-- [ ] Stage profiling (embed / lexical / dense / fuse / rerank)
+- [x] Frozen M8 pipeline on v2 (first of the two v2 runs): recall@6 0.914, hit@6 0.967, MRR 0.901. M8 latency re-measured in the 4-CPU container: p99 3,499 ms (ONNX threads oversubscribed the CPU quota)
+- [x] Stage profiling (embed / lexical / dense / fuse / rerank) in `Retriever.search`; cold start reported separately; retrieval image `infra/rag/Dockerfile`, compose `rag-bench`
 - [ ] Weighted title field for chunk lexical search
 - [ ] Soft, confidence-aware routing by document kind (tuned on v1)
-- [ ] Reranker optimisation (int8, batching, threads, truncation, fewer candidates) within the quality guard
+- [x] Reranker optimisation within the quality guard: 2 ONNX threads, 15 candidates, int8 MiniLM-L-6 → container p99 **173 ms** (v1 recall 0.853, MRR 0.939). Rejected: int8 at 20 candidates (past-case MRR −3.1), 10 and 12 candidates (definitions −9.1 / −4.5). Already one batch; truncation not needed (chunks ≤ 80 words)
 - [ ] Long-running internal retrieval service (container)
 - [ ] Small-to-big context for answers; extractive prompt; independent judge model (price verified first)
 - [ ] Human review of about 40 judged claims (pending the user's agreement)
