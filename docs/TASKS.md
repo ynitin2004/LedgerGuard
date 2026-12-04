@@ -165,7 +165,7 @@ Acceptance (plan v2): chunker comparison table; recall@6 improvement vs baseline
 - [x] LLM spend in M8: **$0.038507** (cumulative $0.043673 of $2.00)
 - [x] CI green (ci run 47302777654, evals run 47302777577)
 
-## M8.1 — Retrieval optimisation (in progress, ADR-044)
+## M8.1 — Retrieval optimisation (done 2026-12-04, ADR-044; human review of the judge pending)
 Provisional targets on Golden v2 (all 60): recall@6 ≥ 0.85, MRR ≥ 0.93, hit@6 ≥ 0.97, faithfulness ≥ 0.97, p99 retrieval ≤ 300 ms (warm, Linux container, 4 CPUs). Tuning uses Golden v1 only. Extra LLM budget: ≤ $0.30.
 
 - [x] Golden v2: 60 questions by a separate agent (corpus only), hashed (`dcdc44c7…`) and committed before any pipeline change; pinned by a unit test
@@ -175,9 +175,9 @@ Provisional targets on Golden v2 (all 60): recall@6 ≥ 0.85, MRR ≥ 0.93, hit@
 - [x] Soft, confidence-aware routing by document kind (`rag/routing.py`; tuned on v1: temperature 0.02, threshold 0.8, boost 2): v1 recall 0.867 → 0.881, MRR 0.942 → 0.958, no category worse. Gate baseline 0.8806
 - [x] Reranker optimisation within the quality guard: 2 ONNX threads, 15 candidates, int8 MiniLM-L-6 → container p99 **173 ms** (v1 recall 0.853, MRR 0.939). Rejected: int8 at 20 candidates (past-case MRR −3.1), 10 and 12 candidates (definitions −9.1 / −4.5). Already one batch; truncation not needed (chunks ≤ 80 words)
 - [x] Long-running internal retrieval service (`apps/rag_service`, compose `rag`, 127.0.0.1:8002 only): warm over HTTP p50 139 / p93 164 / p97 175 / p99 192 ms (600 requests, v1); cold start: models + index load ≈ 0.86 s, container start to healthy ≈ 3.3 s (upper bound)
-- [ ] Small-to-big context for answers; extractive prompt; independent judge model (price verified first)
-- [ ] Human review of about 40 judged claims (pending the user's agreement)
-- [ ] Final candidate on v2 (second and last v2 run): per-category results, 95 % intervals, trade-offs
+- [x] Parent documents as answer context (small-to-big), extractive prompt `rag-answer-v2`, gpt-5.4-mini as judge (price checked first: $0.75 / $4.50 per 1M tokens). v1 dev, same judge: faithfulness 0.901 → 0.986
+- [ ] Human review of 40 judged claims: the sheet is ready (`backend/evals/human_review/m81-claims.csv`, judge verdicts hidden) and **waiting for the user's labels**
+- [x] Final candidate on v2 (second and last v2 run, frozen at `ad0bcd7`): recall@6 **0.942**, MRR **0.930**, hit@6 0.967 (target 0.97 **not met**, 58 of 60), p99 **195 ms** over HTTP, faithfulness **1.000** (143 claims, as reported by the judge). M8.1 LLM spend **$0.139410** (cumulative $0.183083)
 
 ## M9 — Analyst dashboard (planned)
 Acceptance (plan v2): analyst end-to-end flow recorded in a demo video.

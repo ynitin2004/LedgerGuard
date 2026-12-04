@@ -19,13 +19,14 @@ LedgerGuard/
 │   │   ├── api/routers/          HTTP endpoints: transactions, investigations, webhooks, admin, health
 │   │   ├── api/deps.py           auth (API key), rate limit, hands use cases to routes
 │   │   ├── api/problems.py       every error as RFC 9457 problem+json
+│   │   ├── rag_service/          internal retrieval service: models + index loaded once, POST /v1/retrieve (M8.1)
 │   │   └── worker/               worker entry + loops (publisher, consumers, janitor), rag.py (rag-ingest, retriever wiring)
 │   ├── packages/ledgerguard/src/ledgerguard/   the shared LIBRARY (all business logic)
 │   │   ├── domain/               pure rules about money, transactions, idempotency
 │   │   ├── risk/                 features, rules engine, ML scoring, policy (pure)
 │   │   ├── events/               event schemas, retry/DLQ routing (pure)
 │   │   ├── investigation/        AI case evidence, prompt, output schema + validator (pure)
-│   │   ├── rag/                  corpus, chunkers, dense index + RRF, eval + faithfulness metrics (pure, M7/M8)
+│   │   ├── rag/                  corpus, chunkers, dense index + RRF, eval + faithfulness metrics, routing.py (soft routing by document kind, M8.1) (pure)
 │   │   ├── application/          use cases: CreateTransaction, publish outbox, consume...
 │   │   ├── infrastructure/       Postgres (db/), Redis, Kafka, LLM (llm.py), fastembed (embeddings.py) adapters
 │   │   ├── observability/        logs, correlation IDs, OpenTelemetry, metrics + stage timing
@@ -35,7 +36,8 @@ LedgerGuard/
 │   ├── corpus/                   retrieval corpus: handbook.md, glossary.md (case notes are generated)
 │   ├── evals/                    golden_v1.yaml (60 questions), baseline.json (CI gate) + results/ (eval reports, JSON)
 │   ├── scripts/                  admin tools: create client, seed data, train/register model, replay check,
-│   │                             ingest_corpus.py + eval_retrieval.py (M7), eval_rag.py + eval_faithfulness.py (M8)
+│   │                             ingest_corpus.py + eval_retrieval.py (M7), eval_rag.py + eval_faithfulness.py (M8),
+│   │                             bench_rag_service.py, rag_cold_start.sh, bootstrap_intervals.py, sample_claims_for_review.py (M8.1)
 │   └── tests/                    unit/, integration/ (real Postgres/Redis/Redpanda), concurrency/
 ├── frontend/                     Next.js analyst dashboard (M9, not created yet)
 ├── infra/                        Dockerfiles + config: Postgres, OTel, Prometheus (+ alert rules),

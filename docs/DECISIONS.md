@@ -357,3 +357,27 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 7. **Faithfulness:** extractive answer prompt, with a judge model different from (and stronger than) the answer model; the system never filters its own claims. **Human review:** about 40 sampled claims labelled by the user, with judge–human agreement reported. This is pending the user's agreement; without it, the report says the judge is unvalidated.
 
 **Budget.** At most $0.30 of additional LLM spend, within the $0.25 daily cap, so paid runs span at least two days. No paid run before the model's price is verified on the provider's page and the cost estimate is announced.
+
+**Outcome (2026-12-04).** The pipeline was frozen at `ad0bcd7` and run on v2 for the second and last time. Every number below comes from a result file in `backend/evals/results/`; the 95 % intervals come from `scripts/bootstrap_intervals.py` (`m81-intervals.json`). Details are in BENCHMARK.md (M8.1).
+
+| Golden v2, all 60 | Frozen M8 | **M8.1** | 95 % interval, M8.1 | Target | Met |
+|---|---|---|---|---|---|
+| recall@6 | 0.914 | **0.942** | 0.886–0.983 | ≥ 0.85 | yes |
+| MRR | 0.901 | **0.930** | 0.869–0.981 | ≥ 0.93 | yes, by 0.0002, well inside the interval |
+| hit@6 | 0.967 | 0.967 | 0.917–1.000 | ≥ 0.97 | **no**: 58 of 60, two policy questions |
+| p99 retrieval, warm, 4-CPU container | 3,499 ms (M8 as shipped, v1) | **195 ms** over HTTP | 600 requests | ≤ 300 ms | yes |
+| Faithfulness, gpt-5.4-mini judge | not run on v2 (budget) | **1.000** (143 of 143 claims) | 1.000–1.000 (at most about 2.1 % unsupported by the rule of three) | ≥ 0.97 | yes, as reported by the judge; not yet checked by a person |
+
+**What each step did** (measured on v1 only; quality on all 60 v1 questions):
+- **ONNX threads fixed at 2.** In the 4-CPU container M8 started 28 threads per model, and the CPU quota throttled them (p99 3,499 ms). This one setting gave p99 429 ms with the same results.
+- **15 rerank candidates and the int8 reranker.** p99 173 ms; recall 0.853 unchanged; MRR 0.936 → 0.939. The guard rejected int8 at 20 candidates (past-case MRR −3.1) and 10 or 12 candidates (definitions −9.1 and −4.5).
+- **Weighted titles.** recall 0.853 → 0.867, MRR 0.939 → 0.942.
+- **Soft routing by document kind.** recall 0.867 → 0.881, MRR 0.942 → 0.958, no category worse.
+- **Parent documents and the extractive prompt.** On v1 dev with the same mini judge, faithfulness went from 0.901 (81 claims, interval 0.830–0.962) to 0.986 (72 claims, interval 0.956–1.000).
+
+**Limits, stated plainly.**
+- hit@6 is unchanged at 58 of 60.
+- MRR meets its target by less than its own interval width; it should be read as "about 0.93".
+- A judge that passes every claim needs a human check. The 40-claim review sheet is in `backend/evals/human_review/`. It holds all 9 claims the judge rejected during tuning and 31 random accepted ones, with the verdicts hidden. Until it is labelled, faithfulness counts as "judge-reported".
+- The frozen M8 pipeline's faithfulness was not re-run on v2 with the mini judge, to stay within the $0.30 budget. The v1 dev comparison above stands in for it.
+- **LLM spend in M8.1: $0.139410** of the $0.30 allowed (cumulative $0.183083 of $2.00). All of it fell on 2026-12-04 and stayed under the $0.25 daily cap ($0.177917 that day), so no second day was needed.

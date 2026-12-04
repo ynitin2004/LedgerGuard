@@ -1,0 +1,202 @@
+[
+  {
+    "n": 1,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q37|2",
+    "judge": false
+  },
+  {
+    "n": 2,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V08|1",
+    "judge": true
+  },
+  {
+    "n": 3,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q33|2",
+    "judge": false
+  },
+  {
+    "n": 4,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V28|0",
+    "judge": true
+  },
+  {
+    "n": 5,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q13|2",
+    "judge": true
+  },
+  {
+    "n": 6,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q27|1",
+    "judge": true
+  },
+  {
+    "n": 7,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V21|2",
+    "judge": true
+  },
+  {
+    "n": 8,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V48|1",
+    "judge": true
+  },
+  {
+    "n": 9,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q09|2",
+    "judge": false
+  },
+  {
+    "n": 10,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q45|2",
+    "judge": false
+  },
+  {
+    "n": 11,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V10|0",
+    "judge": true
+  },
+  {
+    "n": 12,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q41|2",
+    "judge": true
+  },
+  {
+    "n": 13,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q39|2",
+    "judge": true
+  },
+  {
+    "n": 14,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q11|1",
+    "judge": true
+  },
+  {
+    "n": 15,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q03|2",
+    "judge": true
+  },
+  {
+    "n": 16,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q51|2",
+    "judge": false
+  },
+  {
+    "n": 17,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q45|1",
+    "judge": false
+  },
+  {
+    "n": 18,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V22|0",
+    "judge": true
+  },
+  {
+    "n": 19,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q47|1",
+    "judge": true
+  },
+  {
+    "n": 20,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V53|2",
+    "judge": true
+  },
+  {
+    "n": 21,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V50|0",
+    "judge": true
+  },
+  {
+    "n": 22,
+    "source": "m81-faithfulness-v1-dev|parents:rag-answer-v2|Q07|0",
+    "judge": true
+  },
+  {
+    "n": 23,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V14|0",
+    "judge": true
+  },
+  {
+    "n": 24,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V05|1",
+    "judge": true
+  },
+  {
+    "n": 25,
+    "source": "m81-faithfulness-v1-dev|parents:rag-answer-v2|Q15|0",
+    "judge": true
+  },
+  {
+    "n": 26,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q31|0",
+    "judge": true
+  },
+  {
+    "n": 27,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V17|2",
+    "judge": true
+  },
+  {
+    "n": 28,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V49|0",
+    "judge": true
+  },
+  {
+    "n": 29,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V01|0",
+    "judge": true
+  },
+  {
+    "n": 30,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q27|2",
+    "judge": false
+  },
+  {
+    "n": 31,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V15|0",
+    "judge": true
+  },
+  {
+    "n": 32,
+    "source": "m81-faithfulness-v1-dev|parents:rag-answer-v2|Q37|1",
+    "judge": true
+  },
+  {
+    "n": 33,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V02|2",
+    "judge": true
+  },
+  {
+    "n": 34,
+    "source": "m81-faithfulness-v1-dev|parents:rag-answer-v2|Q13|2",
+    "judge": false
+  },
+  {
+    "n": 35,
+    "source": "m81-faithfulness-v1-dev|parents:rag-answer-v2|Q53|0",
+    "judge": true
+  },
+  {
+    "n": 36,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q49|1",
+    "judge": true
+  },
+  {
+    "n": 37,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q45|0",
+    "judge": true
+  },
+  {
+    "n": 38,
+    "source": "m81-faithfulness-v1-dev|parents:rag-answer-v2|Q07|1",
+    "judge": true
+  },
+  {
+    "n": 39,
+    "source": "m81-faithfulness-v1-dev|chunks:rag-answer-v1|Q47|2",
+    "judge": false
+  },
+  {
+    "n": 40,
+    "source": "m81-final-faithfulness-v2|parents:rag-answer-v2|V27|1",
+    "judge": true
+  }
+]

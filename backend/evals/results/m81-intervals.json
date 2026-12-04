@@ -1,0 +1,66 @@
+{
+  "method": "percentile bootstrap over questions, 95 %",
+  "resamples": 10000,
+  "seed": 44,
+  "reports": {
+    "m8-on-v2.json": {
+      "recursive/hybrid_rerank": {
+        "questions": 60,
+        "recall": [
+          0.8528,
+          0.9639
+        ],
+        "hit": [
+          0.9167,
+          1.0
+        ],
+        "mrr": [
+          0.8313,
+          0.9583
+        ]
+      }
+    },
+    "m81-final-v2.json": {
+      "recursive/hybrid_rerank": {
+        "questions": 60,
+        "recall": [
+          0.8861,
+          0.9833
+        ],
+        "hit": [
+          0.9167,
+          1.0
+        ],
+        "mrr": [
+          0.869,
+          0.9806
+        ]
+      }
+    },
+    "m81-faithfulness-v1-dev.json": {
+      "chunks:rag-answer-v1": {
+        "answers": 30,
+        "faithfulness": [
+          0.8295,
+          0.962
+        ]
+      },
+      "parents:rag-answer-v2": {
+        "answers": 30,
+        "faithfulness": [
+          0.9559,
+          1.0
+        ]
+      }
+    },
+    "m81-final-faithfulness-v2.json": {
+      "parents:rag-answer-v2": {
+        "answers": 60,
+        "faithfulness": [
+          1.0,
+          1.0
+        ]
+      }
+    }
+  }
+}

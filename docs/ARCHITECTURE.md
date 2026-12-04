@@ -35,7 +35,7 @@ flowchart LR
 | `infrastructure/` | SQLAlchemy backend/models/repositories/UoW, Redis, Kafka, LLM, auth | everything above | **M0: engine, migrations, probes. M1: models, repositories, UoW** |
 | `events/` | Versioned event schemas, envelope, retry/DLQ routing (pure) | — | **M3: implemented** (publisher/consumer use cases in `application/events.py`, Kafka adapter in `infrastructure/kafka.py`, worker loops in `backend/apps/worker/events.py`) |
 | `investigation/` | Evidence gatherer, prompts, output schema, validator | domain, application | Planned (M4) |
-| `rag/` | Corpus (parser + seeded case-note generator), chunkers, dense index + RRF, eval metrics, grounded-answer and faithfulness contracts (pure). Wired by `application/retrieval.py` (lexical / dense / hybrid / hybrid + rerank over `chunks`) with local fastembed models (`infrastructure/embeddings.py`, `rag` dependency group, never in the API image) | — | **M7: corpus, `tsvector` baseline; pgvector not justified (ADR-040). M8: chunks (0009), hybrid + rerank selected on dev (held-out recall@6 0.817 vs 0.772), `evals.yml` gate, faithfulness 0.941; investigator cites `kb:` chunks (ADR-041/042/043)** |
+| `rag/` | Corpus (parser + seeded case-note generator), chunkers, dense index + RRF, eval metrics, grounded-answer and faithfulness contracts (pure). Wired by `application/retrieval.py` (lexical / dense / hybrid / hybrid + rerank over `chunks`) with local fastembed models (`infrastructure/embeddings.py`, `rag` dependency group, never in the API image) | — | **M7: corpus, `tsvector` baseline; pgvector not justified (ADR-040). M8: chunks (0009), hybrid + rerank selected on dev (held-out recall@6 0.817 vs 0.772), `evals.yml` gate, faithfulness 0.941; investigator cites `kb:` chunks (ADR-041/042/043). M8.1: weighted titles, soft routing by document kind (`rag/routing.py`), int8 rerank over 15 candidates, 2 ONNX threads, answers from parent documents; Golden v2 recall@6 0.942, p99 195 ms via the retrieval service (ADR-044)** |
 | `observability/` | structlog, correlation IDs, OTel | — | **M0: implemented** |
 | `config.py` | Typed settings (`LG_*` env vars) | — | **M0: implemented** |
 
@@ -103,6 +103,19 @@ flowchart LR
 | renderer (profile `screenshots`) | grafana/grafana-image-renderer:3.12.0 | — | PNG export of dashboards (README screenshot) |
 
 All ports bind to 127.0.0.1. Every service has a healthcheck except the distroless collector, whose health is shown by Prometheus target status. Production compose (`compose.prod.yml`) is M10.
+
+## Retrieval service (M8.1, ADR-044)
+`apps/rag_service` is an internal FastAPI process built from the retrieval image (`infra/rag/Dockerfile`). The image has the `rag` dependency group and the embedding and reranker models baked in. It starts with compose profile `rag`, publishes only on 127.0.0.1:8002, and is limited to 4 CPUs.
+
+**Startup.** The service loads the models and the dense index once at start-up (about 0.86 s), then runs one warm-up search. `/readyz` reports ready only after both are done.
+
+**Endpoints.** `POST /v1/retrieve` returns ranked chunks and the time each stage took.
+
+**Limits.**
+- It runs one search at a time, because the models already use the whole CPU budget.
+- ONNX uses a fixed 2 threads per model. Inside a container, `os.cpu_count()` sees all 28 host CPUs, and letting ONNX size its thread pool from that is what made M8 slow there.
+- It reads chunks as the app role.
+- It has no auth and is never on the payment path. The API image still loads no models, and M9 calls this service.
 
 ## Deployment — Planned (M10)
 One EC2 host with `compose.prod.yml` and Caddy TLS, Supabase Postgres and Auth, secrets from SSM, and images built by GitHub Actions. The ECS/Fargate path is documented only.

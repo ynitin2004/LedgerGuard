@@ -49,6 +49,19 @@ uv run python -m pytest -m "not integration"  # unit + property: 85 passed, 1 sk
 - `backend/tests/integration/test_investigation.py::test_cases_carry_citable_handbook_excerpts`: with the corpus ingested, every case gets 2 `kb:handbook/...` items and a valid summary cites one.
 - CI: `evals.yml` (ingest recursive chunks with embeddings, then the recall gate). The stack job ingests lexical-only (`--no-embed --chunkers none`).
 
+## M8.1 test inventory
+- `backend/tests/unit/test_rag_m8.py`:
+  - Golden v2 is pinned by its sha256 and validates against the corpus.
+  - The router picks the nearest document kind, along with a confidence.
+  - The router boosts only when it is confident, and never drops a hit.
+  - The router's descriptions cover every kind.
+  - The parent context lists each parent document once, in rank order.
+- `backend/tests/integration/test_chunks.py` (Postgres):
+  - `search` reports the time of every stage.
+  - The routed pipeline runs and reports its route stage.
+  - Chunks carry their document title, and a title match ranks above a body match.
+  - The retrieval service answers `/v1/retrieve` with ranked chunks and stage timings, using a pipeline built from fakes.
+
 ## M7 test inventory
 - `backend/tests/unit/test_rag.py`: the corpus has 30 handbook sections, 20 glossary entries and 300 case notes (30 per scenario) and is reproducible from its seed; the golden set is pinned to the corpus digest, so any corpus change forces a re-check; the glossary defines every released reason code; no card-number-like digits or email addresses in any document (handbook H-18); malformed handbook/glossary sections are rejected; golden-set validation (wrong corpus, unknown document, both or neither label fields, duplicate IDs); recall@k (capped at k), hit@k, reciprocal rank, miss accounting, percentiles.
 - `backend/tests/integration/test_retrieval.py` (Postgres): corpus sync is idempotent and tracks edits and removals (the generated `tsvector` follows the text); search as the app role: `and` needs every term, `or` ranks partial matches; stop-word-only queries return nothing; the app role cannot insert, update or delete documents.

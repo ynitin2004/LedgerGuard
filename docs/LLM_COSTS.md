@@ -13,7 +13,8 @@ Numbers below come from the `llm_usage` table (`python -m apps.worker llm-spend`
 | M5 (analyst API, webhooks) | $0.000000 | $0.005165 | $1.994835 |
 | M6 (failure matrix, observability, scaling) | $0.000000 | $0.005165 | $1.994835 |
 | M7 (corpus, tsvector baseline, golden set) | $0.000000 | $0.005165 | $1.994835 |
-| **M8 (retrieval, faithfulness eval)** | **$0.038507** | **$0.043673** | **$1.956327** |
+| M8 (retrieval, faithfulness eval) | $0.038507 | $0.043673 | $1.956327 |
+| **M8.1 (faithfulness tuning + final v2 run)** | **$0.139410** | **$0.183083** | **$1.816917** |
 
 ## M4 calls (2026-12-03)
 | What | Model | Calls | Tokens in / out | Cost | How it was recorded |
@@ -36,7 +37,19 @@ User-approved cap: $0.15 for the phase, enforced by the ledger. `eval_faithfulne
 
 Embeddings and reranking are local (fastembed, ADR-042) and cost $0. CI uses the mock LLM.
 
-**Unit cost (inv-v3):** about 750–925 input and 210–350 output tokens per case → **≈ $0.0004–0.0006 per case**, so the remaining budget covers roughly 3,500–4,500 investigations.
+## M8.1 calls (2026-12-04)
+The user approved $0.30 for the phase (ADR-044). Each run had its own cap, enforced by the ledger: $0.15 for tuning and $0.10 for the final run. Before the first call I checked the judge's price on OpenAI's gpt-5.4-mini model page: $0.75 / $4.50 per 1M tokens.
+
+| What | Model | Calls | Tokens in / out | Cost | How it was recorded |
+|---|---|---|---|---|---|
+| Tuning on v1 dev: answers from chunks, prompt `rag-answer-v1` | gpt-5.4-nano | 30 | 24,883 / 4,646 | $0.010784 | exact |
+| Answers from parent documents, prompt `rag-answer-v2` (30 tuning + 60 final) | gpt-5.4-nano | 90 | 79,454 / 11,200 | $0.029891 | exact |
+| Judge, `rag-judge-v1` (60 tuning + 60 final) | gpt-5.4-mini | 120 | 63,937 / 11,285 | $0.098735 | exact |
+| **Total** | | 240 | 168,274 / 27,131 | **$0.139410** | |
+
+Spend on 2026-12-04 (M8 + M8.1) was $0.177917, under the $0.25 daily cap.
+
+**Unit cost (inv-v3):** about 750–925 input and 210–350 output tokens per case → **≈ $0.0004–0.0006 per case**, so the remaining budget covers roughly 3,000–4,500 investigations.
 
 ## How spend is kept low
 - Mock LLM by default (`LG_LLM_PROVIDER=mock`); the real provider is opt-in.

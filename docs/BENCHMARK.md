@@ -16,6 +16,99 @@ Every hot-path run reports **p50, p93, p97 and p99** (plus p90/p95/max), on ever
 
 ## Results
 
+### 2026-12-04: M8.1 retrieval optimisation (ADR-044), final run on Golden v2
+**Pipeline.** Frozen at `ad0bcd7`:
+- recursive chunks
+- title-weighted `tsvector`
+- dense bge-small
+- RRF
+- int8 MiniLM-L-6 rerank over 15 candidates
+- soft routing by document kind
+- 2 ONNX threads
+
+**Test set.** Golden v2 (60 questions written by a separate agent, sha256 `dcdc44c7…`) was evaluated twice: on frozen M8 and on this pipeline. All tuning used v1.
+
+**Latency setup.** Latency is measured through the retrieval service (`apps/rag_service`, compose profile `rag`, 4 CPUs), one request at a time over HTTP from a second container, after a warm-up (`scripts/bench_rag_service.py`).
+
+**Files.** All in `backend/evals/results/`:
+- `m8-on-v2.json`
+- `m81-final-v2.json`
+- `m81-final-service-v2-linux.json`
+- `m81-final-faithfulness-v2.json`
+- intervals: `m81-intervals.json` (`scripts/bootstrap_intervals.py`, 10,000 resamples over questions)
+
+| Golden v2, all 60 | Frozen M8 | 95 % interval | **M8.1** | 95 % interval | Target |
+|---|---|---|---|---|---|
+| recall@6 | 0.914 | 0.853–0.964 | **0.942** | 0.886–0.983 | ≥ 0.85 ✅ |
+| MRR | 0.901 | 0.831–0.958 | **0.930** | 0.869–0.981 | ≥ 0.93 ✅ (by 0.0002) |
+| hit@6 | 0.967 | 0.917–1.000 | 0.967 | 0.917–1.000 | ≥ 0.97 ❌ (58 of 60) |
+| Misses (vocabulary mismatch / other kind in top 6) | 12 (5 / 11) | | **8 (4 / 7)** | | |
+| Faithfulness, gpt-5.4-mini judge | not run | | **1.000** (143 claims) | 1.000–1.000 | ≥ 0.97 ✅ (judge not yet human-checked) |
+
+| Category, Golden v2 | Questions | Frozen M8: recall / hit / MRR | M8.1: recall / hit / MRR |
+|---|---|---|---|
+| Policy | 25 | 0.880 / 0.92 / 0.872 | 0.900 / 0.92 / 0.899 |
+| Definitions | 11 | 0.955 / 1.00 / 1.000 | 1.000 / 1.00 / 1.000 |
+| Past cases by pattern | 16 | 0.896 / 1.00 / 0.828 | 0.938 / 1.00 / 0.896 |
+| One specific case | 8 | 1.000 / 1.00 / 1.000 | 1.000 / 1.00 / 1.000 |
+
+**Latency, warm (ms).** The first row and the last two are 600 requests each; the thread scans are 120 each.
+
+| Run | p50 | p93 | p97 | **p99** | max |
+|---|---|---|---|---|---|
+| M8 as shipped, same container, in-process (v1) | 2,596 | 3,005 | 3,198 | **3,499** | 3,809 |
+| 1 ONNX thread, in-process (v1) | 591 | 672 | 684 | **690** | 698 |
+| 2 ONNX threads, in-process (v1) | 354 | 392 | 405 | **429** | 451 |
+| 4 ONNX threads, in-process (v1) | 408 | 487 | 509 | **551** | 570 |
+| 2 threads + 15 candidates, fp32, in-process (v1) | 254 | 298 | 308 | **329** | 379 |
+| 2 threads + 15 candidates, int8, in-process (v1) | 133 | 155 | 163 | **173** | 193 |
+| **M8.1 service over HTTP (v2)** | **147** | **176** | **183** | **195** | 218 |
+| M8.1 service over HTTP (v1) | 139 | 164 | 175 | 192 | 216 |
+
+Server-side stage times, v2 service run, p50 / p99 (ms):
+- rerank 117.7 / 151.3
+- dense cosine 11.8 / 15.6
+- query embedding 8.9 / 13.5
+- Postgres lexical 7.4 / 15.9
+- routing 0.21 / 0.29
+- RRF 0.08 / 0.13
+
+Lexical-only search in the same container has p99 9.5 ms.
+
+**Cold start.** Measured with `scripts/rag_cold_start.sh` (`m81-service-cold-start-linux.json`, 3 runs).
+- Loading the models and index inside the service took 850–875 ms.
+- From container start to healthy took 3.3 s. That is an upper bound, because it includes compose and the 2 s healthcheck interval.
+- For comparison, M8 as shipped took 6.2 s just to load its models in the same container.
+
+**How the changes were chosen.** All choices were made on v1, using the `m81-latency-*`, `m81-quality-*` and `m81-routing-grid/` files.
+1. **Profiling.**
+   - Inside a 4-CPU container, `os.cpu_count()` reports 28.
+   - ONNX Runtime therefore ran 28 threads per model, and the CPU quota throttled them.
+   - The stage timings showed jumps of about 100 ms in every stage, Postgres included.
+2. **Threads.**
+   - 2 threads was fastest (table above).
+   - Thread count does not change results.
+3. **Candidates and int8, within the quality guard.**
+   - 15 candidates kept every category.
+   - 12 candidates cost definitions 4.5 points; 10 cost 9.1.
+   - int8 at 20 candidates cost past-case MRR 3.1 points and was rejected.
+   - int8 at 15 candidates matched fp32 at 15 exactly.
+4. **Weighted titles.** v1 recall 0.853 → 0.867, MRR 0.939 → 0.942.
+5. **Routing.**
+   - Grid: threshold 0.7 / 0.8 / 0.9 × boost 1 / 2 / 4.
+   - Chose 0.8 / 2, the middle of the region with no category loss.
+   - v1 recall 0.881, MRR 0.958.
+6. **Faithfulness on v1 dev, same mini judge.**
+
+   | Context and prompt | Faithfulness | 95 % interval | Claims | Answers fully supported |
+   |---|---|---|---|---|
+   | Chunks + M8 prompt | 0.901 | 0.830–0.962 | 81 | 0.767 |
+   | Parent documents + extractive prompt | 0.986 | 0.956–1.000 | 72 | 0.967 |
+
+**Still open.**
+- hit@6 is unchanged at 58 of 60; both misses are policy questions.
+- A perfect judge score is a reason to check by hand, not a result on its own. The 40-claim review sheet is in `backend/evals/human_review/`. Score it with `scripts/sample_claims_for_review.py score` once it is labelled.
+
 ### 2026-12-04: M8 retrieval (chunkers × retrievers, rerank, faithfulness; ADR-041)
 `scripts/eval_rag.py --out evals/results/m8-matrix.json` (3 latency samples per question, 180 per configuration), same host as M7 with the compose stack running. Same corpus 1.0 (SHA-256 `2cadd6e2…`) and golden set v1 (`479d126e…`) as M7. Chunks per chunker: none 350, fixed 515, recursive 368, semantic 984. Every configuration retrieves 30 chunks, which are rolled up to documents (best chunk wins) and scored with M7's recall@6. Models: `BAAI/bge-small-en-v1.5` embeddings and the `Xenova/ms-marco-MiniLM-L-6-v2` cross-encoder (fastembed, CPU, ADR-042). Dev = odd question IDs, held-out = even IDs; the selection rule (best dev recall@6, then MRR) was fixed in ADR-041 before the run.
 
