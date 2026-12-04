@@ -54,7 +54,7 @@ By question group, all 60 (recall@6):
 
 Reading it:
 - **Selected: recursive/hybrid_rerank.** Held-out recall@6 is 0.817 vs 0.772 for M7 (**+4.5 points**), all 60 is 0.853 vs 0.800, and MRR is 0.936 vs 0.812.
-- **The cross-encoder is what moves the numbers**, +6 to 9 points over hybrid for every chunker. Dense alone is roughly equal to lexical, and RRF hybrid adds a little.
+- **The cross-encoder is what moves the numbers**, rerank adds +3.3 (semantic) to +8.4 (fixed) points over hybrid on all 60 (none +7.5, recursive +6.4). Dense alone is roughly equal to lexical, and RRF hybrid adds a little.
 - **Chunking matters little here** (65 words per document on average). Semantic chunking makes 984 small chunks and is the weakest lexically.
 - **Lexical over chunks (0.764) is below M7's 0.800** because chunk text has no separately weighted title field. The header ("Handbook: <title>.") only partly makes up for it.
 - **Latency cost:** rerank runs at p50 742 / p93 856 / p97 878 / p99 922 ms, against 6.7 / 17.4 / 20.6 / 48.3 ms for lexical. That's acceptable for analyst questions, which are never on the payment path. Investigations use lexical retrieval (ADR-043).
