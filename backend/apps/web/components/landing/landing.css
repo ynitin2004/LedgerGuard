@@ -1,0 +1,464 @@
+/*
+ * Landing-page motion (app/page.tsx only). Rules for every effect here:
+ *  - the un-animated state is the final, readable state (no JS, reduced motion, old browsers);
+ *  - only transform, opacity and filter animate (offset-distance for the hero packets);
+ *  - loops pause off-screen via [data-inview="false"] (components/landing/in-view.tsx);
+ *  - everything that moves sits inside (prefers-reduced-motion: no-preference).
+ */
+
+.landing {
+  --lp-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* ---------- hero headline: word by word, blur to sharp, grey to ink ------------------ */
+
+.lp-word {
+  display: inline-grid;
+}
+.lp-word > * {
+  grid-area: 1 / 1;
+}
+.lp-word-ghost {
+  color: var(--color-lp-ghost);
+  opacity: 0;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lp-word {
+    animation: lp-word-in 600ms var(--lp-ease) both;
+    animation-delay: calc(60ms + var(--i) * 75ms);
+  }
+  .lp-word-ink,
+  .lp-word-ghost {
+    animation-duration: 520ms;
+    animation-timing-function: var(--lp-ease);
+    animation-fill-mode: both;
+    animation-delay: calc(420ms + var(--i) * 75ms);
+  }
+  .lp-word-ink {
+    animation-name: lp-fade-in;
+  }
+  .lp-word-ghost {
+    animation-name: lp-fade-out;
+  }
+}
+
+@keyframes lp-word-in {
+  from {
+    opacity: 0;
+    filter: blur(12px);
+    transform: translate3d(0, 0.14em, 0);
+  }
+}
+@keyframes lp-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes lp-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---------- hero tracks: packets in verdict colours ---------------------------------- */
+
+.lp-packet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  offset-anchor: center;
+  offset-rotate: 0deg;
+  offset-distance: var(--at);
+}
+.lp-packet-wide {
+  width: 24px;
+  offset-rotate: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lp-packet {
+    animation: lp-packet var(--dur) linear var(--delay) infinite;
+  }
+  [data-motion-paused] .lp-packet,
+  .lp-tracks[data-inview="false"] .lp-packet {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes lp-packet {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  6%,
+  94% {
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+/* ---------- hero decision stream ------------------------------------------------------ */
+
+@media (prefers-reduced-motion: no-preference) {
+  .lp-stream-row {
+    animation: lp-stream-row 420ms var(--lp-ease) both;
+  }
+  .lp-stream-chip {
+    animation: lp-stream-chip 320ms var(--lp-ease) both;
+  }
+  .lp-stream-badge {
+    animation: lp-stream-badge 360ms var(--lp-ease) 380ms both;
+  }
+  .lp-stream-detail {
+    animation: lp-fade-in 320ms var(--lp-ease) both;
+  }
+}
+
+@keyframes lp-stream-row {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+@keyframes lp-stream-chip {
+  from {
+    opacity: 0;
+    transform: translate3d(-6px, 0, 0);
+  }
+}
+@keyframes lp-stream-badge {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+/* ---------- built-on marquee ---------------------------------------------------------- */
+
+.lp-marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lp-marquee-track {
+    animation: lp-marquee 48s linear infinite;
+  }
+  .lp-marquee:hover .lp-marquee-track,
+  [data-motion-paused] .lp-marquee-track,
+  .lp-marquee[data-inview="false"] .lp-marquee-track {
+    animation-play-state: paused;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-marquee {
+    mask-image: none;
+  }
+  .lp-marquee-track {
+    width: auto;
+  }
+  .lp-marquee-dup {
+    display: none;
+  }
+  .lp-marquee-list {
+    flex-shrink: 1;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 0.75rem 2rem;
+    padding-right: 0;
+  }
+}
+
+@keyframes lp-marquee {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* ---------- isometric atomic write ---------------------------------------------------- */
+
+.lp-atomic-packet {
+  transform: translate3d(160px, -80px, 0);
+}
+
+@media (max-width: 639px) {
+  /* scale doesn't shrink the layout box, so size and clip the figure to the scaled stage */
+  .lp-atomic {
+    width: calc(470px * 0.72);
+    height: calc(450px * 0.72);
+    overflow: clip;
+  }
+  .lp-atomic-stage {
+    scale: 0.72;
+    transform-origin: 0 0;
+  }
+}
+
+@keyframes lp-slab-drop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -150px, 0);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes lp-frame-in {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+@keyframes lp-packet-out {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(160px, -80px, 0);
+  }
+}
+
+/* Scroll-driven where the browser has view timelines. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .lp-atomic-stage {
+      view-timeline: --lp-atomic block;
+    }
+    .lp-slab,
+    .lp-atomic-frame,
+    .lp-atomic-line,
+    .lp-atomic-packet {
+      animation-timeline: --lp-atomic;
+      animation-fill-mode: both;
+      animation-duration: auto;
+    }
+    .lp-slab {
+      animation-name: lp-slab-drop;
+      animation-timing-function: var(--lp-ease);
+    }
+    .lp-slab[data-d="0"] {
+      animation-range: cover 8% cover 24%;
+    }
+    .lp-slab[data-d="1"] {
+      animation-range: cover 12% cover 28%;
+    }
+    .lp-slab[data-d="2"] {
+      animation-range: cover 16% cover 32%;
+    }
+    .lp-slab[data-d="3"] {
+      animation-range: cover 20% cover 36%;
+    }
+    .lp-atomic-frame {
+      animation-name: lp-frame-in;
+      animation-timing-function: var(--lp-ease);
+      animation-range: cover 34% cover 42%;
+    }
+    .lp-atomic-line {
+      animation-name: lp-fade-in;
+      animation-timing-function: linear;
+      animation-range: cover 40% cover 45%;
+    }
+    .lp-atomic-packet {
+      animation-name: lp-packet-out;
+      animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1);
+      animation-range: cover 42% cover 56%;
+    }
+  }
+}
+
+/* Elsewhere: the same sequence on a timer once the stage is on screen. */
+@supports not (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .lp-slab,
+    .lp-atomic-frame,
+    .lp-atomic-line {
+      transition:
+        opacity 500ms var(--lp-ease),
+        transform 700ms var(--lp-ease);
+    }
+    .lp-atomic-packet {
+      transition:
+        opacity 300ms var(--lp-ease) 1100ms,
+        transform 900ms cubic-bezier(0.77, 0, 0.175, 1) 1100ms;
+    }
+    .lp-slab[data-d="1"] {
+      transition-delay: 110ms;
+    }
+    .lp-slab[data-d="2"] {
+      transition-delay: 220ms;
+    }
+    .lp-slab[data-d="3"] {
+      transition-delay: 330ms;
+    }
+    .lp-atomic-frame {
+      transition-delay: 700ms;
+    }
+    .lp-atomic-line {
+      transition-delay: 1000ms;
+    }
+    .lp-atomic-stage[data-inview="false"] .lp-slab {
+      opacity: 0;
+      transform: translate3d(0, -150px, 0);
+      transition-delay: 0s;
+    }
+    .lp-atomic-stage[data-inview="false"] :is(.lp-atomic-frame, .lp-atomic-line) {
+      opacity: 0;
+      transition-delay: 0s;
+    }
+    .lp-atomic-stage[data-inview="false"] .lp-atomic-packet {
+      opacity: 0;
+      transform: none;
+      transition-delay: 0s;
+    }
+  }
+}
+
+/* ---------- product frames: tilted, flattening as they arrive; pointer parallax ------- */
+
+.lp-hover-tilt {
+  perspective: 1400px;
+}
+.lp-hover-target {
+  transform-style: preserve-3d;
+  transition: transform 700ms var(--lp-ease);
+}
+.lp-tilt {
+  transform-origin: 50% 0;
+}
+
+@keyframes lp-tilt {
+  from {
+    transform: rotateX(16deg) translate3d(0, 48px, 0) scale(0.96);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .lp-tilt {
+      animation: lp-tilt var(--lp-ease) both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 42%;
+    }
+  }
+}
+@supports not (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .lp-tilt {
+      transition: transform 900ms var(--lp-ease);
+    }
+    [data-inview="false"] .lp-tilt {
+      transform: rotateX(16deg) translate3d(0, 48px, 0) scale(0.96);
+    }
+  }
+}
+
+/* ---------- pinned case story ---------------------------------------------------------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .lp-story .lp-part {
+    transition:
+      opacity 420ms var(--lp-ease),
+      transform 560ms var(--lp-ease),
+      filter 420ms var(--lp-ease);
+  }
+  .lp-story .lp-slot {
+    transition: opacity 240ms var(--lp-ease);
+  }
+  .lp-story[data-step="0"] :is([data-from="1"], [data-from="2"], [data-from="3"]) > .lp-part,
+  .lp-story[data-step="1"] :is([data-from="2"], [data-from="3"]) > .lp-part,
+  .lp-story[data-step="2"] [data-from="3"] > .lp-part {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+    filter: blur(4px);
+  }
+  .lp-story[data-step="0"] :is([data-from="1"], [data-from="2"], [data-from="3"]) > .lp-slot,
+  .lp-story[data-step="1"] :is([data-from="2"], [data-from="3"]) > .lp-slot,
+  .lp-story[data-step="2"] [data-from="3"] > .lp-slot {
+    opacity: 1;
+  }
+
+  /* Signals stack in and the score fills once the case is on screen. */
+  .lp-sig {
+    transition:
+      opacity 420ms var(--lp-ease),
+      transform 560ms var(--lp-ease);
+    transition-delay: calc(var(--i) * 110ms);
+  }
+  .lp-fill {
+    transition: transform 900ms var(--lp-ease) 380ms;
+  }
+  [data-inview="false"] .lp-sig {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.98);
+    transition-delay: 0s;
+  }
+  [data-inview="false"] .lp-fill {
+    transform: scaleX(0) !important;
+    transition-delay: 0s;
+  }
+}
+
+/* Slots show only while their part is still to come. */
+.lp-slot {
+  opacity: 0;
+}
+
+/*
+ * The steps: a paper card fades in under the active one and its number turns ink. Text never
+ * dims, so every step keeps full contrast (and reads the same without JS).
+ */
+.lp-step {
+  position: relative;
+}
+.lp-step::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-lp-paper);
+  box-shadow:
+    0 0 0 1px var(--color-lp-rule),
+    0 18px 36px -28px rgb(13 25 31 / 0.35);
+}
+.lp-step > * {
+  position: relative;
+}
+.lp-step-num {
+  background: var(--color-lp-ink);
+  color: #fff;
+}
+
+@media (min-width: 1024px) {
+  .lp-step::before {
+    opacity: 0;
+    transition: opacity 320ms var(--lp-ease);
+  }
+  .lp-step[data-active="true"]::before {
+    opacity: 1;
+  }
+  .lp-step[data-active="false"] .lp-step-num {
+    background: transparent;
+    color: var(--color-lp-quiet);
+    box-shadow: inset 0 0 0 1px var(--color-lp-ghost);
+  }
+}

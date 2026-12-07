@@ -14,7 +14,10 @@ Numbers below come from the `llm_usage` table (`python -m apps.worker llm-spend`
 | M6 (failure matrix, observability, scaling) | $0.000000 | $0.005165 | $1.994835 |
 | M7 (corpus, tsvector baseline, golden set) | $0.000000 | $0.005165 | $1.994835 |
 | M8 (retrieval, faithfulness eval) | $0.038507 | $0.043673 | $1.956327 |
-| **M8.1 (faithfulness tuning + final v2 run)** | **$0.139410** | **$0.183083** | **$1.816917** |
+| M8.1 (faithfulness tuning + final v2 run) | $0.139410 | $0.183083 | $1.816917 |
+| **M9 (analyst dashboard; mock LLM)** | **$0.000000** | **$0.183083** | **$1.816917** |
+
+The milestones planned after M9 ([ROADMAP.md](ROADMAP.md)) expect $0 of LLM spend. Any paid run is announced with an estimate first, as before.
 
 ## M4 calls (2026-12-03)
 | What | Model | Calls | Tokens in / out | Cost | How it was recorded |

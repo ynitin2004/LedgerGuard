@@ -3,13 +3,14 @@
 @import "shadcn/tailwind.css";
 
 /*
- * LedgerGuard analyst console: design tokens.
+ * LedgerGuard risk-operations console: design tokens (dark, one theme).
  *
- * Palette: a cool mineral canvas with slate ink and one "ledger teal" accent for
- * interaction. Decision colours are reserved for what the engine decided (declined,
- * review, approved) and never reused as decoration. The AI summary has its own muted
- * indigo, so advisory content can't be mistaken for an authoritative decision.
- * Light mode only for M9.
+ * Palette: graphite surfaces stepped by lightness (canvas < surface < raised), slate-blue
+ * hairlines, and one sharp "ledger cyan" accent reserved for interaction (links, focus,
+ * primary buttons, the active nav item). Decision colours mean only what the engine decided
+ * (declined, review, approved) and are never decoration. The AI summary keeps its own
+ * lilac "advisory" family so it can't be mistaken for an authoritative decision.
+ * Every text colour below is >= 4.5:1 on the surface it sits on (ratios noted).
  */
 
 @custom-variant dark (&:is(.dark *));
@@ -69,6 +70,14 @@
   --color-advisory: var(--advisory);
   --color-advisory-soft: var(--advisory-soft);
   --color-highlight: var(--highlight);
+  --color-surface-raised: var(--surface-raised);
+  --color-approve-solid: var(--approve-solid);
+  --color-decline-solid: var(--decline-solid);
+  --color-chart-approve: var(--chart-approve);
+  --color-chart-review: var(--chart-review);
+  --color-chart-decline: var(--chart-decline);
+  --color-chart-neutral: var(--chart-neutral);
+  --color-grid: var(--grid);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -83,45 +92,60 @@
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* Base */
-  --background: #f3f5f6; /* canvas */
-  --surface: #ffffff; /* panels, tables */
-  --foreground: #18232d; /* slate ink, 14.9:1 on white */
-  --muted-foreground: #56636f; /* 6.0:1 on white, 5.5:1 on canvas */
-  --border: #d8dee2; /* hairline rules */
-  --rule-strong: #b7c1c8;
-  --input: #c3ccd2;
+  /* Base: three graphite steps, so depth reads without shadows. */
+  --background: #0c1014; /* canvas */
+  --surface: #12181d; /* panels, tables */
+  --surface-raised: #182027; /* popovers, dialogs, hovered rows */
+  --foreground: #e4e9ed; /* 14.6:1 on surface */
+  --muted-foreground: #92a0ab; /* 6.7:1 on surface, 7.1:1 on canvas */
+  --border: #252f37; /* hairline rules */
+  --rule-strong: #3a4752;
+  --input: #34414b;
+  --grid: #222b33; /* chart gridlines: one step off the surface */
 
-  /* Interaction accent: ledger teal (7.4:1 on white) */
-  --primary: #0b5e6b;
-  --primary-foreground: #ffffff;
-  --ring: #0b5e6b;
-  --highlight: #fff3c4; /* :target flash on cited evidence */
+  /* Interaction accent: ledger cyan (8.6:1 on surface; dark ink on it 9.1:1) */
+  --primary: #3cc4d6;
+  --primary-foreground: #071216;
+  --ring: #3cc4d6;
+  --highlight: #3b3415; /* :target flash on cited evidence */
 
-  /* Engine decisions (text colours all >= 5.9:1 on their soft background) */
-  --decline: #a1262d;
-  --decline-soft: #fbeceb;
-  --review: #7f5200;
-  --review-soft: #fbf1dc;
-  --approve: #2b6a3d;
-  --approve-soft: #e8f3eb;
+  /* Engine decisions: text colours, all >= 7.5:1 on their soft background */
+  --decline: #ff8a80;
+  --decline-soft: #2b1517;
+  --review: #f0b54d;
+  --review-soft: #2a2111;
+  --approve: #5fd08e;
+  --approve-soft: #10261a;
+  /* Filled override buttons: white text 6.5:1 / 5.4:1 */
+  --decline-solid: #b3262e;
+  --approve-solid: #1d7a43;
+
+  /*
+   * Chart marks (dataviz validator, dark, surface #12181d: lightness band, chroma, normal-
+   * vision floor pass; CVD 7.6 is in the floor band, so every chart also has a legend,
+   * 2px gaps and a table view). Marks only: text never wears these.
+   */
+  --chart-approve: #279a64;
+  --chart-review: #c8921f;
+  --chart-decline: #e5484d;
+  --chart-neutral: #5f7a8f;
 
   /* Advisory AI content */
-  --advisory: #4f4386;
-  --advisory-soft: #f2f0fa;
+  --advisory: #b5a8ff; /* 8.1:1 on its soft background */
+  --advisory-soft: #1b1a33;
 
   /* shadcn roles mapped onto the palette */
   --card: var(--surface);
   --card-foreground: var(--foreground);
-  --popover: var(--surface);
+  --popover: var(--surface-raised);
   --popover-foreground: var(--foreground);
-  --secondary: #e7ecef;
+  --secondary: #1c252c;
   --secondary-foreground: var(--foreground);
-  --muted: #eaeef0;
-  --accent: #e2eef0;
-  --accent-foreground: #0b4b56;
+  --muted: #1a2229;
+  --accent: #12303a;
+  --accent-foreground: #8fe3ee; /* 9.5:1 on accent */
   --destructive: var(--decline);
 
   --radius: 0.375rem;
@@ -225,5 +249,106 @@
   .evidence-anchor:target {
     animation: none;
     background-color: var(--highlight);
+  }
+}
+
+/*
+ * Public landing page (app/page.tsx), light. Its own token scope (lp-*), so the console's
+ * dark tokens stay untouched and dark bands inside the landing can still use them.
+ *   canvas #f3f6f7 / wash #dfe9ec / paper #ffffff / mat #e6edef
+ *   ink #0d191f (16.9:1 on canvas) / body #3f4d55 (8.6:1) / secondary #5e6d75 (5.0:1)
+ *   ghost #7c8b92 (3.3:1, display sizes only) / rule #d9e1e4 / teal #0b7a88 (4.9:1)
+ */
+@theme {
+  --color-lp-canvas: #f3f6f7;
+  --color-lp-wash: #dfe9ec;
+  --color-lp-paper: #ffffff;
+  --color-lp-mat: #e6edef;
+  --color-lp-ink: #0d191f;
+  --color-lp-body: #3f4d55;
+  --color-lp-quiet: #5e6d75;
+  --color-lp-ghost: #7c8b92;
+  --color-lp-rule: #d9e1e4;
+  --color-lp-teal: #0b7a88;
+  --color-lp-night: #0c1014;
+}
+
+body:has(> .landing) {
+  background-color: var(--color-lp-canvas);
+}
+
+.landing {
+  color-scheme: light;
+  --ring: var(--color-lp-teal);
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  color: var(--color-lp-ink);
+  background: var(--color-lp-canvas);
+  font-feature-settings: "ss01";
+}
+
+/* Dark bands inside the landing go back to the console's dark scope. */
+.landing .lp-dark {
+  color-scheme: dark;
+  --ring: #3cc4d6;
+  background: var(--color-lp-night);
+  color: var(--foreground);
+}
+
+.landing ::selection {
+  background: color-mix(in oklch, var(--color-lp-teal) 18%, transparent);
+}
+
+/* One soft wash behind the hero, like light through frosted glass: two radial fields. */
+.lp-hero-wash {
+  background:
+    radial-gradient(60rem 36rem at 85% -10%, var(--color-lp-wash), transparent 70%),
+    radial-gradient(40rem 30rem at -10% 30%, #e9eef3, transparent 70%),
+    var(--color-lp-canvas);
+}
+
+/* Product frames: the console's own dark canvas, a hairline and one soft, low shadow. */
+.lp-frame {
+  background: var(--color-lp-night);
+  border: 1px solid rgb(13 25 31 / 0.14);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.06) inset,
+    0 30px 60px -30px rgb(13 25 31 / 0.35),
+    0 12px 24px -16px rgb(13 25 31 / 0.25);
+}
+
+/* The hero frame arrives once, a little after the headline (the page's one entrance). */
+.lp-rise {
+  animation: lp-rise 900ms var(--ease-out) 120ms both;
+}
+@keyframes lp-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+}
+
+/* Frames and cards fade up as they scroll into view; no JS, only where supported. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .lp-reveal {
+      animation: lp-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+}
+@keyframes lp-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-rise,
+  .lp-reveal {
+    animation: none;
   }
 }

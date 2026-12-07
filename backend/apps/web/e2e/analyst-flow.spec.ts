@@ -26,7 +26,8 @@ async function signIn(page: Page, login: Login) {
   await page.getByLabel("Email").fill(login.email);
   await page.getByLabel("Password").fill(login.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/cases/);
+  // Post-login landing is the overview; the flow then opens the queue explicitly.
+  await expect(page).toHaveURL(/\/overview/);
 }
 
 /** The first case in the queue that is still open for decisions. */

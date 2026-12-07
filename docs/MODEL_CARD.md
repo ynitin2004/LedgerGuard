@@ -46,7 +46,11 @@ Rule hits on the test set: AMOUNT_ZSCORE 248, NEW_MERCHANT 202, CATEGORY_SHIFT 1
 - Synthetic patterns are cleaner than real fraud, so expect optimistic metrics. No concept drift and no adversarial adaptation.
 - **Calibration is not measured yet** (no Brier score). Probabilities come from an unweighted LR on 0.35% positives, so they are small; the policy compensates with rule weights.
 - Amount features are per currency but thresholds assume 2-decimal currencies (no FX; out of MVP scope).
-- Retraining and the chargeback feedback loop are out of MVP scope.
+- **The split is by time only.** The same customers appear in training and test, so the test measures new payments from known customers, not new customers. A customer-disjoint split is planned (M12).
+- **Labels are perfect and immediate.** Every incident payment is labelled by the generator at once. Real labels arrive weeks later through chargebacks and are incomplete; that is not modelled until M13.
+- **The features were designed alongside the fraud patterns** they detect, which also makes these metrics optimistic.
+- No PR curve, cohort breakdown or threshold search yet; thresholds were set by hand (M12).
+- Retraining and the chargeback feedback loop were out of MVP scope; they are planned as M12 and M13 ([ROADMAP.md](ROADMAP.md)). A challenger model is adopted only under ADR-005 and runs in shadow first (ADR-048).
 
 ## Reproduce
 ```bash
@@ -57,4 +61,4 @@ make register-model           # register backend/models/lr-v1.json and activate 
 Training is deterministic: the same seed and locked dependency versions give the same coefficients and metrics. Only `training.trained_at` changes. A changed artifact must ship as a new version (`v2`): versions are immutable in the registry.
 
 ## Versioning
-`policy_version = rules@x.y+model@vN+thresholds@z` is stored on every decision. Replaying a stored feature snapshot with the same versions reproduces the decision. `backend/scripts/verify_decisions.py` replayed all 143,464 decisions made during the M2 benchmark with **0 mismatches**.
+`policy_version = rules@x.y+model@vN+thresholds@z` is stored on every decision. Replaying a stored feature snapshot with the same versions reproduces the decision. `backend/scripts/verify_decisions.py` replayed all 143,464 decisions made during the M2 benchmark with **0 mismatches**. That run predates analyst overrides (M5): the script does not yet skip override rows, so it reports them as mismatches (open defect, TASKS.md M9.1), and it has not been re-run on the current database.

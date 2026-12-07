@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Sign in" };
 /** Reads ?next= (a runtime value) inside Suspense; the action re-validates it server-side. */
 async function LoginFormWithNext({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
   const sp = await searchParams;
-  const next = typeof sp.next === "string" ? sp.next : "/cases";
+  const next = typeof sp.next === "string" ? sp.next : "/overview";
   return <LoginForm next={next} />;
 }
 

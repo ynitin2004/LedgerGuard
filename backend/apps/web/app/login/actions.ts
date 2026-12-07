@@ -12,7 +12,7 @@ export interface LoginState {
 /** Only same-site relative paths: never an open redirect ("//evil.com", "/\\evil"). */
 function safeNext(value: FormDataEntryValue | null): string {
   const next = typeof value === "string" ? value : "";
-  return /^\/(?![/\\])/.test(next) ? next : "/cases";
+  return /^\/(?![/\\])/.test(next) ? next : "/overview";
 }
 
 export async function login(_prev: LoginState, formData: FormData): Promise<LoginState> {

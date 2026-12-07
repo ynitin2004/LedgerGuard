@@ -21,6 +21,38 @@ Source of truth for scope: *LedgerGuard AI — Final Project Plan v2* (supersede
 | 014 | Supabase Auth JWT roles for analysts | M5 (decided) |
 | 015 | Package layout and app factory | M0 |
 | 016 | Repository location | M0 |
+| 017 | Two database roles: schema owner and least-privilege runtime role | M1 |
+| 018 | API error and idempotency details | M1 |
+| 019 | Tooling pins forced by the primary dev PC | M1 |
+| 020 | Rules as data, model as JSON, everything versioned | M2 |
+| 021 | Model training runs where numpy can load | M2 |
+| 022 | Benchmark the API in a Linux container | M2 |
+| 023 | Redis velocity windows with a Postgres fallback | M2 |
+| 024 | In-process cache for API-key lookups | M2 |
+| 025 | Rate limiting: fixed one-second window per client, fail-open | M2 |
+| 026 | Connection pooling with PgBouncer (accepted) | M6 |
+| 027 | Time partitioning (deferred; retention instead) | M6 |
+| 028 | Read replicas (deferred) | M6 |
+| 029 | Autoscaling signals and Kafka partitions (accepted) | M6 |
+| 030 | Single region, single primary; sharding out of scope | M6 |
+| 031 | Velocity windows: API fast-path write + feature-updater as the reliable writer | M3 |
+| 032 | Event pipeline design (outbox, publisher, consumers, retry, DLQ) | M3 |
+| 033 | Run the complete test suite in Linux from the Windows dev PC | M3 |
+| 034 | All backend code under `backend/` | M4 |
+| 035 | LLM provider and the $2 project budget | M4 |
+| 036 | Investigation design: evidence contract, two steps, no authority | M4 |
+| 037 | Webhooks: derived secrets, SSRF guard, fixed retry schedule | M5 |
+| 038 | Analyst access: Supabase JWT, tenant scoping, state machine, overrides as rows | M5 |
+| 039 | Observability and resilience changes from M6 measurements | M6 |
+| 040 | Is pgvector justified? Decision rule fixed before measuring | M7 |
+| 041 | M8 retrieval pipeline: settings and selection rule fixed before measuring | M8 |
+| 042 | Local fastembed models instead of AgentRouter embeddings | M8 |
+| 043 | Policy excerpts in investigations: lexical retrieval at case-open time | M8 |
+| 044 | M8.1 retrieval optimisation: targets, evaluation rules and design | M8.1 |
+| 045 | M9 analyst dashboard: Next.js server-side BFF, hosted Supabase Auth for login only | M9 |
+| 046 | Roadmap after plan v2: milestones 9.1 and 11–15, M10 last | post-M9 |
+| 047 | Entity relationships in Postgres; no graph database without a measured limit | M11 (decided) |
+| 048 | Challenger models: offline and shadow only until ADR-005 is met | M12 (decided) |
 
 ---
 
@@ -405,3 +437,39 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 - Dev tokens minted with `scripts/mint_dev_jwt.py` (HS256) stop working against an API that has `LG_SUPABASE_JWKS_URL` set, because the JWKS check takes precedence. Unset it to go back to dev tokens. The Python tests are unaffected, since they build settings without `.env`.
 - Supabase's public sign-up should be **disabled** in the project (Dashboard → Authentication → Sign In / Providers). A self-registered user would get no role, so the API would refuse them anyway, but the account shouldn't exist at all.
 - **Environment note.** The investigator consumer was 749,130 events behind, all synthetic M6 load-test traffic. With the user's approval, its Redpanda offsets were moved to the first M9 demo payment (`rpk group seek … --to <ms>`). Nothing was deleted: the old payments and decisions are still in Postgres, they just never get cases.
+
+## ADR-046 Roadmap after plan v2: milestones 9.1 and 11–15, M10 last
+**Status:** Accepted 2026-12-07. This is the written proposal that CLAUDE.md requires before work outside *Final Project Plan v2*; the user approved it in chat.
+
+**Context.** Plan v2 ends at M10 (deploy). An external review of the repository ("Gap Assessment & Redesign Roadmap", 2026-12-07) proposed eight weeks of further work: evidence hygiene, fraud signals, model evaluation and governance, outcome feedback, a richer analyst console, reliability and deployment. The review was a static read; it ran nothing. Each of its points was checked against the code and the docs, and the result is [ROADMAP.md](ROADMAP.md). The check also found three defects and that several docs were behind the code.
+
+**Decision.**
+- **New milestones, in this order:** M9.1 evidence hygiene and fixes → M11 fraud signals → M12 ML evaluation and governance → M13 outcomes feedback → M14 analyst console v2 → M15 reliability → M10 deploy.
+- **M10 keeps its number, scope and EC2 target** (user decision 2026-12-07) and moves to the end, so the public demo shows the finished system.
+- **Targets.** Plan v2 has no acceptance criteria for these milestones. Each gets provisional targets fixed before its work starts (TASKS.md), following M8.1 (ADR-044). Each milestone's design is agreed in chat and recorded as an ADR before code.
+- **Not built** without a measured reason and a new ADR: Kubernetes; a split of the monolith into services (ADR-001); a graph database (ADR-047); a replacement of the retrieval stack (ADR-040 to ADR-044); an LLM in the decision path; real card data; a map view.
+- **Cost.** No new paid service. LLM spend stays inside the $2 cap (ADR-035). EC2 in M10 is the only planned cost.
+- **Claims.** All data stays synthetic. No document compares these results with a production fraud system.
+
+**Consequences.**
+- The one-milestone-at-a-time rule still holds; M9.1 is next and needs the user's go-ahead like any other.
+- The review's proposed new directories (`outcomes/`, an offline ML package, `risk/device_intelligence.py` and others) are not created in advance. Modules appear with the milestone that needs them (CLAUDE.md: no placeholder modules).
+- Items the review listed as missing but that already exist (artifact checksums, DLQ replay, reconciliation, failure drills, risk overview, rule and model visibility) are not redone.
+
+## ADR-047 Entity relationships in Postgres; no graph database without a measured limit
+**Status:** Accepted 2026-12-07 (direction only). The schema is designed and added to this ADR when M11 starts.
+
+**Context.** M11 adds device, IP, email and card-fingerprint identifiers and the links between them ("this device was used by 6 customers"). Analysts will see those links as a graph (DESIGN.md). A graph database is the obvious tool by name, but it would add a second store that must be kept consistent with Postgres, backed up, secured per tenant and run in CI.
+**Decision.** Links live in Postgres tables, scoped by tenant like every other table, with indexes on each identifier and recursive queries to a fixed depth. Link features for the hot path are counts read through an index, or from Redis with a Postgres fallback as in ADR-023. A graph database is considered only if a link query that the product needs cannot meet its latency target after indexing, with the measurement in BENCHMARK.md.
+**Consequences.** One system of record, one tenant-isolation mechanism, one migration history (ADR-004). Deep traversals (beyond two or three hops) will be slow or unavailable; the console's graph is limited to the depth the queries support.
+
+## ADR-048 Challenger models: offline and shadow only until ADR-005 is met
+**Status:** Accepted 2026-12-07 (direction only). Details are fixed when M12 starts.
+
+**Context.** The review proposes a LightGBM challenger. Two earlier decisions constrain it. ADR-005: gradient boosting is adopted only if it improves held-out PR-AUC by at least 0.05; `HistGradientBoostingClassifier` already failed that bar (0.5344 against 0.5358, MODEL_CARD.md). ADR-020 and ADR-021: the serving model is JSON scored in pure Python, with no numpy and no native library in the API image.
+**Decision.**
+- A challenger is trained and evaluated offline in the ML container, and its report is committed whatever the result.
+- A registered challenger may score live payments in shadow: its score is stored next to the decision and is never an input to it. Replay of the decision is unaffected.
+- Serving a tree model for real decisions needs its own ADR, covering how it is scored without native code in the API image (for example a JSON tree dump with a pure-Python scorer, parity-tested like the current model) and its effect on hot-path latency.
+- The comparison uses the evaluation fixed in M12 (customer-disjoint temporal split), decided before the challenger is trained.
+**Consequences.** "LightGBM did not beat the baseline" is an acceptable, publishable outcome. On data this simple the linear model may well stay; M11's link features are the more likely source of a real difference.

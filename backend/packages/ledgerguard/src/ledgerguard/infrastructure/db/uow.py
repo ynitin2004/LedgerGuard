@@ -19,6 +19,7 @@ from ledgerguard.infrastructure.db.repositories import (
     SqlLlmUsageRepository,
     SqlModelRegistryRepository,
     SqlOutboxRepository,
+    SqlOverviewRepository,
     SqlRiskDecisionRepository,
     SqlTransactionRepository,
     SqlWebhookRepository,
@@ -45,6 +46,7 @@ class SqlAlchemyUnitOfWork:
         self.webhooks = SqlWebhookRepository(self._session)
         self.documents = SqlDocumentRepository(self._session)
         self.chunks = SqlChunkRepository(self._session)
+        self.overview = SqlOverviewRepository(self._session)
 
     async def commit(self) -> None:
         await self._session.commit()

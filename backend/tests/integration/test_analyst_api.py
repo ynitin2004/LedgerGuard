@@ -243,3 +243,48 @@ def test_actions_follow_the_state_machine_and_are_all_audited(db: Database) -> N
         assert event[0][0]["actor_id"] == "ana"
 
     asyncio.run(scenario())
+
+
+def test_overview_is_tenant_scoped_and_risk_config_shows_the_served_engine(db: Database) -> None:
+    async def scenario() -> None:
+        mine, other = await new_client(db, "ov-mine"), await new_client(db, "ov-other")
+        async with api_client(db, **SETTINGS) as http:
+            await cases_for(db, http, mine, "cus_overview")
+            analyst = bearer("analyst", mine.client.tenant_id)
+            view = (await http.get("/v1/overview", headers=analyst)).json()
+            assert view["scope"] == "tenant"
+            assert sum(view["decisions"].values()) == 6  # every payment, engine decision
+            assert view["decisions"]["decline"] >= 1
+            assert view["decisions"]["review"] >= 1
+            assert (
+                sum(sum(h[d] for d in ("approve", "review", "decline")) for h in view["hourly"])
+                == 6
+            )
+            assert "HIGH_AMOUNT_ABS" in {r["code"] for r in view["top_reasons"]}
+            assert sum(view["cases_by_status"].values()) == 2
+            assert "llm" not in view  # spend is admin-only
+
+            stranger = bearer("analyst", other.client.tenant_id)
+            empty = (await http.get("/v1/overview", headers=stranger)).json()
+            assert sum(empty["decisions"].values()) == 0
+            assert empty["cases_by_status"] == {}
+
+            resp = await http.get("/v1/overview?hours=1", headers=bearer("admin", None))
+            assert resp.status_code == 200, resp.text
+            admin = resp.json()
+            assert admin["scope"] == "all_tenants"
+            assert admin["window_hours"] == 1
+            assert set(admin["llm"]) == {"spend_usd", "budget_usd"}
+            bad = await http.get("/v1/overview?hours=169", headers=analyst)
+            assert bad.status_code == 422
+
+            config = (await http.get("/v1/risk/config", headers=analyst)).json()
+            assert config["policy_version"].startswith("rules@")
+            assert (
+                config["thresholds"]["review_threshold"] < config["thresholds"]["decline_threshold"]
+            )
+            assert config["rules"]["rules"]
+            assert set(config["model"]["coefficients"])
+            assert (await http.get("/v1/risk/config")).status_code == 401
+
+    asyncio.run(scenario())

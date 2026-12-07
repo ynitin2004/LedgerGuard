@@ -1,7 +1,7 @@
 # Data Model
 
-> **Implemented:** `0001` baseline (M0). `0002` (M1): `api_clients`, `transactions`, `idempotency_records`, `audit_events` and the `ledgerguard_app` role with its grants. `0003` (M2): `risk_decisions`, `model_registry`, tenant-scoped history index. `0004` (M3): `outbox_events`, `consumer_inbox`. `0005` (M4): `investigation_cases`, `llm_usage`. `0006` (M5): `case_actions`, `webhook_endpoints`, `webhook_deliveries`, case status `escalated`, admin column grants.
-> Tables marked with a later milestone are **Planned**. They are listed so reviews can check migrations against the agreed design.
+> **Implemented:** `0001` baseline (M0). `0002` (M1): `api_clients`, `transactions`, `idempotency_records`, `audit_events` and the `ledgerguard_app` role with its grants. `0003` (M2): `risk_decisions`, `model_registry`, tenant-scoped history index. `0004` (M3): `outbox_events`, `consumer_inbox`. `0005` (M4): `investigation_cases`, `llm_usage`. `0006` (M5): `case_actions`, `webhook_endpoints`, `webhook_deliveries`, case status `escalated`, admin column grants. `0007` (M6): retention deletes for published outbox rows and inbox rows. `0008` (M7): `documents`. `0009` (M8): `chunks`. `0010` (M8.1): chunk titles in the lexical index.
+> The table list below is all implemented. Tables for M11 and M13 are under **Planned tables** at the end; they are not designed yet.
 
 ## Conventions
 - UUID primary keys (`gen_random_uuid()`, built into PG13+). `created_at timestamptz NOT NULL DEFAULT now()` everywhere.
@@ -15,7 +15,7 @@
 | Role | Used by | Privileges |
 |---|---|---|
 | schema owner (`POSTGRES_USER`, `LG_MIGRATION_DATABASE_URL`) | Alembic, `backend/scripts/create_api_client.py` | Everything (owns the tables) |
-| `ledgerguard_app` (`LG_DATABASE_URL`) | API, workers | `USAGE` on schema; `SELECT` alembic_version, api_clients, model_registry; `SELECT, INSERT` transactions, audit_events, risk_decisions; `SELECT, INSERT, UPDATE, DELETE` idempotency_records; `SELECT, INSERT, UPDATE` outbox_events (publisher marks rows); `SELECT, INSERT` consumer_inbox; `SELECT, INSERT, UPDATE` investigation_cases, llm_usage. No DDL |
+| `ledgerguard_app` (`LG_DATABASE_URL`) | API, workers | `USAGE` on schema; `SELECT` alembic_version, api_clients, model_registry; `SELECT, INSERT` transactions, audit_events, risk_decisions; `SELECT, INSERT, UPDATE, DELETE` idempotency_records; `SELECT, INSERT, UPDATE` outbox_events (publisher marks rows); `SELECT, INSERT` consumer_inbox; `SELECT, INSERT, UPDATE` investigation_cases, llm_usage. Later migrations add grants for `case_actions` (append-only), the webhook tables, column-level admin grants (0006), `DELETE` on published outbox rows and `consumer_inbox` for the janitor (0007), and `SELECT` only on `documents` and `chunks` (0008, 0009). The migrations are the exact list. No DDL |
 
 Each migration grants exactly what the code it ships needs; there are no default privileges. The migration creates the role `NOLOGIN` if it is missing. The login password is per environment (local: `infra/postgres/init/10-app-role.sh` on a new volume, or `make db-role` / `./scripts/dev.ps1 db-role` on an existing one).
 
@@ -26,7 +26,7 @@ Each migration grants exactly what the code it ships needs; there are no default
 4. `upgrade head`, `downgrade -1` and `upgrade head` must all succeed (the integration test runs a full round trip).
 5. Each revision runs in its own transaction (`transaction_per_migration=True`).
 
-## Planned tables
+## Tables
 | Table | Key columns | Milestone |
 |---|---|---|
 | `api_clients` | id, tenant_id, name, key_hash CHAR(64) UNIQUE (SHA-256), status CHECK (active/revoked) | **M1 ✅** |
@@ -44,7 +44,17 @@ Each migration grants exactly what the code it ships needs; there are no default
 | `webhook_deliveries` | id, endpoint_id FK, event_id, event_type, attempt, status CHECK (pending/sending/succeeded/failed/dead), payload jsonb, http_status, last_error, next_retry_at, lease_until, created_at; UNIQUE (endpoint_id, event_id, attempt); idx (status, next_retry_at) | **M5 ✅** |
 | `documents` | id, source_key **UNIQUE** (`handbook/H-04`, `glossary/velocity-5m`, `case-note/CN-0042`), kind CHECK (handbook/glossary/case_note), title, body, content_sha256, corpus_version, **tsv tsvector GENERATED** (title A, body B), created_at, updated_at; **GIN** idx (tsv). Written by the owner (`ingest_corpus.py`), app role SELECT only | **M7 ✅** |
 | `chunks` | **PK (chunker, chunk_id)** (`handbook/H-04#0`), source_key FK → documents.source_key **ON DELETE CASCADE**, kind, ordinal, **title** (the parent document's title, M8.1), text (header + piece), content_sha256, **tsv tsvector GENERATED** (english; title weight A, text weight B, migration 0010), embedding `real[]` (384-d, nullable: lexical-only ingest), embedding_model, created_at; **GIN** idx (tsv), idx (source_key). One row set per chunker (none/fixed/recursive/semantic). **No `vector` column**: ADR-040 found pgvector not justified, so dense search is exact cosine in memory. Written by the owner (`rag-ingest`), app role SELECT only (migration 0009) | **M8 ✅, title M8.1 ✅** |
-| `eval_runs` | Not created: eval history stays in committed JSON (`backend/evals/results/`) unless M9 needs it in the DB | — |
+| `eval_runs` | Not created: eval history stays in committed JSON (`backend/evals/results/`). M9 did not need it in the database | — |
+
+## Planned tables (ADR-046; shapes are fixed in each milestone's design)
+| Table or change | Purpose | Milestone |
+|---|---|---|
+| Identifier columns on `transactions` or an `entities` table (device, IP, email hash, card fingerprint), with an index per identifier, all scoped by `client_id` | Link features and related-entity queries in plain Postgres (ADR-047) | M11 |
+| Shadow score on or beside `risk_decisions` (append-only, never an input to the decision) | Challenger evaluation on live traffic (ADR-048) | M12 |
+| `outcomes` / `labels`: transaction, label, source (generator, chargeback, analyst), `occurred_at`, `available_at`; append-only | Delayed labels; training sets cut at a point in time | M13 |
+| Case due time; validated assignee | Queue SLA and assignment | M14, if agreed |
+
+Every new table needs an explicit GRANT for `ledgerguard_app` in its migration (ADR-017).
 
 ## Key invariants (enforced from M1)
 - One business transaction writes `transactions`, `risk_decisions`, `audit_events`, `outbox_events` and updates `idempotency_records` atomically.

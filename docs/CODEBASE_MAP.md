@@ -16,7 +16,7 @@ LedgerGuard/
 ├── backend/                      everything Python (one uv project: pyproject.toml, uv.lock)
 │   ├── apps/                     the two PROGRAMS (thin: wiring + HTTP/CLI only)
 │   │   ├── api/main.py           API entry: builds the FastAPI app, connects DB/Redis
-│   │   ├── api/routers/          HTTP endpoints: transactions, investigations, webhooks, admin, health
+│   │   ├── api/routers/          HTTP endpoints: transactions, investigations, overview (overview + risk config, M9), webhooks, admin, health
 │   │   ├── api/deps.py           auth (API key), rate limit, hands use cases to routes
 │   │   ├── api/problems.py       every error as RFC 9457 problem+json
 │   │   ├── rag_service/          internal retrieval service: models + index loaded once, POST /v1/retrieve (M8.1)
@@ -36,7 +36,8 @@ LedgerGuard/
 │   ├── migrations/               database schema history (Alembic)
 │   ├── rules/ policy/ models/    versioned risk assets (YAML rules, thresholds, model JSON)
 │   ├── corpus/                   retrieval corpus: handbook.md, glossary.md (case notes are generated)
-│   ├── evals/                    golden_v1.yaml (60 questions), baseline.json (CI gate) + results/ (eval reports, JSON)
+│   ├── evals/                    golden_v1.yaml (tuning), golden_v2.yaml (held out, spent in M8.1), baseline.json (CI gate),
+│   │                             human_review/ (40 claims waiting for labels) + results/ (eval reports, JSON)
 │   ├── scripts/                  admin tools: create client, seed data, train/register model, replay check,
 │   │                             ingest_corpus.py + eval_retrieval.py (M7), eval_rag.py + eval_faithfulness.py (M8),
 │   │                             bench_rag_service.py, bootstrap_intervals.py, sample_claims_for_review.py (M8.1), import_llm_ledger.py (carry the LLM ledger to a new machine),
@@ -48,7 +49,8 @@ LedgerGuard/
 ├── load/                         k6 suite (hot, mixed, soak) + committed benchmark results
 ├── scripts/                      dev.ps1 + Makefile task runners; chaos.py (failure drill),
 │                                 scale_test.py (replicas, PgBouncer), rag_cold_start.sh (M8.1)
-└── docs/                         architecture, decisions (ADRs), tasks, benchmarks, this map
+└── docs/                         architecture, decisions (ADRs), tasks, benchmarks, this map,
+                                  ROADMAP.md (what comes after M9), DESIGN.md (console direction)
 ```
 
 **Why "so many files":** the library is split by *job*, so each part can be tested on its own. `domain/`, `risk/` and `events/` never touch a database or network. That's what makes decisions replayable and the tests fast. `application/` holds the steps of each use case. `infrastructure/` is the only place that talks to Postgres, Redis or Kafka.
@@ -75,7 +77,8 @@ LedgerGuard/
 - **Errors:** always RFC 9457 problem+json with a `correlation_id`, so the UI can show one ID that support can trace through logs.
 - **Lists:** cursor pagination (`?cursor=&limit=`), which stays fast however deep you page.
 - **Updates:** pages render on request and revalidate after each action; there is no polling yet.
-- **Hosting:** local on 127.0.0.1:3001 for now (`next start`). The Vercel deploy was deferred to M10.
+- **Hosting:** local on 127.0.0.1:3001 for now (`next start`). The Vercel deploy was deferred by the user (2026-12-07); where the dashboard is hosted is decided with M10.
+- **Pages:** `/` public landing page, `/login`, `/overview`, `/cases`, `/cases/[id]`, `/rules`. Overview, Rules and the landing page were added in M9.1. The landing page's verified numbers live in `lib/landing-facts.ts`; the Overview's system-health panel reads Prometheus server-side (`lib/prometheus.ts`, `LG_PROMETHEUS_URL`). The planned layout changes are in [DESIGN.md](DESIGN.md).
 
 ## Where data lives
 | Data | Where |

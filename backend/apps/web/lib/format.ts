@@ -173,3 +173,41 @@ export function formatValue(value: unknown): string {
   if (typeof value === "string") return value;
   return JSON.stringify(value);
 }
+
+const integer = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
+const compact = new Intl.NumberFormat(LOCALE, { notation: "compact", maximumFractionDigits: 1 });
+
+/** "1,284". */
+export function formatCount(n: number): string {
+  return integer.format(n);
+}
+
+/** Axis ticks: in full under 10,000, compact above ("12K"). */
+export function formatTick(n: number): string {
+  return Math.abs(n) < 10_000 ? integer.format(n) : compact.format(n);
+}
+
+/** Share of a whole as "17.9%"; "—" when the whole is zero. */
+export function formatShare(part: number, whole: number): string {
+  if (whole <= 0) return "—";
+  return `${((part / whole) * 100).toFixed(1)}%`;
+}
+
+/** Latency: "12.5 ms", "195 ms" (three significant figures at most). */
+export function formatMs(ms: number): string {
+  if (ms >= 100) return `${Math.round(ms).toLocaleString(LOCALE)} ms`;
+  if (ms >= 10) return `${ms.toFixed(1)} ms`;
+  return `${ms.toFixed(2)} ms`;
+}
+
+/** Hour label in UTC: "14:00". */
+export function formatHourUtc(ms: number): string {
+  return new Date(ms).toISOString().slice(11, 16);
+}
+
+const dayUtc = new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric", timeZone: "UTC" });
+
+/** Day label in UTC: "Dec 7". */
+export function formatDayUtc(ms: number): string {
+  return dayUtc.format(ms);
+}

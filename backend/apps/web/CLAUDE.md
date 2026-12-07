@@ -31,4 +31,8 @@ npm run lint                # eslint
 npm run typecheck           # next typegen + tsc (route types first)
 npm run build               # production build
 npx playwright test         # end-to-end flow (needs the stack, seeded users)
+SCREENSHOTS=1 npx playwright test screenshots          # review screenshots, 3 sizes -> e2e/screenshots/
+LANDING_ASSETS=1 npx playwright test landing-assets    # recapture public/landing/ console images
 ```
+
+The landing page (`/`) is public and light; the console behind sign-in is dark. Numbers on the landing page come only from `lib/landing-facts.ts`, which quotes repository results (BENCHMARK.md, MODEL_CARD.md, LLM_COSTS.md). Never add a number there that a repo script didn't produce.

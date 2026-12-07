@@ -157,7 +157,7 @@ function PaymentsTable({ payment, prior }: { payment?: EvidenceItem; prior: Evid
                   scope="row"
                   className={cn(
                     "sticky left-0 pr-3 pl-4 text-left whitespace-nowrap sm:pl-0",
-                    current ? "bg-[color-mix(in_oklch,var(--muted)_40%,var(--surface))] font-medium" : "bg-surface font-normal text-muted-foreground",
+                    current ? "bg-[color-mix(in_srgb,var(--muted)_40%,var(--surface))] font-medium" : "bg-surface font-normal text-muted-foreground",
                   )}
                 >
                   {current ? "This payment" : minutesBefore(r.minutes_before)}

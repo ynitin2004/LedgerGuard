@@ -1,6 +1,7 @@
 # Product Requirements — LedgerGuard AI
 
 > Status: requirements are **settled** (Final Project Plan v2). Implementation status per milestone lives in [TASKS.md](TASKS.md).
+> Work after M9 that plan v2 does not cover (fraud signals, model governance, outcome feedback, console v2, reliability) is in [ROADMAP.md](ROADMAP.md), adopted by ADR-046.
 
 ## Problem
 Payment platforms must decide approve, decline or review in milliseconds, record every decision reproducibly, and help analysts investigate suspicious payments. The hard parts are consistency under concurrency and failure, not the model.
@@ -38,7 +39,7 @@ A **simulated** payment-risk intelligence platform. All transactions, customers 
 | AI safety | Fabricated evidence IDs rejected; LLM failure leaves the transaction untouched | Mock-LLM tests (M4) |
 
 ## Out of scope for the MVP
-RAG/pgvector (M7–8), dashboard (M9), hosted deploy (M10), model retraining, multi-currency FX, chargeback feedback loop, multi-region.
+RAG/pgvector (M7–8, since built), dashboard (M9, since built), hosted deploy (M10), model retraining (now M12), chargeback feedback loop (now M13), multi-currency FX, multi-region.
 
 ## Success criteria
 Each milestone meets its acceptance criteria in TASKS.md. The MVP is tagged `v0.1.0` at the end of M6.

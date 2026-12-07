@@ -1,7 +1,15 @@
 import "server-only";
 
 import { getAccessToken } from "@/lib/session";
-import type { CaseAction, CaseDetail, CasePage, CaseStatus, Problem } from "@/lib/types";
+import type {
+  CaseAction,
+  CaseDetail,
+  CasePage,
+  CaseStatus,
+  Overview,
+  Problem,
+  RiskConfig,
+} from "@/lib/types";
 
 /**
  * Server-only client for the LedgerGuard analyst API. The browser never calls the API:
@@ -72,4 +80,15 @@ export function actOnCase(
     method: "POST",
     body: JSON.stringify(body),
   });
+}
+
+/** Decision mix, hourly series, reasons, backlog and analyst work over the last `hours` (1-168). */
+export function getOverview(hours: number): Promise<Overview> {
+  const h = Math.min(168, Math.max(1, Math.trunc(hours)));
+  return request<Overview>(`/v1/overview?hours=${h}`);
+}
+
+/** The active rules, thresholds and model (read-only). */
+export function getRiskConfig(): Promise<RiskConfig> {
+  return request<RiskConfig>("/v1/risk/config");
 }

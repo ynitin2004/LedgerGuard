@@ -13,9 +13,18 @@ Status: ✅ done · 🟡 in progress / partially verified · ⬜ not started
 | 5 | 8 | Supabase JWT, investigations API, webhooks | ✅ done — Windows + Linux suites (196), benchmark, CI green (run 47102768809) |
 | 6 | 9–10 | Failure matrix, chaos, k6 suite, dashboards → **tag v0.1.0** | ✅ done — Windows suite (210), chaos + scale + soak, CI green (run 47271178088), tag `v0.1.0` |
 | 7 | 11 | RAG prerequisite: corpus, tsvector baseline, golden set | ✅ done — 230 tests, eval in CI, CI green (run 47295247015) |
-| 8 | 12–13 | Chunkers, embeddings, pgvector (if justified), hybrid + rerank, evals CI | ⬜ |
-| 9 | 14–15 | Next.js analyst dashboard | ⬜ |
-| 10 | 16 | EC2 + compose.prod + Caddy, Supabase prod, SSM, demo | ⬜ |
+| 8 | 12–13 | Chunkers, embeddings, pgvector (if justified), hybrid + rerank, evals CI | ✅ done — 251 tests, faithfulness measured, CI green (ci run 47302777654, evals run 47302777577) |
+| 8.1 | — | Retrieval optimisation against targets fixed in advance (not in plan v2, ADR-044) | 🟡 done except the human review of 40 judged claims (waiting for the user's labels) |
+| 9 | 14–15 | Next.js analyst dashboard | ✅ done — Playwright flow recorded (3 passed); Vercel deferred |
+| 9.1 | — | Evidence hygiene and fixes (ADR-046) | ⬜ next |
+| 11 | — | Fraud signals: device / IP / email / card identifiers, entity links (ADR-047) | ⬜ |
+| 12 | — | ML evaluation and governance: calibration, cohorts, challenger, shadow scoring (ADR-048) | ⬜ |
+| 13 | — | Outcomes feedback: disputes, chargebacks, delayed labels | ⬜ |
+| 14 | — | Analyst console v2 ([DESIGN.md](DESIGN.md)) | ⬜ |
+| 15 | — | Reliability: contract tests, webhook redelivery, drills | ⬜ |
+| 10 | 16 | EC2 + compose.prod + Caddy, Supabase prod, SSM, demo | ⬜ runs last (ADR-046) |
+
+Milestones 9.1 and 11–15 are not in plan v2. They come from the 2026-12-07 review ([ROADMAP.md](ROADMAP.md)) and run in the order shown, top to bottom. M10 keeps its number and moves to the end.
 
 ## M0 — Foundation
 Acceptance: `make up && make test` green on a clean clone (`./scripts/dev.ps1 up; ./scripts/dev.ps1 test` on Windows).
@@ -191,11 +200,89 @@ Acceptance (plan v2): analyst end-to-end flow recorded in a demo video.
 - [x] [docs/M9_WALKTHROUGH.md](M9_WALKTHROUGH.md), M9 summary and LinkedIn post (`docs/updates/`)
 - [ ] ~~Deployed to Vercel~~ deferred by the user (2026-12-07)
 
-## M10 — Deploy (planned)
+## M9.1 — Evidence hygiene and fixes (planned, ADR-046)
+Provisional targets: the three defects below each have a test that fails before the fix and passes after; `verify-decisions` passes on the current database with analyst overrides present; the hot path is re-measured at 200 RPS (p50 / p93 / p97 / p99, commit and configuration recorded); the human review is scored; no dev secret from `.env.example` is accepted when `LG_ENV=production`. LLM spend: $0 expected.
+
+Docs:
+- [x] Docs reconciled with the code (2026-12-07): status table, README, ADR index 001–048, ARCHITECTURE banners and diagram, API_SPEC, DATA_MODEL, SECURITY, FAILURE_MATRIX, TESTING, MODEL_CARD, LLM_COSTS, CODEBASE_MAP, PRD
+- [x] [ROADMAP.md](ROADMAP.md) (the external review, checked against the repository) and [DESIGN.md](DESIGN.md) (console direction); ADR-046, ADR-047, ADR-048
+
+Defects (found by reading the code on 2026-12-07; not yet reproduced by a test):
+- [ ] The summariser can overwrite an analyst's decision: `finish()` has no status condition, and approve / decline / escalate are allowed while a case is `summarizing`
+- [ ] `verify-decisions` fails once any analyst override exists: override rows (`policy_version` ending `+analyst_override`) are replayed and can never match
+- [ ] A disabled webhook endpoint still receives its pending retries: `lease_due` ignores the endpoint's status
+
+Hardening:
+- [ ] When `LG_ENV=production`, refuse the dev values of `LG_JWT_SECRET` and `LG_WEBHOOK_MASTER_KEY` from `.env.example`, and refuse `webhook_allow_insecure` set to true (it is off by default)
+- [ ] JWKS fetch off the event loop (`JwtVerifier.verify` blocks on a cache miss)
+- [ ] Cross-tenant tests for `GET /v1/transactions/{id}/decisions` and for webhook endpoint list and delete
+- [ ] Operator command to redeliver a `dead` webhook (FAILURE_MATRIX F11; from the backlog)
+
+Evidence:
+- [ ] Re-run `verify-decisions` on the current database (the 143,464 figure is from M2, before the 1.06 M-row load tests)
+- [ ] Re-run the hot-path benchmark and record commit, hardware and configuration next to the result
+- [x] Console work built after the M9 commit, committed and documented (2026-12-07): `GET /v1/overview`, `GET /v1/risk/config`, pages Overview and Rules, the public landing page, `e2e/console-pages.spec.ts`, `screenshots.spec.ts`, `landing-assets.spec.ts`; update M9_WALKTHROUGH and the TESTING inventory with their results
+
+The user's tasks:
+- [ ] Label the 40 claims in `backend/evals/human_review/m81-claims.csv`, then `scripts/sample_claims_for_review.py score`; agreement goes into ADR-044 and BENCHMARK.md (closes M8.1)
+- [ ] Rotate the Supabase secret key (it was pasted in chat during M9 setup) and turn off public sign-up in the Supabase dashboard
+- [ ] Finish the one-time machine setup in CLAUDE.md, or confirm it no longer applies
+
+## M11 — Fraud signals (planned, ADR-047)
+Provisional targets: one shared-device scenario works end to end (payment → features → rule or model → case evidence) before a second scenario is added; the model is compared with and without the new feature family on the same split; no link crosses a tenant (tests); hot path stays p99 < 100 ms at 200 RPS. The design is agreed in chat before any code.
+
+- [ ] API: optional synthetic identifiers on `POST /v1/transactions` (device, IP, email hash, card fingerprint); old clients keep working (expand → contract)
+- [ ] Migration: identifier columns or an entity table, link indexes, grants for `ledgerguard_app`
+- [ ] Synthetic generator: shared-device and shared-IP scenarios, with legitimate sharing as noise (a family, an office)
+- [ ] Features in the one shared function (`risk/features.py`): for example customers per device, devices per customer, declines on the same device or IP. New rules, model and thresholds versions (ADR-020)
+- [ ] Tenant-scoped link queries in Postgres (indexed, recursive to a fixed depth) and a related-entities endpoint for analysts
+- [ ] Case evidence carries the linked entities with stable IDs the investigator can cite
+- [ ] Tests: features, replay of new-version decisions, cross-tenant links, link-query latency in BENCHMARK.md
+
+## M12 — ML evaluation and governance (planned, ADR-048)
+Provisional targets: every number below is produced by a repository script and recorded in MODEL_CARD.md; a challenger is adopted only under ADR-005 (PR-AUC gain ≥ 0.05) and otherwise the result is recorded as "not adopted"; shadow scoring changes no decision (test).
+
+- [ ] Customer-disjoint temporal split next to the current one; both reported
+- [ ] Calibration: Brier score, reliability plot; calibrated probabilities only if they change a decision threshold for the better
+- [ ] PR curves; cohort metrics by fraud scenario, amount band, new and returning customers
+- [ ] Threshold search with the operating point and its cost assumptions written down; new `policy/v<x.y>.yaml` if thresholds change
+- [ ] LightGBM challenger, trained in the ML container (ADR-021), comparison report committed
+- [ ] Shadow scoring: a second registered model scores live payments, its score is stored beside the decision and never used for it
+- [ ] Activation that every API process picks up without a restart; `rollback` to the previous version; both audited
+
+## M13 — Outcomes feedback (planned)
+Provisional targets: a training set built at time T contains no label that became available after T (test); model metrics over time come only from arrived labels. The design and its ADR are agreed first.
+
+- [ ] Outcome events: simulated dispute, chargeback, refund, confirmed fraud, confirmed legitimate, arriving with a realistic delay
+- [ ] Label table: source (generator, chargeback, analyst), `occurred_at`, `available_at`; append-only
+- [ ] Analyst dispositions recorded as one label source (they are not ground truth)
+- [ ] Dataset builder that takes a cut-off time; leakage test
+- [ ] Metrics over time (precision, recall at the decline threshold) with a fixed rule for "degraded"
+
+## M14 — Analyst console v2 (planned)
+Provisional targets: the four reference layouts in [DESIGN.md](DESIGN.md) with the dark palette kept; no screen shows a value the backend does not produce; Playwright flows and screenshots at 1440 / 834 / 390 px. Built by the frontend agent.
+
+- [ ] Sidebar shell with status counts; queue tabs; score and band per row (needs the score in the list payload)
+- [ ] Analysis panel beside the queue; header actions and status pill on the case page; merged activity feed with comment box
+- [ ] "Related" tab: timeline plus connection graph with a table fallback (needs M11)
+- [ ] Models page: held-out tiles, calibration and challenger views (M12), metrics over time (M13)
+- [ ] Assignee picker (needs an analyst list endpoint); case due time if agreed
+- [ ] Clean-up listed in DESIGN.md
+
+## M15 — Reliability (planned)
+Provisional targets: every released `(event type, version)` has a contract test; a dead webhook delivery can be listed and redelivered through the API; the benchmark regression check compares against the M9.1 numbers.
+
+- [ ] `backend/tests/contract/`: consumers accept every released schema version (planned in M3, never built)
+- [ ] Webhook delivery log and redelivery endpoint for merchants
+- [ ] Failure drills extended to the M11–M13 consumers; FAILURE_MATRIX rows for them
+- [ ] Benchmark regression script
+
+## M10 — Deploy (planned; runs last, ADR-046)
 Acceptance (plan v2): public URL; `docker compose up` on a clean box in < 5 min; all docs consistent.
 
 - [ ] Hardened production image (non-root, built and pushed by GitHub Actions); `compose.prod.yml`; Caddy TLS
 - [ ] EC2 host (`infra/ec2-bootstrap.sh`), Supabase production Postgres with migrations applied, secrets in SSM
+- [ ] Backups with a tested restore
 - [ ] README polish, 2–3 minute demo, ECS/Fargate path documented
 
 ## Backlog items found during M0 planning (assigned)
@@ -208,6 +295,6 @@ Acceptance (plan v2): public URL; `docker compose up` on a clean box in < 5 min;
 - [x] M2: pin the `grafana/k6` image tag: `1.7.0` (ADR-010)
 - [x] M6: trace backend: Jaeger v2 (ADR-039)
 - [x] M6: dependency audit in CI (pip-audit job + Dependabot)
-- [ ] Backlog: operator command to redeliver a `dead` webhook (FAILURE_MATRIX F11)
+- [ ] M9.1: operator command to redeliver a `dead` webhook (FAILURE_MATRIX F11)
 - [ ] M10: Alertmanager routing for the M6 alerts; autoscaler (ECS target tracking) on the ADR-029 signals
 - [ ] M10: `compose.prod.yml`, `infra/caddy`, `infra/ec2-bootstrap.sh` (intentionally not created in M0)

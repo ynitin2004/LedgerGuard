@@ -592,6 +592,24 @@ class Reranker(Protocol):
     def score(self, query: str, texts: list[str]) -> list[float]: ...
 
 
+@dataclass(frozen=True, slots=True)
+class OverviewStats:
+    """Aggregates for the dashboard overview (M9). Engine decisions only: overrides are
+    counted from case actions, so a payment is never counted twice."""
+
+    decisions: dict[str, int]
+    hourly: list[tuple[datetime, str, int]]
+    top_reasons: list[tuple[str, int]]
+    cases_by_status: dict[str, int]
+    actions: dict[str, int]
+
+
+class OverviewRepository(Protocol):
+    async def stats(self, tenant_id: UUID | None, since: datetime) -> OverviewStats:
+        """``tenant_id`` None = all tenants (admin)."""
+        ...
+
+
 class UnitOfWork(Protocol):
     """One database transaction. Nothing is committed unless ``commit()`` is called."""
 
@@ -636,6 +654,9 @@ class UnitOfWork(Protocol):
 
     @property
     def chunks(self) -> ChunkRepository: ...
+
+    @property
+    def overview(self) -> OverviewRepository: ...
 
     async def commit(self) -> None: ...
 

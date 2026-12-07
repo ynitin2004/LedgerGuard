@@ -73,7 +73,7 @@ function OverrideButton({
           className={cn(
             CONTROL,
             "w-full text-white",
-            kind === "approve" ? "bg-approve hover:bg-approve/90" : "bg-decline hover:bg-decline/90",
+            kind === "approve" ? "bg-approve-solid hover:bg-approve-solid/90" : "bg-decline-solid hover:bg-decline-solid/90",
           )}
         >
           {kind === "approve" ? "Approve" : "Decline"}
@@ -94,8 +94,8 @@ function OverrideButton({
             // Slot concatenates (doesn't merge) classes, so the default bg-primary must be overridden.
             className={
               kind === "approve"
-                ? "bg-approve! text-white hover:bg-approve/90!"
-                : "bg-decline! text-white hover:bg-decline/90!"
+                ? "bg-approve-solid! text-white hover:bg-approve-solid/90!"
+                : "bg-decline-solid! text-white hover:bg-decline-solid/90!"
             }
           >
             {copy.verb}

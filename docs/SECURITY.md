@@ -5,7 +5,8 @@
 > **Implemented (M2):** rate limiting, append-only risk decisions, rules as data (no eval), model artifacts as JSON with sha256 (no pickle), tenant-scoped feature history.
 > **Implemented (M4–M5):** LLM without authority (no UPDATE grants), budget caps, Supabase JWT verification, tenant isolation (404), SSRF guard, signed webhooks with derived secrets (ADR-035..038).
 > **Implemented (M6):** dependency audit in CI (`pip-audit` over `uv.lock`, fails on any known vulnerability) + Dependabot; `LG_JWT_SECRET` blank = unset and < 32 characters refused; the app role's only DELETE grants are the janitor's bookkeeping tables (`idempotency_records`, `outbox_events` published rows, `consumer_inbox`), asserted by a test; financial and audit tables stay append-only.
-> Threat-model mitigations marked **Planned** arrive with the milestone shown.
+> **Implemented (M9):** analyst login through hosted Supabase Auth (ES256); the browser talks only to the Next.js server, which forwards the access token; every page and server action verifies the session against the project's JWKS and the API verifies the token again; role and tenant come only from `app_metadata`, written by an admin-key script (ADR-045).
+> Threat-model mitigations marked **Planned** arrive with the milestone shown. Open items are listed at the end.
 
 ## Secrets
 - `.env` is git-ignored. `.env.example` holds **dev-only** values for the local stack, which must never be reused in hosted environments.
@@ -35,8 +36,28 @@ All compose ports bind to `127.0.0.1`, so nothing is reachable from the LAN. Gra
 | SSRF via webhook URLs | https only, no credentials, all resolved IPs public (checked at registration and before each send), no redirects; DNS-rebinding residual closed by egress proxy (M10) | **M5, tested** |
 | **Prompt injection** (identifiers in evidence) | LLM is advisory only and has no tools; evidence passed as delimited JSON data and declared untrusted; identifiers restricted to `[A-Za-z0-9_-]` at the API; strict output schema; every cited ID validated against the evidence pack; no UPDATE grant on decisions | **M4, tested** |
 | LLM cost abuse / runaway spend | Mock by default; $2 all-time and $0.25/day caps enforced by locked reservations in Postgres before every call; 500-token output cap; max 2 attempts | **M4, tested** (ADR-035) |
-| Dependency vulnerabilities | Locked `uv.lock`; Dependabot/pip-audit in CI | Planned (M6) |
+| Dependency vulnerabilities | Locked `uv.lock`; `pip-audit` and Dependabot in CI; `npm audit` for the web app | **M6**, web app **M9** |
+| Oversized requests | Bodies over 64 KiB rejected with 413 before parsing | **M5, tested** |
+| Stolen analyst session | Session in httpOnly cookies; no token or API URL in the browser bundle; server-side check on every page and action | **M9**, Playwright flow |
 
 ## Data
-All data is synthetic. `customer_token` is an opaque token, not a PAN or personal identifier.
-| Oversized requests | Bodies over 64 KiB rejected with 413 before parsing | **M5, tested** |
+All data is synthetic. `customer_token` is an opaque token, not a PAN or personal identifier. The identifiers planned for M11 (device, IP, email hash, card fingerprint) are synthetic too; no real card number or CVV is ever accepted (ADR-046).
+
+## Supabase (M9)
+- The Supabase secret key lives only in `.env.supabase-admin` (git-ignored) and is read only by `scripts/seed_dashboard_users.py`. It is not in `.env`, because Compose passes `.env` to every container.
+- Only the project URL and the publishable key reach the browser. The project ref appears in `.mcp.json` and M9_WALKTHROUGH.md; it is an identifier, not a credential.
+- `backend/apps/web/e2e/.users.json` holds the seeded test users' passwords in plain text. It is git-ignored and was never committed.
+
+## Open items (2026-12-07, tracked in TASKS.md M9.1)
+| Item | Risk | Owner |
+|---|---|---|
+| Rotate the Supabase secret key that was pasted in chat during M9 setup | A leaked admin key can create users with any role and tenant | user |
+| Turn off public sign-up in the Supabase project | A self-registered user gets no role, so the API refuses them, but the account should not exist | user |
+| The dev values of `LG_JWT_SECRET` and `LG_WEBHOOK_MASTER_KEY` from `.env.example` are accepted when `LG_ENV=production`, and so is `webhook_allow_insecure` set to true (it is off by default) | A deploy that copies `.env.example` runs with public secrets | M9.1 |
+| A disabled webhook endpoint still receives scheduled retries | Data keeps going to an endpoint the merchant turned off | M9.1 |
+| The summariser can reset a case an analyst closed | The case status stops matching the audited action (the override decision itself is not changed) | M9.1 |
+| `assigned_to` is free text; any analyst can close an escalated case | Weak separation of duties | M14 |
+| Tenant isolation rests on query filters, not row-level security; no cross-tenant test for `/decisions` and webhook endpoints | One missing filter would leak across tenants | tests in M9.1; RLS is a design question for M11 |
+| Test users' passwords in `e2e/.users.json` | Low while the Supabase project holds no real data | rotate with the key |
+
+A search of the tracked files on 2026-12-07 (provider key patterns, private keys, JWTs, quoted password literals) found placeholders and test fixtures only.

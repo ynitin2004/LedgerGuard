@@ -9,7 +9,7 @@
 | ML | `backend/tests/unit/test_model_training.py` | numpy (CI) | **M2: retraining reproduces the committed artifact and metrics; pure-Python scoring = scikit-learn** (skipped where numpy cannot load) |
 | Concurrency | `backend/tests/concurrency/` (marker `integration`) | Docker | **M1: 50 concurrent same-key → 1 row; 20 different bodies → 1×201 + 19×409** |
 | Failure | `backend/tests/integration/test_failures.py`, `test_kafka_pipeline.py`, `scripts/chaos.py` | Docker | **M6: every FAILURE_MATRIX row has a test or the chaos drill** |
-| Contract | `backend/tests/contract/` | nothing | Planned (M3: event schema compatibility) |
+| Contract | `backend/tests/contract/` | nothing | Planned (M15). First planned for M3 and not built; the directory does not exist. Schema versions are covered by `backend/tests/unit/test_events.py` |
 | Evals | `backend/scripts/eval_retrieval.py`, `eval_rag.py`, `eval_faithfulness.py` + `backend/evals/golden_v1.yaml` | Postgres + ingested corpus (+ fastembed models for dense/rerank) | **M7: tsvector baseline runs in the CI stack job. M8: `evals.yml` fails if recall@6 of the shipped pipeline drops > 3 points below `evals/baseline.json`; faithfulness is run on demand (real LLM, costs money; mock = $0)** |
 | Load | `load/` (k6 via Docker), `scripts/scale_test.py` | stack | **M2: hot path. M6: hot, mixed, soak, chaos, scale (p50/p93/p97/p99)** |
 
@@ -29,6 +29,14 @@ uv run python -m pytest -m "not integration"  # unit + property: 85 passed, 1 sk
 # The skip is the scikit-learn test: numpy cannot load on this PC (ADR-021); it runs in CI.
 ./scripts/dev.ps1 test              # same as `make test`
 ```
+Test counts on this page and in TASKS.md are the counts on the dates shown (210 on 2026-12-04 for M6; 251 for M8). The suite has not been re-counted since; M9.1 re-runs it and records the result.
+
+## Planned test work (ADR-046)
+- **M9.1:** a failing test for each open defect before its fix (FAILURE_MATRIX D1–D3); cross-tenant tests for `GET /v1/transactions/{id}/decisions` and for webhook endpoint list and delete; a `verify-decisions` run on a database that holds analyst overrides.
+- **M11:** link features, replay of new-version decisions, no link across tenants.
+- **M12:** shadow scoring changes no decision; activation reaches every API process.
+- **M13:** a training set cut at time T holds no label that became available after T.
+- **M15:** contract tests for every released `(event type, version)`.
 
 ## M0 test inventory
 - `backend/tests/unit/test_health.py`: `/healthz` is 200 with every dependency down; `/readyz` ready, degraded (optional failing → 200), not_ready (required failing → 503), and probe timeout.
@@ -42,12 +50,6 @@ uv run python -m pytest -m "not integration"  # unit + property: 85 passed, 1 sk
 - `backend/tests/integration/test_transactions_api.py`: create + get; audit row and stored response written in the same transaction; replay (field order, currency case); 409; per-client key scoping and cross-client 404; 401 for missing, unknown and revoked keys; 422 for missing or invalid Idempotency-Key; expired key treated as new + janitor purge; app role cannot UPDATE/DELETE/TRUNCATE audit events, INSERT API clients or run DDL.
 - `backend/tests/concurrency/test_idempotency_race.py`: 50 concurrent identical requests → 50×201 with identical bodies, 49 `Idempotent-Replayed`, 1 transaction row, 1 audit event; 20 concurrent different bodies on one key → 1×201 + 19×409, 1 row.
 - `backend/tests/integration/test_db_readiness.py` now round-trips `0002` too (downgrade to base, upgrade head).
-
-## M8 test inventory
-- `backend/tests/unit/test_rag_m8.py`: every chunk carries its header and a stable `<source_key>#<n>` ID. Fixed windows overlap and cover the text. Recursive keeps paragraphs within 80 words. Semantic splits at the least similar sentence boundary. The dense index is exact cosine. RRF rewards agreement. Documents rank at their best chunk. Answer and judgement parsing: invalid JSON, wrong shape, missing verdicts. Claims citing unretrieved chunks are unsupported and are not sent to the judge. Faithfulness metrics, mock LLM answers for both RAG schemas, and `kb:` policy items in the evidence pack (truncated to 400 characters).
-- `backend/tests/integration/test_chunks.py` (Postgres, deterministic fake embedder and reranker, so no model download): chunk sync is idempotent and re-embeds only edited chunks. All four retrievers run as the app role; the reranker sees the top 20. The lexical kind filter works. The app role cannot update or delete chunks. Faithfulness calls are reserved and settled in `llm_usage` (`case_id` NULL), and an exhausted budget stops the run before a call. Deleting a document deletes its chunks.
-- `backend/tests/integration/test_investigation.py::test_cases_carry_citable_handbook_excerpts`: with the corpus ingested, every case gets 2 `kb:handbook/...` items and a valid summary cites one.
-- CI: `evals.yml` (ingest recursive chunks with embeddings, then the recall gate). The stack job ingests lexical-only (`--no-embed --chunkers none`).
 
 ## M9 test inventory
 `backend/apps/web/e2e/analyst-flow.spec.ts` (Playwright, real stack, hosted Supabase Auth, video on) has 3 tests:
@@ -63,6 +65,13 @@ uv run python -m pytest -m "not integration"  # unit + property: 85 passed, 1 sk
 
 **CI** runs lint, type check, build and `npm audit` for the web app.
 
+**Added in M9.1 (console work):**
+- `e2e/console-pages.spec.ts`: the landing page is public and offers sign-in; analyst A sees the Overview with KPI numbers and the Rules table.
+- `e2e/screenshots.spec.ts` (`SCREENSHOTS=1`): review screenshots of every page at 1440×900, 834×1112 and 390×844 into `e2e/screenshots/`. Skipped otherwise.
+- `e2e/landing-assets.spec.ts` (`LANDING_ASSETS=1`): recaptures the console images used on the landing page (`public/landing/`). Skipped otherwise.
+- `backend/tests/integration/test_analyst_api.py::test_overview_is_tenant_scoped_and_risk_config_shows_the_served_engine`: an analyst's overview counts only their tenant; `GET /v1/risk/config` returns the served rules, thresholds and model versions.
+- **Result on 2026-12-07 (`npx playwright test`, `next dev`):** `5 passed, 4 skipped` (the skipped ones are the two opt-in capture specs).
+
 ## M8.1 test inventory
 - `backend/tests/unit/test_rag_m8.py`:
   - Golden v2 is pinned by its sha256 and validates against the corpus.
@@ -75,6 +84,12 @@ uv run python -m pytest -m "not integration"  # unit + property: 85 passed, 1 sk
   - The routed pipeline runs and reports its route stage.
   - Chunks carry their document title, and a title match ranks above a body match.
   - The retrieval service answers `/v1/retrieve` with ranked chunks and stage timings, using a pipeline built from fakes.
+
+## M8 test inventory
+- `backend/tests/unit/test_rag_m8.py`: every chunk carries its header and a stable `<source_key>#<n>` ID. Fixed windows overlap and cover the text. Recursive keeps paragraphs within 80 words. Semantic splits at the least similar sentence boundary. The dense index is exact cosine. RRF rewards agreement. Documents rank at their best chunk. Answer and judgement parsing: invalid JSON, wrong shape, missing verdicts. Claims citing unretrieved chunks are unsupported and are not sent to the judge. Faithfulness metrics, mock LLM answers for both RAG schemas, and `kb:` policy items in the evidence pack (truncated to 400 characters).
+- `backend/tests/integration/test_chunks.py` (Postgres, deterministic fake embedder and reranker, so no model download): chunk sync is idempotent and re-embeds only edited chunks. All four retrievers run as the app role; the reranker sees the top 20. The lexical kind filter works. The app role cannot update or delete chunks. Faithfulness calls are reserved and settled in `llm_usage` (`case_id` NULL), and an exhausted budget stops the run before a call. Deleting a document deletes its chunks.
+- `backend/tests/integration/test_investigation.py::test_cases_carry_citable_handbook_excerpts`: with the corpus ingested, every case gets 2 `kb:handbook/...` items and a valid summary cites one.
+- CI: `evals.yml` (ingest recursive chunks with embeddings, then the recall gate). The stack job ingests lexical-only (`--no-embed --chunkers none`).
 
 ## M7 test inventory
 - `backend/tests/unit/test_rag.py`: the corpus has 30 handbook sections, 20 glossary entries and 300 case notes (30 per scenario) and is reproducible from its seed; the golden set is pinned to the corpus digest, so any corpus change forces a re-check; the glossary defines every released reason code; no card-number-like digits or email addresses in any document (handbook H-18); malformed handbook/glossary sections are rejected; golden-set validation (wrong corpus, unknown document, both or neither label fields, duplicate IDs); recall@k (capped at k), hit@k, reciprocal rank, miss accounting, percentiles.
@@ -116,6 +131,6 @@ uv run python -m pytest -m "not integration"  # unit + property: 85 passed, 1 sk
 - Load (not part of pytest): `load/transactions.js` via `make load`, results in BENCHMARK.md.
 
 ## Windows notes
-- Windows Application Control on the primary PC blocks compiled wheels **inconsistently over time**: on 2026-11-16 confluent-kafka and numpy were blocked in the morning and loaded in the afternoon, while scikit-learn stayed blocked. Tests that need them skip when they cannot load, and `./scripts/dev.ps1 test-linux` always runs the complete suite (ADR-033). Last full runs: Linux 130 passed; Windows 129 passed, 1 skipped (scikit-learn).
+- Windows Application Control on the primary PC blocks compiled wheels **inconsistently over time**: on 2026-11-16 confluent-kafka and numpy were blocked in the morning and loaded in the afternoon, while scikit-learn stayed blocked. Tests that need them skip when they cannot load, and `./scripts/dev.ps1 test-linux` always runs the complete suite (ADR-033). Last full runs recorded in this note (2026-11-16): Linux 130 passed; Windows 129 passed, 1 skipped (scikit-learn).
 - Hypothesis is pinned `<6.156`: newer releases ship a compiled extension that this PC's Application Control blocks (ADR-019).
 - Testcontainers works with Docker Desktop as-is. If the Ryuk reaper fails on a machine, set `TESTCONTAINERS_RYUK_DISABLED=true` for that run only and clean up containers manually.

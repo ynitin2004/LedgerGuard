@@ -36,11 +36,12 @@ consumers. AI (investigation summaries, later RAG) is **advisory only**; it neve
 ## Source of truth
 - *Final Project Plan v2* supersedes v1. Its settled decisions are not revisited without a written proposal.
 - Docs live in `docs/`: start with TASKS.md (status), ARCHITECTURE.md, DECISIONS.md (ADRs), DATA_MODEL.md, API_SPEC.md.
+- Plan v2 ends at M10. Work after M9 follows `docs/ROADMAP.md` (ADR-046): M9.1, M11–M15, then M10. Console design direction: `docs/DESIGN.md`.
 - Work only on the current milestone in TASKS.md. Do not start the next one without the user's approval.
 
 ## Stack
 Python 3.12 (uv workspace) · FastAPI · SQLAlchemy 2 async + asyncpg · Alembic · Postgres 16 (pgvector image;
-Supabase hosted) · Redis · Redpanda (confluent-kafka) · scikit-learn · AgentRouter (+fastembed in CI) ·
+Supabase hosted) · Redis · Redpanda (confluent-kafka) · scikit-learn · OpenAI LLM (budget-capped, mock by default, ADR-035) · fastembed (local embeddings + rerank, ADR-042) ·
 pytest/Hypothesis/Testcontainers/k6 (Docker) · OpenTelemetry → Collector → Prometheus → Grafana · Docker Compose ·
 GitHub Actions · Next.js dashboard (M9) · AWS EC2 (M10).
 

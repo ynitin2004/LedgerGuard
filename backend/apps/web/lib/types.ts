@@ -104,3 +104,57 @@ export interface Problem {
   status: number;
   detail?: string;
 }
+
+/** GET /v1/overview?hours=1..168 (M9 dashboard). Counts are integers; LLM money is decimal strings. */
+export type DecisionCounts = Record<Decision, number>;
+
+export interface HourlyDecisions extends DecisionCounts {
+  /** Start of the hour, ISO 8601 (UTC). Hours with no payments are omitted. */
+  hour: string;
+}
+
+export interface Overview {
+  window_hours: number;
+  since: string;
+  scope: "tenant" | "all_tenants";
+  decisions: DecisionCounts;
+  hourly: HourlyDecisions[];
+  /** Reason codes on review/decline decisions in the window, most frequent first (max 8). */
+  top_reasons: { code: string; count: number }[];
+  /** Every case of the tenant by status (not limited to the window). */
+  cases_by_status: Partial<Record<CaseStatus, number>>;
+  /** Analyst actions in the window. */
+  analyst_actions: Partial<Record<CaseAction, number>>;
+  /** Admin only. */
+  llm?: { spend_usd: string; budget_usd: string };
+}
+
+/** GET /v1/risk/config: the rules, thresholds and model the engine serves now. */
+export interface RuleCondition {
+  feature: string;
+  op: string;
+  value: number;
+}
+
+export interface RiskRule {
+  code: string;
+  description: string;
+  severity: "hard" | "soft";
+  weight: number;
+  when: RuleCondition[];
+}
+
+export interface RiskConfig {
+  policy_version: string;
+  rules: { version: string; rules: RiskRule[] };
+  thresholds: { version: string; review_threshold: number; decline_threshold: number };
+  model: {
+    version: string;
+    algo: string;
+    intercept: number;
+    coefficients: Record<string, number>;
+    /** Training-time metrics as stored in the model artifact; read defensively. */
+    metrics: Record<string, unknown>;
+    training: Record<string, unknown>;
+  };
+}

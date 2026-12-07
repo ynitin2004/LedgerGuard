@@ -2,9 +2,10 @@
 
 > **Implemented:** M0 `GET /healthz`, `GET /readyz`, correlation-ID header, OpenAPI at `/docs` and `/openapi.json`.
 > M1 `POST /v1/transactions`, `GET /v1/transactions/{id}`, API-key auth, idempotency, RFC 9457 errors.
-> M5 `/v1/investigations` (analyst JWT), `/v1/webhook-endpoints` (API key), `/v1/admin/*` (admin JWT), 413 body limit, CORS. Full request/response schemas: `/openapi.json`.
 > M2 risk decision on every `POST`, `GET /v1/transactions/{id}/decisions`, rate limiting (`429`), `503` when no risk engine is available.
-> Endpoints under **Planned** are the agreed contract, not yet code.
+> M5 `/v1/investigations` (analyst JWT), `/v1/webhook-endpoints` (API key), `/v1/admin/*` (admin JWT), 413 body limit, CORS. Full request/response schemas: `/openapi.json`.
+> M9 `payment` on queue items; `GET /v1/overview` and `GET /v1/risk/config` (console Overview and Rules pages, committed in M9.1).
+> Endpoints under **Planned** are proposals for M11–M15, not yet code.
 
 ## Conventions
 - JSON only. Every error is **RFC 9457** `application/problem+json`: `type`, `title`, `status`, `detail`, `instance`, `correlation_id` (plus `errors` on 422). `type` is `about:blank` for generic HTTP errors or a stable URN, `urn:ledgerguard:problem:<name>`. 500s never include exception text.
@@ -89,6 +90,8 @@ Per API client, fixed one-second window, `LG_RATE_LIMIT_PER_SECOND` (default 100
 | `GET /v1/investigations?status=&priority=&created_from=&created_to=&cursor=&limit=` | analyst (own tenant), admin (all) | Case queue, priority then oldest first; `next_cursor` for the next page (keyset, constant cost). Each item has `payment` `{amount_minor, currency, merchant, mcc}` from the case's payment evidence (M9, so the queue needs no per-row call) |
 | `GET /v1/investigations/{id}` | same | Case with evidence, AI summary, actions history, current decision. Another tenant's case = 404 |
 | `POST /v1/investigations/{id}/actions` `{action, note?, assignee?}` | same | `assign` / `note` / `escalate` / `approve` / `decline`; invalid in the current state = 409 `case-transition-invalid`; approve/decline add an override decision and a `transaction.decision_overridden` event |
+| `GET /v1/overview?hours=24` (1–168) | same | Dashboard overview (M9): engine decision mix and hourly series, top reason codes, case backlog by status, analyst actions in the window. Admin: all tenants plus `llm` `{spend_usd, budget_usd}` |
+| `GET /v1/risk/config` | same | The rules, thresholds and model the engine serves now (read-only); 503 if no model is active |
 
 ### Webhooks (M5): `X-API-Key`
 `POST /v1/webhook-endpoints {url, events}` → 201 with the signing `secret` **once**; `GET` lists (no secrets); `DELETE /{id}` disables. Events: `transaction.evaluated`, `transaction.decision_overridden`. Delivery body: `{"id", "type", "data"}`; headers `LedgerGuard-Signature: t=..,v1=..`, `LedgerGuard-Event-Id`, `-Event-Type`, `-Attempt`. Unsafe URLs = 422 `unsafe-webhook-url`. Retries: 10 s, 1 min, 5 min, 30 min, then dead (ADR-037).
@@ -99,11 +102,19 @@ Per API client, fixed one-second window, `LG_RATE_LIMIT_PER_SECOND` (default 100
 ## Planned
 | Method & path | Auth | Purpose | Milestone |
 |---|---|---|---|
-| `GET /v1/investigations` | Supabase JWT (analyst/admin) | Case queue; filters: status, priority, date; cursor pagination | M5 |
-| `GET /v1/investigations/{id}` | JWT | Case, evidence refs, AI summary with citations | M5 |
-| `POST /v1/investigations/{id}/actions` | JWT | assign / approve / decline / escalate / note; audited | M5 |
-| `POST /v1/webhooks` / `GET` / `DELETE` | `X-API-Key` | Register endpoints; deliveries signed with HMAC-SHA256 over `timestamp.body` | M5 |
-| `/v1/admin/*` | JWT (admin) | API clients, model/policy activation | M5 |
+| `POST /v1/transactions`: optional `device_id`, `ip`, `email_hash`, `card_fingerprint` (synthetic identifiers; names fixed in the M11 design) | `X-API-Key` | Inputs for link features. Old request bodies stay valid | M11 |
+| `GET /v1/investigations/{id}/related` | JWT | Entities linked to the case's payment (devices, IPs, cards, customers), tenant-scoped, to a fixed depth | M11 |
+| `GET /v1/investigations`: `score` and current decision in each item; filter on the current decision | JWT | Risk score and band per queue row; "approved after review" tab | M14 |
+| `GET /v1/overview`: previous-window figures | JWT | Change against the previous period on the stat tiles | M14 |
+| `GET /v1/analysts` | JWT | Analysts in the caller's tenant, for an assignee picker; `assignee` is validated against it | M14 |
+| `POST /v1/outcomes` (or an internal event; decided in the M13 design) | to be decided | Simulated dispute, chargeback, refund and confirmed-fraud outcomes | M13 |
+| `GET /v1/models/performance` | JWT | Model metrics over time from arrived labels; shadow challenger against the active model | M12, M13 |
+| `POST /v1/admin/models/rollback` | JWT (admin) | Reactivate the previous model version; activation without an API restart | M12 |
+| `GET /v1/webhook-endpoints/{id}/deliveries`, `POST …/deliveries/{id}/redeliver` | `X-API-Key` | Delivery log and redelivery of a `dead` delivery | M15 |
+
+Paths and field names in this table are proposals; each is fixed in its milestone's design. See [ROADMAP.md](ROADMAP.md).
+
+**Known defect (M9.1):** `DELETE /v1/webhook-endpoints/{id}` disables the endpoint, but deliveries already scheduled for it are still attempted.
 
 ### Idempotency semantics (implemented M1, ADR-018)
 - Keys are scoped per API client: two clients may use the same key independently.

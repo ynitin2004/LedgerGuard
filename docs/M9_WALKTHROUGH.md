@@ -101,6 +101,11 @@ Open http://127.0.0.1:3001.
 6. **Tenant isolation:** sign in as analyst B and open analyst A's case URL. You get "Case not found". The API returns 404 for another tenant's case, so the page has no data to show. Because the page streams, the HTTP status stays 200 (documented Next.js behaviour). Every page is `noindex` anyway (root layout).
 7. **Sign out:** in the account menu → Sign out. `/cases` redirects to login again.
 
+Added in M9.1:
+- **Landing page (`/`):** public, no sign-in. Every number on it comes from BENCHMARK.md, MODEL_CARD.md or LLM_COSTS.md (`lib/landing-facts.ts`). The live decision stream in the hero is an illustration on synthetic payments, decided with the released rules and thresholds.
+- **Overview (`/overview`, the page you land on after sign-in):** decision mix and hourly series, top reason codes, case backlog and analyst actions for 1 h / 24 h / 7 d (`GET /v1/overview`), plus system health from Prometheus (throughput, hot-path p50/p93/p97/p99, outbox backlog, consumer lag). Admins also see LLM spend against the $2 budget.
+- **Rules (`/rules`):** the rules, thresholds and model the engine serves right now (`GET /v1/risk/config`), read-only.
+
 ## 5. Check what an action wrote
 ```powershell
 uv run --directory backend python scripts/show_case_trail.py <case-id>
@@ -129,7 +134,7 @@ Three tests against the real stack, each recorded as video (names shortened):
 | analyst A triages a case | assign → note → approve (confirm dialog) → closed; the stale second tab gets the 409; sign out ends the session |
 | analyst B cannot see analyst A's case | not-found UI, no case ID and no case data |
 
-- **Result on 2026-12-07:** `3 passed (7.3s)`.
+- **Result on 2026-12-07:** `3 passed (7.3s)`. With the M9.1 `console-pages.spec.ts` (landing, Overview, Rules) the full run is `5 passed, 4 skipped`; the skipped ones are the opt-in capture specs (`SCREENSHOTS=1`, `LANDING_ASSETS=1`).
 - **Videos:** copied to `docs/demo/m9/` (1-login-guard, 2-analyst-a-triage, 3-stale-tab-409, 4-analyst-b-isolation).
 - **Note on reruns:** every run approves one open case, so send more payments (step 2) when the queue runs out.
 - **CI:** CI has no Supabase secret, so it doesn't run this. It runs lint, type check, production build and `npm audit` for the web app (`ci.yml` job `web`).

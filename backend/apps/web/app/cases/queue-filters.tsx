@@ -54,8 +54,8 @@ function FilterLink({
       className={cn(
         "pressable inline-flex h-9 shrink-0 items-center rounded-[5px] px-3 text-sm whitespace-nowrap transition-colors duration-150 sm:h-8",
         active
-          ? "bg-surface font-medium text-foreground shadow-[0_1px_2px_rgb(24_35_45/0.08)] ring-1 ring-border"
-          : "text-muted-foreground hover:bg-surface/60 hover:text-foreground",
+          ? "bg-surface-raised font-medium text-foreground ring-1 ring-rule-strong/70"
+          : "text-muted-foreground hover:bg-surface-raised/60 hover:text-foreground",
       )}
     >
       {children}
@@ -68,7 +68,7 @@ function Segmented({ label, children }: { label: string; children: ReactNode }) 
   return (
     <nav aria-label={`Filter by ${label.toLowerCase()}`} className="flex min-w-0 items-center gap-3">
       <span className="w-14 shrink-0 text-sm text-muted-foreground sm:w-auto">{label}</span>
-      <div className="flex min-w-0 gap-0.5 overflow-x-auto rounded-md border bg-muted/70 p-0.5 [scrollbar-width:none]">
+      <div className="flex min-w-0 gap-0.5 overflow-x-auto rounded-md border bg-background p-0.5 [scrollbar-width:none]">
         {children}
       </div>
     </nav>
