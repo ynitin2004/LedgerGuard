@@ -2,7 +2,7 @@
 # uvicorn's multi-worker mode and compiled wheels work (ADR-022). The production image
 # (non-root, hardened, built in CI) is M10. Build context: repository root; the image's
 # /app mirrors backend/.
-FROM ghcr.io/astral-sh/uv:0.11.29 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
 FROM python:3.12.10-slim-bookworm
 COPY --from=uv /uv /usr/local/bin/
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
