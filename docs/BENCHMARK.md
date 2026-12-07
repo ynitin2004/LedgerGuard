@@ -16,6 +16,38 @@ Every hot-path run reports **p50, p93, p97 and p99** (plus p90/p95/max), on ever
 
 ## Results
 
+### 2026-12-07: M9.1 re-measure (hot path at 200 RPS, decision replay)
+**Code:** commit `bcd7e4b` (M9.1 fixes), API image built from it with `./scripts/dev.ps1 bench-up` (4 uvicorn workers, profile `bench`). Default trace sampling 10 % (ADR-039). k6 summaries: `load/benchmarks/2026-12-07-m91/`.
+**Host:** same machine as M2 to M6 (i7-14700, Docker VM 28 CPUs / 7.6 GiB, everything on one machine). Also running and idle: the dev API on :8000 and `next dev` on :3001.
+**Data:** 1.40 M transactions, 1.11 M risk decisions (M6: 1.06 M transactions).
+**Differences from M6:** the load used the demo merchant's API key rather than the `k6` client seeded for M6, so the random `cus_00000..cus_01999` customers have no 30-day history for this client. That is less history to read, not more.
+
+**Decision replay** (`./scripts/dev.ps1 verify-decisions`, before the load runs, 936 s): **1,037,781 decisions, 1,037,764 engine decisions reproduced exactly, 17 analyst overrides verified against the decisions they override (ADR-049), 0 mismatches.** The M2 figure (143,464) predates the M6 load tests and the overrides.
+
+**Hot path, `./scripts/dev.ps1 load` (200 iterations/s, 60 s), 3 runs back to back:**
+
+With the four investigator workers draining a backlog of 23,978 open cases (and the webhook sender) on the same Postgres:
+
+| Run | Requests | RPS | Errors | **p50** | **p93** | **p97** | **p99** | max |
+|---|---|---|---|---|---|---|---|---|
+| run 1 | 12,002 | 200 | 0 | **23.1** | **51.0** | **81.0** | **126.2** | 267 |
+| run 2 | 11,981 | 199 | 0 | **31.9** | **229.1** | **444.6** | **627.0** | 1,110 |
+| run 3 | 11,968 | 199 | 0 | **40.1** | **400.1** | **584.6** | **784.1** | 1,820 |
+
+With the investigators and the webhook sender stopped for the runs (as close to the M6 conditions as this database allows):
+
+| Run | Requests | RPS | Errors | **p50** | **p93** | **p97** | **p99** | max |
+|---|---|---|---|---|---|---|---|---|
+| run 1 | 12,002 | 200 | 0 | **16.1** | **38.6** | **95.4** | **217.8** | 1,070 |
+| run 2 | 12,002 | 200 | 0 | **15.3** | **28.7** | **40.2** | **77.4** | 254 |
+| run 3 | 12,002 | 200 | 0 | **18.5** | **84.9** | **157.3** | **255.9** | 482 |
+
+**Reading it:**
+- **The plan target (p99 < 100 ms at 200 RPS) is met in 1 of 3 isolated runs and 0 of 3 with the backlog workers.** M6 met it in 3 of 3 at 1.06 M rows. This is a regression in the tail, not in the median (p50 15–18 ms against 12.5–13.4 ms in M6).
+- **Where the tail is:** per-stage p99 over the isolated runs (Prometheus `decision_stage_duration`, interpolated from buckets): commit 62.7 ms, persist 48.5 ms, idempotency 45.3 ms, velocity record 23.3 ms, history 10.5 ms, evaluate 0.5 ms. Every slow stage is a Postgres write or round trip; scoring is not involved.
+- **The backlog workers make it much worse:** every summary attempt takes the LLM-budget advisory lock and sums `llm_usage` (ADR-035), and each load run adds new cases. The runs got slower one after another while the backlog grew.
+- **Not established yet:** whether the cause is data growth (tables and indexes at 1.1–1.4 M rows on a 7.6 GiB VM), WAL and fsync cost on Docker Desktop, or host noise. Each needs its own measurement; tracked in TASKS.md (M15 benchmark regression check).
+
 ### 2026-12-04: M8.1 retrieval optimisation (ADR-044), final run on Golden v2
 **Pipeline.** Frozen at `ad0bcd7`:
 - recursive chunks

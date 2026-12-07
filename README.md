@@ -8,8 +8,8 @@ A simulated payment-risk intelligence platform. Each payment is decided by a det
 | Capability | Milestone |
 |---|---|
 | Concurrency-safe idempotency (PG unique key, no app locks): **50 concurrent same-key requests → 1 row**, [test](backend/tests/concurrency/test_idempotency_race.py) | M1 ✅ |
-| Reproducible, versioned risk decisions (rules + LR model + policy): **143,464 of 143,464 replayed exactly** ([script](backend/scripts/verify_decisions.py)); PR-AUC 0.536 on held-out synthetic data ([model card](docs/MODEL_CARD.md)) | M2 ✅ |
-| Hot path at **200 RPS, p99 42–59 ms** over 3 runs ([k6 script](load/transactions.js), [results](docs/BENCHMARK.md)) | M2 ✅ |
+| Reproducible, versioned risk decisions (rules + LR model + policy): **143,464 of 143,464 replayed exactly** in M2, and **1,037,781 with 0 mismatches** in M9.1 (17 analyst overrides checked against their originals) ([script](backend/scripts/verify_decisions.py)); PR-AUC 0.536 on held-out synthetic data ([model card](docs/MODEL_CARD.md)) | M2 ✅ |
+| Hot path at **200 RPS, p99 42–59 ms** over 3 runs ([k6 script](load/transactions.js), [results](docs/BENCHMARK.md)). Re-measured in M9.1 at 1.40 M transactions: **p99 77–256 ms, the 100 ms target met in 1 of 3 runs**; the tail is in Postgres writes and its cause is still open | M2 ✅ · M9.1 ⚠ |
 | Transactional outbox → Redpanda → inbox-deduplicated consumers, retry/DLQ/replay: **publisher and consumer SIGKILLed under 200 RPS, 36,002 events reconciled exactly**; consumer 754 → 1,419 events/s from 1 → 3 replicas ([results](docs/BENCHMARK.md)) | M3 ✅ |
 | LLM investigations with structured output and evidence-ID validation: fabricated citations rejected, timeouts and budget exhaustion fall back to human review, ≈ $0.0005 per case ([tests](backend/tests/integration/test_investigation.py), [costs](docs/LLM_COSTS.md)) | M4 ✅ |
 | Analyst auth (Supabase JWT), tenant-isolated case queue, audited actions, signed webhooks with a fixed retry schedule and SSRF guard ([tests](backend/tests/integration/test_analyst_api.py), [webhooks](backend/tests/integration/test_webhooks_admin.py)) | M5 ✅ |

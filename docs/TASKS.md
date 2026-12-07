@@ -219,8 +219,8 @@ Hardening:
 - [x] Operator command to redeliver a `dead` webhook (FAILURE_MATRIX F11): `dev.ps1 webhook-redeliver -DeliveryId <id>|all`
 
 Evidence:
-- [ ] Re-run `verify-decisions` on the current database (the 143,464 figure is from M2, before the 1.06 M-row load tests)
-- [ ] Re-run the hot-path benchmark and record commit, hardware and configuration next to the result
+- [x] Re-run `verify-decisions` on the current database: 1,037,781 decisions, 17 of them overrides, 0 mismatches (BENCHMARK.md M9.1)
+- [x] Re-run the hot-path benchmark and record commit, hardware and configuration next to the result (BENCHMARK.md M9.1): **p99 < 100 ms met in 1 of 3 isolated runs** (M6: 3 of 3); the tail is in Postgres writes
 - [x] Console work built after the M9 commit, committed and documented (2026-12-07): `GET /v1/overview`, `GET /v1/risk/config`, pages Overview and Rules, the public landing page, `e2e/console-pages.spec.ts`, `screenshots.spec.ts`, `landing-assets.spec.ts`; update M9_WALKTHROUGH and the TESTING inventory with their results
 
 The user's tasks:
@@ -276,6 +276,7 @@ Provisional targets: every released `(event type, version)` has a contract test;
 - [ ] Webhook delivery log and redelivery endpoint for merchants
 - [ ] Failure drills extended to the M11–M13 consumers; FAILURE_MATRIX rows for them
 - [ ] Benchmark regression script
+- [ ] Find the cause of the M9.1 hot-path tail regression (data growth, WAL/fsync on Docker Desktop, host noise) and the investigator's effect on it (budget lock); measure each separately
 
 ## M10 — Deploy (planned; runs last, ADR-046)
 Acceptance (plan v2): public URL; `docker compose up` on a clean box in < 5 min; all docs consistent.

@@ -48,7 +48,7 @@ export const LATENCY: LatencyFact[] = [
     p97: 26.8,
     p99: 49.9,
     target: { p99: 100, label: "plan target: p99 < 100 ms at 200 RPS" },
-    note: "Run 1 of 3. The other two runs: p99 88.0 and 50.6 ms. Target met in 3 of 3.",
+    note: "Run 1 of 3 in M6 (target met in 3 of 3). Re-measured in M9.1 at 1.40 M transactions: p99 77.4 to 255.9 ms, target met in 1 of 3, the tail in Postgres writes.",
     source: { doc: "docs/BENCHMARK.md", section: "M6, hot path, 200 RPS, 10 % trace sampling" },
   },
   {
@@ -80,11 +80,11 @@ export const LATENCY: LatencyFact[] = [
 export const FACTS: Fact[] = [
   {
     id: "replay",
-    value: "0 of 143,464",
+    value: "0 of 1,037,781",
     label: "decisions changed on replay",
     detail:
-      "verify_decisions.py replayed every stored decision from its feature snapshot and versions. None came out different.",
-    source: { doc: "docs/BENCHMARK.md", section: "M2, afterwards" },
+      "verify_decisions.py replayed every stored engine decision from its feature snapshot and versions, and checked the 17 analyst overrides against the decisions they override. None came out different.",
+    source: { doc: "docs/BENCHMARK.md", section: "M9.1 re-measure, decision replay" },
   },
   {
     id: "chaos",
