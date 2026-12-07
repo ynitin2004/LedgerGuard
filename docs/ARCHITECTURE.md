@@ -127,7 +127,7 @@ All ports bind to 127.0.0.1. Every service has a healthcheck except the distrole
 
 **Rendering.**
 - Cache Components and partial prerendering are on: the page shell is static, and everything that depends on the session streams inside Suspense.
-- A side effect: a not-found page for another tenant's case keeps HTTP 200 and adds `noindex`. This is documented Next.js behaviour, and the API's 404 means no data reaches the page.
+- A side effect: a not-found page for another tenant's case keeps HTTP 200 (documented Next.js behaviour; every page is `noindex` via the root layout), and the API's 404 means no data reaches the page.
 
 **Tests.**
 - **End to end:** Playwright, locally only, against the real stack.

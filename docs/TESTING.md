@@ -53,7 +53,7 @@ uv run python -m pytest -m "not integration"  # unit + property: 85 passed, 1 sk
 `backend/apps/web/e2e/analyst-flow.spec.ts` (Playwright, real stack, hosted Supabase Auth, video on) has 3 tests:
 1. **Signed-out visitors:** redirected to /login, and a wrong password gets the generic message.
 2. **Analyst A:** assign → note → approve (confirm dialog) → the case is closed. A second tab opened on the case before it closed gets the API's 409 when it approves. Signing out ends the session.
-3. **Analyst B (another tenant):** sees the not-found UI with `noindex`, and none of A's case data.
+3. **Analyst B (another tenant):** sees the not-found UI, and none of A's case data (no case ID, no AI summary or evidence).
 
 **How to run it:** locally only, with `npx playwright test` in `backend/apps/web`. It needs the API, the workers and the users from `seed_dashboard_users.py`.
 

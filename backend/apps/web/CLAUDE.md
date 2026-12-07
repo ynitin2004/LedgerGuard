@@ -26,7 +26,7 @@ Whenever building frontend UI:
 
 ## Commands (run inside `backend/apps/web`)
 ```
-npm run dev -- -p 3001      # http://127.0.0.1:3001 (Grafana owns 3000)
+npm run dev -- -H 127.0.0.1 -p 3001   # http://127.0.0.1:3001 (Grafana owns 3000)
 npm run lint                # eslint
 npx tsc --noEmit            # type check
 npm run build               # production build

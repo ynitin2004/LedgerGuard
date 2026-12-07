@@ -42,7 +42,6 @@ LedgerGuard/
 │   │                             bench_rag_service.py, bootstrap_intervals.py, sample_claims_for_review.py (M8.1), import_llm_ledger.py (carry the LLM ledger to a new machine),
 │   │                             seed_dashboard_users.py, demo_payments.py, show_case_trail.py (M9)
 │   └── tests/                    unit/, integration/ (real Postgres/Redis/Redpanda), concurrency/
-├── frontend/                     Next.js analyst dashboard (M9, not created yet)
 ├── infra/                        Dockerfiles + config: Postgres, OTel, Prometheus (+ alert rules),
 │                                 Grafana (+ dashboard), bench/scale.yml (API replicas)
 ├── docker-compose.yml            local stack (and the containerised API/workers profiles)
@@ -67,16 +66,16 @@ LedgerGuard/
 5. The router returns the decision as JSON. Errors anywhere become problem+json (`apps/api/problems.py`).
 6. Later, in the worker: `apps/worker/events.py` publishes the outbox event to Redpanda; consumers (`application/events.py`) process it exactly once.
 
-## How the frontend talks to the backend (implemented in M5; dashboard in M9)
-- **Protocol:** HTTPS + JSON REST under `/v1`. The API publishes its contract at `/openapi.json`; the frontend **generates a typed TypeScript client from it** (e.g. `openapi-typescript`), so both sides can't drift apart.
+## How the frontend talks to the backend (API in M5; dashboard in M9, ADR-045)
+- **Protocol:** HTTPS + JSON REST under `/v1`. The API publishes its contract at `/openapi.json`. The dashboard keeps hand-written types for the endpoints it uses (`backend/apps/web/lib/types.ts`).
 - **Two kinds of callers, two kinds of auth:**
   - *Merchants' servers* (machine to machine) send `X-API-Key`. An API key **never goes into a browser**.
-  - *Analysts in the browser* log in with Supabase Auth and send `Authorization: Bearer <JWT>`. The API verifies the token (issuer, audience, expiry) and reads the role (`analyst` / `admin`) from it (M5).
-- **CORS:** the API only accepts browser requests from the dashboard's own origin (an explicit allowlist, M5/M9).
+  - *Analysts* log in with Supabase Auth. The browser talks **only to the Next.js server** (a backend for the frontend), which forwards `Authorization: Bearer <access token>` to the API (`lib/api.ts`). The API verifies the token again against the project's JWKS and reads the role (`analyst` / `admin`) and tenant from `app_metadata`.
+- **No CORS:** the browser never calls the API, so the API needs no browser origin allowlist.
 - **Errors:** always RFC 9457 problem+json with a `correlation_id`, so the UI can show one ID that support can trace through logs.
 - **Lists:** cursor pagination (`?cursor=&limit=`), which stays fast however deep you page.
-- **Live updates:** the case queue polls first (simple and robust); Server-Sent Events can be added later if the queue needs to be instant.
-- **Hosting:** the dashboard is static/edge-hosted (Vercel, M9) and calls the API directly. No server-side secrets live in the frontend.
+- **Updates:** pages render on request and revalidate after each action; there is no polling yet.
+- **Hosting:** local on 127.0.0.1:3001 for now (`next start`). The Vercel deploy was deferred to M10.
 
 ## Where data lives
 | Data | Where |

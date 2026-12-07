@@ -42,7 +42,7 @@ Payments ──▶ API ──outbox──▶ Redpanda ──▶ investigator wor
 ./scripts/dev.ps1 up              # Postgres, Redis, Redpanda, observability
 ./scripts/dev.ps1 migrate
 ./scripts/dev.ps1 register-model  # once per database
-./scripts/dev.ps1 workers-up      # outbox-publisher, feature-updater, investigator, webhook-sender
+docker compose --profile workers up -d outbox-publisher feature-updater investigator webhook-sender
 ./scripts/dev.ps1 api             # API on 127.0.0.1:8000 (leave running)
 ```
 **Check:** `curl http://127.0.0.1:8000/readyz` returns `"status":"ready"`. Calling `/v1/investigations` without a token returns 401.
@@ -98,14 +98,14 @@ Open http://127.0.0.1:3001.
    - **Approve** or **Decline**: a confirm dialog opens, because this overrides the engine's decision and closes the case.
    - **On a closed case:** only notes are allowed.
 5. **Two tabs on the same case:** approve in one tab. Approving in the stale tab shows the API's 409 ("case is closed; only notes are allowed") and writes nothing.
-6. **Tenant isolation:** sign in as analyst B and open analyst A's case URL. You get "Case not found". The API returns 404 for another tenant's case, so the page has no data to show. Because the page streams, the HTTP status stays 200, and Next.js adds `noindex` (this is documented Next.js behaviour).
+6. **Tenant isolation:** sign in as analyst B and open analyst A's case URL. You get "Case not found". The API returns 404 for another tenant's case, so the page has no data to show. Because the page streams, the HTTP status stays 200 (documented Next.js behaviour). Every page is `noindex` anyway (root layout).
 7. **Sign out:** in the account menu → Sign out. `/cases` redirects to login again.
 
 ## 5. Check what an action wrote
 ```powershell
 uv run --directory backend python scripts/show_case_trail.py <case-id>
 ```
-Actual output for the case approved by the end-to-end test:
+Output for the case approved by the end-to-end test (abridged: times shortened, actions and audits folded onto one line each):
 ```
 == decision history (append-only): 2
   03:38:21 | review  | rules@1.0+model@v1+thresholds@1.0                  | ['VELOCITY_5M']
@@ -122,12 +122,12 @@ Actual output for the case approved by the end-to-end test:
 cd backend/apps/web
 npx playwright test          # reuses a server on :3001, or builds and starts one
 ```
-Three tests against the real stack, each recorded as video:
+Three tests against the real stack, each recorded as video (names shortened):
 | Test | Checks |
 |---|---|
 | signed-out visitors are sent to the login page | redirect, wrong-password message |
 | analyst A triages a case | assign → note → approve (confirm dialog) → closed; the stale second tab gets the 409; sign out ends the session |
-| analyst B cannot see analyst A's case | not-found UI, no case data, `noindex` |
+| analyst B cannot see analyst A's case | not-found UI, no case ID and no case data |
 
 - **Result on 2026-12-07:** `3 passed (7.3s)`.
 - **Videos:** copied to `docs/demo/m9/` (1-login-guard, 2-analyst-a-triage, 3-stale-tab-409, 4-analyst-b-isolation).
@@ -138,7 +138,7 @@ Three tests against the real stack, each recorded as video:
 | Symptom | Cause / fix |
 |---|---|
 | API returns 401 `DecodeError` for a real login | `LG_SUPABASE_JWKS_URL` / `LG_JWT_ISSUER` not set, or the API was started before you set them. Restart it. |
-| Signed in, but "no access" | The user has no `role` in `app_metadata`. Run the seed script. A changed role appears after the token refreshes (sign out and in). |
+| Signed in, but "No dashboard access" | The user has no `role` in `app_metadata`. Run the seed script. A changed role appears after the token refreshes (sign out and in). |
 | Queue empty for analyst A | Wrong `--tenant-a`, or the investigator hasn't opened the cases yet (check `rpk group describe investigator`). |
 | "Summary in progress" for a long time | The summariser works on the highest priority first, then the oldest. Old open cases run first. Scale the investigator (step 2 note). |
 | `seed_dashboard_users.py` says to set the key | `.env.supabase-admin` is missing or empty. |

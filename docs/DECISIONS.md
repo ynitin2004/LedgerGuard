@@ -399,7 +399,7 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 - **UI standards.** The UI follows the user's Frontend Development Standards (`backend/apps/web/CLAUDE.md`): shadcn/ui, and five design skills applied by a dedicated frontend agent.
 - **Testing.**
   - **End-to-end:** a Playwright test of the whole analyst flow, recorded as video, against the real stack and the hosted Auth. It runs locally only, because CI has no Supabase secret.
-  - **CI:** lint, type check and production build of the web app.
+  - **CI:** lint, type check, production build and `npm audit` of the web app.
 
 **Consequences.**
 - Dev tokens minted with `scripts/mint_dev_jwt.py` (HS256) stop working against an API that has `LG_SUPABASE_JWKS_URL` set, because the JWKS check takes precedence. Unset it to go back to dev tokens. The Python tests are unaffected, since they build settings without `.env`.

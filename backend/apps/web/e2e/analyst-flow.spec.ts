@@ -97,11 +97,10 @@ test("analyst B (another tenant) cannot see analyst A's case", async ({ page }) 
   test.skip(!workedCase, "needs the case from the previous test");
   await signIn(page, analystB);
   // The API answers 404 for another tenant's case. The page streams (loading.tsx), so
-  // Next.js keeps HTTP 200 and renders the not-found UI with a noindex tag (documented in
+  // Next.js keeps HTTP 200 and renders the not-found UI (documented in
   // node_modules/next/dist/docs/.../not-found.md). What matters: none of A's data shows.
   await page.goto(workedCase);
   await expect(page.getByRole("heading", { name: "Case not found" })).toBeVisible();
-  expect(await page.locator('meta[name="robots"][content*="noindex"]').count()).toBeGreaterThan(0);
   const caseId = workedCase.split("/").pop()!;
   await expect(page.getByText(caseId)).toHaveCount(0);
   await expect(page.getByText(/AI summary|Evidence/)).toHaveCount(0);

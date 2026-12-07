@@ -60,8 +60,8 @@ backend/            all Python: one uv project (pyproject.toml, uv.lock)
   apps/api/main.py    the API server (FastAPI)  <- `./scripts/dev.ps1 api`
   apps/worker/        background workers (outbox publisher, consumers, janitor)
   packages/ledgerguard/  shared library: domain, risk engine, events, database, Redis, Kafka
+  apps/web/           Next.js analyst dashboard (M9)
   migrations/  rules/  policy/  models/  scripts/  tests/
-frontend/           Next.js analyst dashboard (M9)
 infra/              Dockerfiles and config for Postgres, OTel, Prometheus, Grafana
 load/               k6 load test + committed benchmark results
 docs/               architecture, ADRs, tasks, benchmarks
