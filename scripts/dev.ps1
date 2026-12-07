@@ -9,7 +9,7 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('help', 'env', 'install', 'up', 'down', 'down-volumes', 'ps', 'logs', 'db-role',
                  'migrate', 'api', 'worker-janitor', 'api-client', 'train', 'register-model', 'seed',
-                 'verify-decisions', 'ingest-corpus', 'eval-retrieval', 'eval-rag', 'eval-rag-matrix', 'rag-up', 'rag-bench', 'rag-cold-start', 'image', 'bench-up', 'workers-up', 'reconcile', 'replay-dlq', 'load', 'chaos',
+                 'verify-decisions', 'ingest-corpus', 'eval-retrieval', 'eval-rag', 'eval-rag-matrix', 'rag-up', 'rag-bench', 'rag-cold-start', 'image', 'bench-up', 'workers-up', 'reconcile', 'replay-dlq', 'webhook-redeliver', 'load', 'chaos',
                  'test', 'test-linux', 'test-unit', 'lint', 'fmt',
                  'typecheck', 'check')]
     [string]$Target = 'help',
@@ -19,6 +19,8 @@ param(
     [string]$ApiKey = '',
     # Used by replay-dlq: ./scripts/dev.ps1 replay-dlq -EventId <id> (or all)
     [string]$EventId = '',
+    # Used by webhook-redeliver: ./scripts/dev.ps1 webhook-redeliver -DeliveryId <id> (or all)
+    [string]$DeliveryId = '',
     # Used by load: hot (200 RPS, 60 s), mixed (reads + writes), soak (100 RPS, 10 min)
     [ValidateSet('hot', 'mixed', 'soak')]
     [string]$Scenario = 'hot'
@@ -43,7 +45,7 @@ function Initialize-Env {
 
 switch ($Target) {
     'help' {
-        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq load chaos test test-linux test-unit lint fmt typecheck check'
+        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver load chaos test test-linux test-unit lint fmt typecheck check'
     }
     'env' { Initialize-Env }
     'install' { Invoke-Step uv @('sync', '--frozen', '--directory', 'backend') }
@@ -96,6 +98,12 @@ switch ($Target) {
         $dlqTarget = if ($EventId -eq 'all') { @('--all') } else { @('--event-id', $EventId) }
         Invoke-Step docker (@('compose', '--profile', 'workers', 'run', '--rm', '--no-deps', 'feature-updater',
             '/opt/venv/bin/python', '-m', 'apps.worker', 'replay-dlq') + $dlqTarget)
+    }
+    'webhook-redeliver' {
+        Initialize-Env
+        if (-not $DeliveryId) { throw 'Pass -DeliveryId <id> or -DeliveryId all' }
+        $hookTarget = if ($DeliveryId -eq 'all') { @('--all') } else { @('--delivery-id', $DeliveryId) }
+        Invoke-Step uv (@('run', '--directory', 'backend', 'python', '-m', 'apps.worker', 'webhook-redeliver') + $hookTarget)
     }
     'load' {
         if (-not $ApiKey) { throw 'Pass -ApiKey <key printed by ./scripts/dev.ps1 seed>' }

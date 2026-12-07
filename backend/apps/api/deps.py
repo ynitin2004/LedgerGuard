@@ -123,7 +123,7 @@ async def get_principal(
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
-        return verifier.verify(credentials.credentials)
+        return await verifier.verify_async(credentials.credentials)
     except AuthenticationError as exc:
         raise ProblemError(
             401,

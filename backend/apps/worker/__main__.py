@@ -170,6 +170,14 @@ def main(argv: Sequence[str] | None = None) -> None:
     target.add_argument("--event-id")
     target.add_argument("--all", action="store_true")
 
+    redeliver = roles.add_parser(
+        "webhook-redeliver", help="one more attempt for dead webhook deliveries (F11)"
+    )
+    which = redeliver.add_mutually_exclusive_group(required=True)
+    which.add_argument("--delivery-id", type=UUID)
+    which.add_argument("--all", action="store_true")
+    redeliver.add_argument("--operator", default="cli", help="name recorded in the audit log")
+
     args = parser.parse_args(argv)
     settings = get_settings()
     configure_logging(settings.log_level, settings.log_format)
@@ -188,6 +196,28 @@ def main(argv: Sequence[str] | None = None) -> None:
         asyncio.run(_until_signalled(lambda stop: _feature_updater(settings, stop)))
     elif args.role == "replay-dlq":
         asyncio.run(_replay(settings, None if args.all else args.event_id))
+    elif args.role == "webhook-redeliver":
+        from ledgerguard.application.webhooks import redeliver_dead
+
+        async def run_redeliver() -> list[tuple[UUID, UUID, int]]:
+            engine = create_engine(settings)
+            try:
+                factory = SqlAlchemyUnitOfWorkFactory(create_session_factory(engine))
+                return await redeliver_dead(
+                    factory, None if args.all else args.delivery_id, args.operator
+                )
+            finally:
+                await engine.dispose()
+
+        scheduled = asyncio.run(run_redeliver())
+        for new_id, event_id, attempt in scheduled:
+            sys.stdout.write(f"scheduled {new_id}: event {event_id}, attempt {attempt}\n")
+        sys.stdout.write(f"{len(scheduled)} delivery(ies) scheduled\n")
+        if not args.all and not scheduled:
+            sys.exit(
+                "not scheduled: no such dead delivery, a later attempt exists, "
+                "or the endpoint is disabled"
+            )
     elif args.role == "investigator":
         from apps.worker.investigator import run_investigator
 

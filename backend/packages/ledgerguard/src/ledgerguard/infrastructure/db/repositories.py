@@ -7,9 +7,10 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Interval, delete, func, literal, select, text, tuple_, update
+from sqlalchemy import Interval, case, delete, func, literal, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from ledgerguard.application.ports import (
     ApiClient,
@@ -783,12 +784,15 @@ class SqlCaseRepository:
         prompt_version: str,
         attempts: int,
         last_error: str | None,
-    ) -> None:
-        await self._session.execute(
-            update(InvestigationCaseRow)
-            .where(InvestigationCaseRow.id == case_id)
+    ) -> str:
+        c = InvestigationCaseRow
+        stored = await self._session.scalar(
+            update(c)
+            .where(c.id == case_id)
             .values(
-                status=status,
+                # An analyst may act while the worker holds the lease (approve, decline,
+                # escalate). Their status wins; the advisory summary is still stored.
+                status=case((c.status == "summarizing", status), else_=c.status),
                 summary=summary,
                 evidence_refs=evidence_refs,
                 llm_model=llm_model,
@@ -798,8 +802,10 @@ class SqlCaseRepository:
                 lease_until=None,
                 updated_at=func.now(),
             )
+            .returning(c.status)
             .execution_options(synchronize_session=False)
         )
+        return str(stored)
 
 
 class SqlLlmUsageRepository:
@@ -1007,13 +1013,16 @@ class SqlWebhookRepository:
         d, w = WebhookDeliveryRow, WebhookEndpointRow
         due = (
             select(d.id)
+            .join(w, w.id == d.endpoint_id)
             .where(
                 ((d.status == "pending") & (d.next_retry_at <= func.now()))
-                | ((d.status == "sending") & (d.lease_until < func.now()))  # abandoned
+                | ((d.status == "sending") & (d.lease_until < func.now())),  # abandoned
+                # A disabled endpoint gets nothing more; its deliveries stay as they are.
+                w.status == "active",
             )
             .order_by(d.next_retry_at)
             .limit(limit)
-            .with_for_update(skip_locked=True)
+            .with_for_update(of=d, skip_locked=True)
         )
         leased = await self._session.execute(
             update(d)
@@ -1062,6 +1071,37 @@ class SqlWebhookRepository:
             )
             .execution_options(synchronize_session=False)
         )
+
+    async def redeliver_dead(self, delivery_id: UUID | None) -> list[tuple[UUID, UUID, int]]:
+        d, w = WebhookDeliveryRow, WebhookEndpointRow
+        later = aliased(WebhookDeliveryRow)
+        dead = (
+            select(d.endpoint_id, d.event_id, d.event_type, d.attempt + 1, d.payload, func.now())
+            .join(w, w.id == d.endpoint_id)
+            .where(
+                d.status == "dead",
+                w.status == "active",
+                ~select(later.id)
+                .where(
+                    later.endpoint_id == d.endpoint_id,
+                    later.event_id == d.event_id,
+                    later.attempt > d.attempt,
+                )
+                .exists(),
+            )
+        )
+        if delivery_id is not None:
+            dead = dead.where(d.id == delivery_id)
+        rows = await self._session.execute(
+            pg_insert(d)
+            .from_select(
+                ["endpoint_id", "event_id", "event_type", "attempt", "payload", "next_retry_at"],
+                dead,
+            )
+            .on_conflict_do_nothing(index_elements=["endpoint_id", "event_id", "attempt"])
+            .returning(d.id, d.event_id, d.attempt)
+        )
+        return [(r.id, r.event_id, r.attempt) for r in rows]
 
 
 # websearch_to_tsquery ANDs every term; "or" keeps the same normalised lexemes but joins them

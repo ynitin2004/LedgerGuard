@@ -3,6 +3,7 @@ SSRF URL guard, JWT verification edge cases, request size limit."""
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import time
@@ -213,3 +214,39 @@ def test_blank_jwt_secret_means_unset_and_short_secrets_are_refused() -> None:
     assert make_settings(jwt_secret="").jwt_secret is None
     with pytest.raises(ValidationError):
         make_settings(jwt_secret="too-short")
+
+
+class _SlowJwks:
+    """A JWKS client whose key fetch blocks, like PyJWKClient on a cache miss."""
+
+    def get_signing_key_from_jwt(self, token: str) -> Any:
+        time.sleep(0.3)
+        raise jwt.PyJWKClientError("keys unavailable")
+
+
+def test_a_slow_jwks_fetch_does_not_block_the_event_loop() -> None:
+    """M9.1: JwtVerifier.verify blocked the event loop on a JWKS cache miss."""
+    verifier = JwtVerifier(
+        issuer="ledgerguard-dev", audience="authenticated", jwks_url="https://127.0.0.1:1/jwks"
+    )
+    verifier._jwks = _SlowJwks()  # type: ignore[assignment]
+
+    async def scenario() -> float:
+        worst = 0.0
+
+        async def ticker() -> None:
+            nonlocal worst
+            loop = asyncio.get_running_loop()
+            for _ in range(20):
+                start = loop.time()
+                await asyncio.sleep(0.01)
+                worst = max(worst, loop.time() - start - 0.01)
+
+        async def check() -> None:
+            with pytest.raises(AuthenticationError):
+                await verifier.verify_async(token())
+
+        await asyncio.gather(ticker(), check())
+        return worst
+
+    assert asyncio.run(scenario()) < 0.15  # a blocked loop would stall ~0.3 s

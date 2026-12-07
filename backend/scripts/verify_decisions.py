@@ -3,7 +3,8 @@
     uv run python scripts/verify_decisions.py            # exit 1 on any mismatch
 
 Rules and thresholds are loaded by the versions stored on each decision, the model
-from model_registry by its stored version. Read-only; runs as the app role.
+from model_registry by its stored version. Analyst overrides are not replayed: each is
+checked against the engine decision it overrides (M9.1). Read-only; runs as the app role.
 """
 
 from __future__ import annotations
@@ -15,7 +16,8 @@ from collections import Counter
 
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from ledgerguard.application.replay import replay
+from ledgerguard.application.ports import StoredRiskDecision
+from ledgerguard.application.replay import verify_transaction
 from ledgerguard.config import get_settings
 from ledgerguard.infrastructure.db.engine import create_session_factory
 from ledgerguard.infrastructure.db.uow import SqlAlchemyUnitOfWorkFactory
@@ -33,7 +35,8 @@ async def verify(limit: int | None) -> tuple[Counter[str], list[str]]:
         factory = SqlAlchemyUnitOfWorkFactory(create_session_factory(engine))
         async with factory() as uow:
             for txn_id in await uow.risk_decisions.transaction_ids(limit):
-                for stored in await uow.risk_decisions.list_for_transaction(txn_id):
+                stored_rows = await uow.risk_decisions.list_for_transaction(txn_id)
+                for stored in stored_rows:
                     key = (stored.rules_version, stored.model_version, stored.thresholds_version)
                     if key not in engines:
                         model = await uow.models.get(stored.model_version)
@@ -44,10 +47,16 @@ async def verify(limit: int | None) -> tuple[Counter[str], list[str]]:
                             model=model,
                             policy=load_policy(settings.risk_assets_dir, key[2]),
                         )
-                    result = replay(stored, engines[key])
-                    tally["match" if result.matches else "MISMATCH"] += 1
-                    if not result.matches:
-                        failures.append(f"{result.decision_id}: {result.differences}")
+
+                def engine_for(d: StoredRiskDecision) -> RiskEngine:
+                    return engines[(d.rules_version, d.model_version, d.thresholds_version)]
+
+                for result in verify_transaction(stored_rows, engine_for):
+                    if result.matches:
+                        tally["match" if result.kind == "engine" else "override_ok"] += 1
+                    else:
+                        tally["MISMATCH"] += 1
+                        failures.append(f"{result.kind} {result.decision_id}: {result.differences}")
     finally:
         await engine.dispose()
     return tally, failures

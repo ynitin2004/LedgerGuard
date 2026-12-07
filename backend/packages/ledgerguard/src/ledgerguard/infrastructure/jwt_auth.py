@@ -13,6 +13,7 @@ can set; ``user_metadata`` is user-editable and is ignored.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 from uuid import UUID
 
@@ -45,6 +46,13 @@ class JwtVerifier:
         self._secret = secret
         self._jwks = PyJWKClient(jwks_url, cache_keys=True, lifespan=600) if jwks_url else None
         self._leeway = leeway_s
+
+    async def verify_async(self, token: str) -> Principal:
+        """For the event loop. A JWKS cache miss fetches keys over HTTP (blocking), so with
+        JWKS the whole check runs in a worker thread; HS256 has no I/O and runs inline."""
+        if self._jwks is not None:
+            return await asyncio.to_thread(self.verify, token)
+        return self.verify(token)
 
     def verify(self, token: str) -> Principal:
         try:

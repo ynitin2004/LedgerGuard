@@ -207,16 +207,16 @@ Docs:
 - [x] Docs reconciled with the code (2026-12-07): status table, README, ADR index 001–048, ARCHITECTURE banners and diagram, API_SPEC, DATA_MODEL, SECURITY, FAILURE_MATRIX, TESTING, MODEL_CARD, LLM_COSTS, CODEBASE_MAP, PRD
 - [x] [ROADMAP.md](ROADMAP.md) (the external review, checked against the repository) and [DESIGN.md](DESIGN.md) (console direction); ADR-046, ADR-047, ADR-048
 
-Defects (found by reading the code on 2026-12-07; not yet reproduced by a test):
-- [ ] The summariser can overwrite an analyst's decision: `finish()` has no status condition, and approve / decline / escalate are allowed while a case is `summarizing`
-- [ ] `verify-decisions` fails once any analyst override exists: override rows (`policy_version` ending `+analyst_override`) are replayed and can never match
-- [ ] A disabled webhook endpoint still receives its pending retries: `lease_due` ignores the endpoint's status
+Defects (found by reading the code on 2026-12-07; each reproduced by a failing test, then fixed):
+- [x] The summariser can overwrite an analyst's decision (fixed, ADR-049; `test_an_analyst_action_during_summarising_is_not_overwritten`): `finish()` has no status condition, and approve / decline / escalate are allowed while a case is `summarizing`
+- [x] `verify-decisions` fails once any analyst override exists (fixed, ADR-049; `tests/unit/test_replay_overrides.py`): override rows (`policy_version` ending `+analyst_override`) are replayed and can never match
+- [x] A disabled webhook endpoint still receives its pending retries (fixed, ADR-049; `test_a_disabled_endpoint_gets_no_more_retries`): `lease_due` ignores the endpoint's status
 
 Hardening:
-- [ ] When `LG_ENV=production`, refuse the dev values of `LG_JWT_SECRET` and `LG_WEBHOOK_MASTER_KEY` from `.env.example`, and refuse `webhook_allow_insecure` set to true (it is off by default)
-- [ ] JWKS fetch off the event loop (`JwtVerifier.verify` blocks on a cache miss)
-- [ ] Cross-tenant tests for `GET /v1/transactions/{id}/decisions` and for webhook endpoint list and delete
-- [ ] Operator command to redeliver a `dead` webhook (FAILURE_MATRIX F11; from the backlog)
+- [x] When `LG_ENV=production`, refuse the dev values of `LG_JWT_SECRET` and `LG_WEBHOOK_MASTER_KEY` from `.env.example`, and refuse `webhook_allow_insecure` set to true (it is off by default)
+- [x] JWKS fetch off the event loop (`JwtVerifier.verify_async`; `test_a_slow_jwks_fetch_does_not_block_the_event_loop`) (`JwtVerifier.verify` blocks on a cache miss)
+- [x] Cross-tenant tests for `GET /v1/transactions/{id}/decisions` and for webhook endpoint list and delete (`test_merchants_cannot_reach_each_others_decisions_or_endpoints`)
+- [x] Operator command to redeliver a `dead` webhook (FAILURE_MATRIX F11): `dev.ps1 webhook-redeliver -DeliveryId <id>|all`
 
 Evidence:
 - [ ] Re-run `verify-decisions` on the current database (the 143,464 figure is from M2, before the 1.06 M-row load tests)
@@ -295,6 +295,6 @@ Acceptance (plan v2): public URL; `docker compose up` on a clean box in < 5 min;
 - [x] M2: pin the `grafana/k6` image tag: `1.7.0` (ADR-010)
 - [x] M6: trace backend: Jaeger v2 (ADR-039)
 - [x] M6: dependency audit in CI (pip-audit job + Dependabot)
-- [ ] M9.1: operator command to redeliver a `dead` webhook (FAILURE_MATRIX F11)
+- [x] M9.1: operator command to redeliver a `dead` webhook (FAILURE_MATRIX F11)
 - [ ] M10: Alertmanager routing for the M6 alerts; autoscaler (ECS target tracking) on the ADR-029 signals
 - [ ] M10: `compose.prod.yml`, `infra/caddy`, `infra/ec2-bootstrap.sh` (intentionally not created in M0)

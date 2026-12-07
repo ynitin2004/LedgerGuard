@@ -48,16 +48,20 @@ All data is synthetic. `customer_token` is an opaque token, not a PAN or persona
 - Only the project URL and the publishable key reach the browser. The project ref appears in `.mcp.json` and M9_WALKTHROUGH.md; it is an identifier, not a credential.
 - `backend/apps/web/e2e/.users.json` holds the seeded test users' passwords in plain text. It is git-ignored and was never committed.
 
-## Open items (2026-12-07, tracked in TASKS.md M9.1)
+## Closed in M9.1 (ADR-049)
+- **Dev secrets refused in production:** with `LG_ENV=production`, settings fail to load if `LG_JWT_SECRET` or `LG_WEBHOOK_MASTER_KEY` is a development value from `.env.example` (contains `dev-only` or `change-me`), or if `LG_WEBHOOK_ALLOW_INSECURE` is true (`tests/unit/test_production_settings.py`).
+- **Disabled webhook endpoints** get no further attempts (`test_a_disabled_endpoint_gets_no_more_retries`).
+- **The summariser can no longer reset a case an analyst acted on** (`test_an_analyst_action_during_summarising_is_not_overwritten`).
+- **JWKS key fetch** runs off the event loop (`JwtVerifier.verify_async`).
+- **Cross-tenant tests** for `GET /v1/transactions/{id}/decisions` and webhook endpoint list and delete (`test_merchants_cannot_reach_each_others_decisions_or_endpoints`).
+
+## Open items (2026-12-07, tracked in TASKS.md)
 | Item | Risk | Owner |
 |---|---|---|
 | Rotate the Supabase secret key that was pasted in chat during M9 setup | A leaked admin key can create users with any role and tenant | user |
 | Turn off public sign-up in the Supabase project | A self-registered user gets no role, so the API refuses them, but the account should not exist | user |
-| The dev values of `LG_JWT_SECRET` and `LG_WEBHOOK_MASTER_KEY` from `.env.example` are accepted when `LG_ENV=production`, and so is `webhook_allow_insecure` set to true (it is off by default) | A deploy that copies `.env.example` runs with public secrets | M9.1 |
-| A disabled webhook endpoint still receives scheduled retries | Data keeps going to an endpoint the merchant turned off | M9.1 |
-| The summariser can reset a case an analyst closed | The case status stops matching the audited action (the override decision itself is not changed) | M9.1 |
 | `assigned_to` is free text; any analyst can close an escalated case | Weak separation of duties | M14 |
-| Tenant isolation rests on query filters, not row-level security; no cross-tenant test for `/decisions` and webhook endpoints | One missing filter would leak across tenants | tests in M9.1; RLS is a design question for M11 |
+| Tenant isolation rests on query filters, not row-level security | One missing filter would leak across tenants | RLS is a design question for M11 (the M9.1 cross-tenant tests cover `/decisions` and webhook endpoints) |
 | Test users' passwords in `e2e/.users.json` | Low while the Supabase project holds no real data | rotate with the key |
 
 A search of the tracked files on 2026-12-07 (provider key patterns, private keys, JWTs, quoted password literals) found placeholders and test fixtures only.

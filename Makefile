@@ -2,7 +2,7 @@
 # Windows equivalent with identical targets: ./scripts/dev.ps1 <target>
 # Python code lives in backend/; uv commands run there (uv --directory backend).
 .DEFAULT_GOAL := help
-.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq load load-soak load-mixed chaos test test-linux test-unit lint fmt typecheck check
+.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver load load-soak load-mixed chaos test test-linux test-unit lint fmt typecheck check
 
 help:  ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -88,6 +88,9 @@ workers-up: env image  ## Start the event workers (outbox-publisher, feature-upd
 
 reconcile: env  ## Outbox vs topic vs inbox counts (fails if not reconciled)
 	docker compose --profile workers run --rm --no-deps feature-updater /opt/venv/bin/python -m apps.worker reconcile --strict
+
+webhook-redeliver: env  ## One more attempt for a dead webhook delivery: make webhook-redeliver DELIVERY=<id>  (or DELIVERY=all)
+	uv run --directory backend python -m apps.worker webhook-redeliver $(if $(filter all,$(DELIVERY)),--all,--delivery-id $(DELIVERY))
 
 replay-dlq: env  ## Replay dead-lettered events: make replay-dlq EVENT=<id>  (or EVENT=all)
 	docker compose --profile workers run --rm --no-deps feature-updater /opt/venv/bin/python -m apps.worker replay-dlq $(if $(filter all,$(EVENT)),--all,--event-id $(EVENT))

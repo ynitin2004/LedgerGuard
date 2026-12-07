@@ -32,7 +32,6 @@ uv run python -m pytest -m "not integration"  # unit + property: 85 passed, 1 sk
 Test counts on this page and in TASKS.md are the counts on the dates shown (210 on 2026-12-04 for M6; 251 for M8). The suite has not been re-counted since; M9.1 re-runs it and records the result.
 
 ## Planned test work (ADR-046)
-- **M9.1:** a failing test for each open defect before its fix (FAILURE_MATRIX D1–D3); cross-tenant tests for `GET /v1/transactions/{id}/decisions` and for webhook endpoint list and delete; a `verify-decisions` run on a database that holds analyst overrides.
 - **M11:** link features, replay of new-version decisions, no link across tenants.
 - **M12:** shadow scoring changes no decision; activation reaches every API process.
 - **M13:** a training set cut at time T holds no label that became available after T.
@@ -50,6 +49,17 @@ Test counts on this page and in TASKS.md are the counts on the dates shown (210 
 - `backend/tests/integration/test_transactions_api.py`: create + get; audit row and stored response written in the same transaction; replay (field order, currency case); 409; per-client key scoping and cross-client 404; 401 for missing, unknown and revoked keys; 422 for missing or invalid Idempotency-Key; expired key treated as new + janitor purge; app role cannot UPDATE/DELETE/TRUNCATE audit events, INSERT API clients or run DDL.
 - `backend/tests/concurrency/test_idempotency_race.py`: 50 concurrent identical requests → 50×201 with identical bodies, 49 `Idempotent-Replayed`, 1 transaction row, 1 audit event; 20 concurrent different bodies on one key → 1×201 + 19×409, 1 row.
 - `backend/tests/integration/test_db_readiness.py` now round-trips `0002` too (downgrade to base, upgrade head).
+
+## M9.1 test inventory
+Each defect test failed before its fix (FAILURE_MATRIX D1–D3, ADR-049).
+- `backend/tests/integration/test_investigation.py::test_an_analyst_action_during_summarising_is_not_overwritten` (D1): the analyst closes one case and escalates another while the worker holds the lease; both statuses stand and the summaries are stored.
+- `backend/tests/unit/test_replay_overrides.py` (D2): an override passes verification and its engine row is still replayed; a tampered engine row still fails; an override that differs from its original (score, snapshot, model version, missing marker, no reference) or whose original is in another transaction fails.
+- `backend/tests/integration/test_webhooks_admin.py`:
+  - `test_a_disabled_endpoint_gets_no_more_retries` (D3)
+  - `test_merchants_cannot_reach_each_others_decisions_or_endpoints`: merchant B gets 404 and no decision data for A's transaction, sees none of A's endpoints, and cannot delete one
+  - `test_an_operator_can_redeliver_a_dead_webhook_once` and `test_dead_deliveries_of_a_disabled_endpoint_are_not_redelivered` (F11): attempt 6 is sent and succeeds, a second run schedules nothing, the action is audited; a disabled endpoint is skipped
+- `backend/tests/unit/test_production_settings.py`: with `LG_ENV=production` the `.env.example` secrets and insecure webhooks are refused; real or unset secrets are accepted; other environments keep the dev values.
+- `backend/tests/unit/test_m5_security.py::test_a_slow_jwks_fetch_does_not_block_the_event_loop`: a key fetch that blocks for 300 ms leaves the event loop responsive.
 
 ## M9 test inventory
 `backend/apps/web/e2e/analyst-flow.spec.ts` (Playwright, real stack, hosted Supabase Auth, video on) has 3 tests:

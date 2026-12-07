@@ -330,7 +330,10 @@ class CaseRepository(Protocol):
         prompt_version: str,
         attempts: int,
         last_error: str | None,
-    ) -> None: ...
+    ) -> str:
+        """Store the summary outcome; returns the case status afterwards. The status only
+        changes while the case is still `summarizing` (an analyst's action wins)."""
+        ...
 
 
 class LlmUsageRepository(Protocol):
@@ -474,6 +477,12 @@ class WebhookRepository(Protocol):
     async def record_result(
         self, delivery_id: UUID, *, status: str, http_status: int | None, error: str | None
     ) -> None: ...
+
+    async def redeliver_dead(self, delivery_id: UUID | None) -> list[tuple[UUID, UUID, int]]:
+        """Schedule one more attempt, due now, for a dead delivery (None = every dead one).
+        Only the latest attempt of an event, only for active endpoints; idempotent.
+        Returns (new delivery id, event id, attempt) per scheduled attempt."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)

@@ -6,7 +6,7 @@ Everything in LedgerGuard's backend is one of these two programs. All the other 
 | Program | Entry file | Start it | What it does |
 |---|---|---|---|
 | **API server** | [`backend/apps/api/main.py`](../backend/apps/api/main.py) → `create_app()` | `./scripts/dev.ps1 api` (= `uvicorn --factory apps.api.main:create_app`, inside `backend/`) → http://127.0.0.1:8000, interactive docs at `/docs` | Receives HTTP requests (payments, reads), decides, answers |
-| **Worker** | [`backend/apps/worker/__main__.py`](../backend/apps/worker/__main__.py) | `python -m apps.worker <role>` inside `backend/`, or as containers: `./scripts/dev.ps1 workers-up` | Background jobs: `outbox-publisher`, `feature-updater`, `investigator` (AI case summaries), `janitor`, `replay-dlq`, `reconcile`, `llm-spend` |
+| **Worker** | [`backend/apps/worker/__main__.py`](../backend/apps/worker/__main__.py) | `python -m apps.worker <role>` inside `backend/`, or as containers: `./scripts/dev.ps1 workers-up` | Background jobs: `outbox-publisher`, `feature-updater`, `investigator` (AI case summaries), `janitor`, `replay-dlq`, `webhook-redeliver`, `reconcile`, `llm-spend` |
 
 Postgres, Redis, Redpanda and the observability stack run in Docker (`./scripts/dev.ps1 up`, defined in `docker-compose.yml`).
 

@@ -379,3 +379,38 @@ def test_cases_carry_citable_handbook_excerpts(db: Database) -> None:
             assert any(r.startswith("kb:") for r in c["refs"])
 
     asyncio.run(scenario())
+
+
+def test_an_analyst_action_during_summarising_is_not_overwritten(db: Database) -> None:
+    """M9.1 defect: the analyst closes or escalates a case while the worker holds its lease.
+    The summary still lands (it is advisory), but the analyst's status must stand."""
+
+    async def scenario() -> None:
+        await reset_open(db)
+        txns = await make_cases(db, "cus_race")
+        engine, factory = factory_for(db)
+        try:
+            summarizer = CaseSummarizer(factory, MockLLMClient("valid"), FREE)
+            async with factory() as uow:
+                leased = await uow.cases.lease(limit=10, lease_s=120)
+                await uow.commit()
+            assert {(await case(db, t))["status"] for t in txns} == {"summarizing"}
+            # The analyst acts mid-summary (the state machine allows it from summarizing).
+            await owner_query(
+                db,
+                "UPDATE investigation_cases SET status = CASE priority "
+                "WHEN 1 THEN 'closed' ELSE 'escalated' END WHERE transaction_id = ANY(:t)",
+                t=txns,
+            )
+            for leased_case in leased:
+                await summarizer.summarize(leased_case)
+        finally:
+            await engine.dispose()
+        declined, reviewed = (await case(db, txns[1])), (await case(db, txns[0]))
+        assert declined["status"] == "closed"
+        assert reviewed["status"] == "escalated"
+        for c in (declined, reviewed):
+            assert c["summary"] is not None  # the advisory summary is still stored
+            assert c["attempts"] == 1
+
+    asyncio.run(scenario())

@@ -232,7 +232,7 @@ class CaseSummarizer:
         refs: list[str] | None = None,
     ) -> SummaryOutcome:
         async with self._uow_factory() as uow:
-            await uow.cases.finish(
+            stored = await uow.cases.finish(
                 case.id,
                 status=status,
                 summary=summary,
@@ -244,6 +244,11 @@ class CaseSummarizer:
             )
             await uow.commit()
         log.info(
-            "case.finished", case_id=str(case.id), status=status, attempts=attempts, error=error
+            "case.finished",
+            case_id=str(case.id),
+            status=stored,
+            outcome=status,
+            attempts=attempts,
+            error=error,
         )
         return SummaryOutcome(status, attempts, error)

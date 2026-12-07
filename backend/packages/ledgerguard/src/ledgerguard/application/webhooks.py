@@ -108,6 +108,29 @@ async def disable_endpoint(
         await uow.commit()
 
 
+async def redeliver_dead(
+    uow_factory: UnitOfWorkFactory, delivery_id: UUID | None, operator: str
+) -> list[tuple[UUID, UUID, int]]:
+    """Operator command (FAILURE_MATRIX F11): one more attempt for dead deliveries, after the
+    merchant fixed their endpoint. If it fails too, the sender marks it dead again."""
+    async with uow_factory() as uow:
+        scheduled = await uow.webhooks.redeliver_dead(delivery_id)
+        for new_id, _event_id, attempt in scheduled:
+            await uow.audit.add(
+                AuditEvent(
+                    f"operator:{operator}",
+                    "webhook_delivery.redeliver",
+                    "webhook_delivery",
+                    str(new_id),
+                    None,
+                    {"attempt": attempt},
+                )
+            )
+        await uow.commit()
+    log.info("webhook.redelivery_scheduled", count=len(scheduled), delivery_id=str(delivery_id))
+    return scheduled
+
+
 class WebhookFanout:
     """Consumer handler: schedule attempt 1 for each subscribed endpoint (idempotent)."""
 

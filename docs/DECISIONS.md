@@ -53,6 +53,7 @@ Source of truth for scope: *LedgerGuard AI — Final Project Plan v2* (supersede
 | 046 | Roadmap after plan v2: milestones 9.1 and 11–15, M10 last | post-M9 |
 | 047 | Entity relationships in Postgres; no graph database without a measured limit | M11 (decided) |
 | 048 | Challenger models: offline and shadow only until ADR-005 is met | M12 (decided) |
+| 049 | M9.1 fixes: the analyst's status wins, overrides are verified not replayed, disabled endpoints get nothing, one manual redelivery | M9.1 |
 
 ---
 
@@ -473,3 +474,20 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 - Serving a tree model for real decisions needs its own ADR, covering how it is scored without native code in the API image (for example a JSON tree dump with a pure-Python scorer, parity-tested like the current model) and its effect on hot-path latency.
 - The comparison uses the evaluation fixed in M12 (customer-disjoint temporal split), decided before the challenger is trained.
 **Consequences.** "LightGBM did not beat the baseline" is an acceptable, publishable outcome. On data this simple the linear model may well stay; M11's link features are the more likely source of a real difference.
+
+## ADR-049 M9.1 fixes: who wins a race, how overrides are verified, what a disabled endpoint gets
+**Status:** Accepted 2026-12-07 (M9.1).
+
+**Context.** Three defects found by reading the code (TASKS.md M9.1), each now reproduced by a test that failed before the fix:
+1. An analyst may approve, decline or escalate while the investigator holds the case's lease (`summarizing`). The worker's `finish()` then wrote `summarized` or `needs_review` over the analyst's status.
+2. An analyst override is a new `risk_decisions` row that copies the engine row's snapshot and versions but records the analyst's decision. `verify-decisions` replayed it through the engine, so it could never match.
+3. `lease_due` ignored the endpoint's status, so a merchant who deleted (disabled) an endpoint kept receiving its pending retries.
+
+**Decision.**
+- **The analyst's status wins.** `finish()` stores the advisory summary in every case but changes the status only while it is still `summarizing` (`CASE WHEN status = 'summarizing'`). Analysts are not blocked while a summary is being written; the summary is still useful on a closed case. `finish()` returns the stored status, and the worker logs both the stored status and its own outcome.
+- **Overrides are verified, not replayed.** `verify_transaction()` (`application/replay.py`) replays engine rows as before and checks each override against the engine row it names in `evidence_refs` (`override:<decision id>:<actor>`): same transaction, same versions, score, model score and snapshot, `policy_version` with the `+analyst_override` suffix, reason codes plus `ANALYST_OVERRIDE`, decision approve or decline. `verify_decisions.py` reports `match`, `override_ok` and `MISMATCH`.
+- **A disabled endpoint gets nothing.** `lease_due` only claims deliveries whose endpoint is `active`. Its deliveries stay as they are (pending, or dead); nothing is deleted.
+- **One manual redelivery (F11).** `python -m apps.worker webhook-redeliver --delivery-id <id> | --all` inserts attempt n + 1, due now, with the same event and payload, for a `dead` delivery that is the latest attempt of its event and whose endpoint is active. It is idempotent (a second run finds a later attempt) and audited (`operator:<name>`, `webhook_delivery.redeliver`). If that attempt fails, the sender marks it dead again: no new retry schedule.
+
+**Consequences.** No schema change. The 143,464-decision replay figure (M2) predates overrides; the M9.1 re-run on the current database is the new figure (BENCHMARK.md). A re-enable API for endpoints does not exist; if one is added, pending deliveries resume.
+

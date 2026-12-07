@@ -6,8 +6,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AliasChoices, Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Markers of the throwaway values in .env.example (M9.1): never valid in production.
+DEV_SECRET_MARKERS = ("dev-only", "change-me")
 
 
 class Settings(BaseSettings):
@@ -133,6 +136,21 @@ class Settings(BaseSettings):
     webhook_timeout_s: float = Field(default=5.0, gt=0)
     # Local only: allow http:// and private/loopback hosts (the receiver stub). Never in prod.
     webhook_allow_insecure: bool = False
+
+    @model_validator(mode="after")
+    def _no_dev_secrets_in_production(self) -> Settings:
+        if self.env != "production":
+            return self
+        for name, secret in (
+            ("LG_JWT_SECRET", self.jwt_secret),
+            ("LG_WEBHOOK_MASTER_KEY", self.webhook_master_key),
+        ):
+            value = secret.get_secret_value().lower() if secret is not None else ""
+            if any(marker in value for marker in DEV_SECRET_MARKERS):
+                raise ValueError(f"{name} is the development value from .env.example")
+        if self.webhook_allow_insecure:
+            raise ValueError("LG_WEBHOOK_ALLOW_INSECURE must be false in production")
+        return self
 
     @property
     def owner_database_url(self) -> str:
