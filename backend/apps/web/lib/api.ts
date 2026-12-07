@@ -1,0 +1,75 @@
+import "server-only";
+
+import { getAccessToken } from "@/lib/session";
+import type { CaseAction, CaseDetail, CasePage, CaseStatus, Problem } from "@/lib/types";
+
+/**
+ * Server-only client for the LedgerGuard analyst API. The browser never calls the API:
+ * the Next.js server forwards the signed-in user's Supabase access token as a Bearer
+ * token, and the API verifies it against the project's JWKS (ADR-038, ADR-045).
+ */
+const API_URL = process.env.LG_API_URL ?? "http://127.0.0.1:8000";
+
+export class ApiError extends Error {
+  constructor(public readonly problem: Problem) {
+    super(problem.detail ?? problem.title ?? `API error ${problem.status}`);
+  }
+  get status(): number {
+    return this.problem.status;
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = await getAccessToken();
+  if (!token) throw new ApiError({ status: 401, title: "Not signed in" });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: {
+        ...init.headers,
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+        ...(init.body ? { "Content-Type": "application/json" } : {}),
+      },
+      cache: "no-store", // per-user, always fresh
+    });
+  } catch {
+    throw new ApiError({ status: 503, title: "LedgerGuard API is unreachable" });
+  }
+  if (!res.ok) {
+    const problem = (await res.json().catch(() => null)) as Problem | null;
+    throw new ApiError(problem ?? { status: res.status, title: res.statusText });
+  }
+  return (await res.json()) as T;
+}
+
+export interface CaseQuery {
+  status?: CaseStatus;
+  priority?: 1 | 2;
+  cursor?: string;
+  limit?: number;
+}
+
+export function listCases(query: CaseQuery = {}): Promise<CasePage> {
+  const params = new URLSearchParams();
+  if (query.status) params.set("status", query.status);
+  if (query.priority) params.set("priority", String(query.priority));
+  if (query.cursor) params.set("cursor", query.cursor);
+  params.set("limit", String(query.limit ?? 25));
+  return request<CasePage>(`/v1/investigations?${params}`);
+}
+
+export function getCase(id: string): Promise<CaseDetail> {
+  return request<CaseDetail>(`/v1/investigations/${encodeURIComponent(id)}`);
+}
+
+export function actOnCase(
+  id: string,
+  body: { action: CaseAction; note?: string; assignee?: string },
+): Promise<CaseDetail> {
+  return request<CaseDetail>(`/v1/investigations/${encodeURIComponent(id)}/actions`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}

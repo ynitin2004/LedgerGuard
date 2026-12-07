@@ -1,0 +1,206 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * LedgerGuard analyst console: design tokens.
+ *
+ * Palette: a cool mineral canvas with slate ink and one "ledger teal" accent for
+ * interaction. Decision colours are reserved for what the engine decided (declined,
+ * review, approved) and never reused as decoration. The AI summary has its own muted
+ * indigo, so advisory content can't be mistaken for an authoritative decision.
+ * Light mode only for M9.
+ */
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "Cascadia Mono", monospace;
+
+  /* Type scale: dense tool, 14px working size, 1.2 ratio above it. */
+  --text-2xs: 0.6875rem; /* 11px: only for counts inside chips */
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem; /* 12px: secondary metadata */
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.875rem; /* 14px: tables, controls, body */
+  --text-sm--line-height: 1.375rem;
+  --text-base: 0.9375rem; /* 15px: prose (AI summary, notes) */
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem; /* 18px: section titles */
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.375rem; /* 22px: page titles */
+  --text-xl--line-height: 1.875rem;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-surface: var(--surface);
+  --color-rule-strong: var(--rule-strong);
+
+  --color-decline: var(--decline);
+  --color-decline-soft: var(--decline-soft);
+  --color-review: var(--review);
+  --color-review-soft: var(--review-soft);
+  --color-approve: var(--approve);
+  --color-approve-soft: var(--approve-soft);
+  --color-advisory: var(--advisory);
+  --color-advisory-soft: var(--advisory-soft);
+  --color-highlight: var(--highlight);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+:root {
+  color-scheme: light;
+
+  /* Base */
+  --background: #f3f5f6; /* canvas */
+  --surface: #ffffff; /* panels, tables */
+  --foreground: #18232d; /* slate ink, 14.9:1 on white */
+  --muted-foreground: #56636f; /* 6.0:1 on white, 5.5:1 on canvas */
+  --border: #d8dee2; /* hairline rules */
+  --rule-strong: #b7c1c8;
+  --input: #c3ccd2;
+
+  /* Interaction accent: ledger teal (7.4:1 on white) */
+  --primary: #0b5e6b;
+  --primary-foreground: #ffffff;
+  --ring: #0b5e6b;
+  --highlight: #fff3c4; /* :target flash on cited evidence */
+
+  /* Engine decisions (text colours all >= 5.9:1 on their soft background) */
+  --decline: #a1262d;
+  --decline-soft: #fbeceb;
+  --review: #7f5200;
+  --review-soft: #fbf1dc;
+  --approve: #2b6a3d;
+  --approve-soft: #e8f3eb;
+
+  /* Advisory AI content */
+  --advisory: #4f4386;
+  --advisory-soft: #f2f0fa;
+
+  /* shadcn roles mapped onto the palette */
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface);
+  --popover-foreground: var(--foreground);
+  --secondary: #e7ecef;
+  --secondary-foreground: var(--foreground);
+  --muted: #eaeef0;
+  --accent: #e2eef0;
+  --accent-foreground: #0b4b56;
+  --destructive: var(--decline);
+
+  --radius: 0.375rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    /* Keep focused and anchored elements clear of the sticky 56px header. */
+    scroll-padding-top: 4.5rem;
+  }
+  body {
+    @apply bg-background text-foreground text-sm antialiased;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 22%, transparent);
+  }
+}
+
+@layer utilities {
+  /* Figures that line up in columns: amounts, scores, counts, ages. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Press feedback for buttons and pressable rows (Emil: 0.97-0.98, ~150 ms). */
+  .pressable {
+    transition: transform 140ms var(--ease-out);
+  }
+  .pressable:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  /* Cited evidence: scroll clear of the sticky header, flash once when targeted. */
+  .evidence-anchor {
+    scroll-margin-top: 5.5rem;
+  }
+  .evidence-anchor:target {
+    animation: evidence-flash 1.6s var(--ease-out);
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes evidence-flash {
+  from {
+    background-color: var(--highlight);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pressable,
+  .pressable:active:not(:disabled) {
+    transform: none;
+    transition: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+  /* Keep the colour cue (it carries meaning) but no movement anywhere. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  .evidence-anchor:target {
+    animation: none;
+    background-color: var(--highlight);
+  }
+}

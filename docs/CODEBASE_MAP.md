@@ -20,6 +20,8 @@ LedgerGuard/
 │   │   ├── api/deps.py           auth (API key), rate limit, hands use cases to routes
 │   │   ├── api/problems.py       every error as RFC 9457 problem+json
 │   │   ├── rag_service/          internal retrieval service: models + index loaded once, POST /v1/retrieve (M8.1)
+│   │   ├── web/                  analyst dashboard, Next.js 16 + Supabase Auth (M9, ADR-045): app/ pages, lib/ auth + API client,
+│   │   │                         components/ (shadcn/ui), proxy.ts, e2e/ Playwright flow; its own CLAUDE.md
 │   │   └── worker/               worker entry + loops (publisher, consumers, janitor), rag.py (rag-ingest, retriever wiring)
 │   ├── packages/ledgerguard/src/ledgerguard/   the shared LIBRARY (all business logic)
 │   │   ├── domain/               pure rules about money, transactions, idempotency
@@ -37,7 +39,8 @@ LedgerGuard/
 │   ├── evals/                    golden_v1.yaml (60 questions), baseline.json (CI gate) + results/ (eval reports, JSON)
 │   ├── scripts/                  admin tools: create client, seed data, train/register model, replay check,
 │   │                             ingest_corpus.py + eval_retrieval.py (M7), eval_rag.py + eval_faithfulness.py (M8),
-│   │                             bench_rag_service.py, bootstrap_intervals.py, sample_claims_for_review.py (M8.1), import_llm_ledger.py (carry the LLM ledger to a new machine)
+│   │                             bench_rag_service.py, bootstrap_intervals.py, sample_claims_for_review.py (M8.1), import_llm_ledger.py (carry the LLM ledger to a new machine),
+│   │                             seed_dashboard_users.py, demo_payments.py, show_case_trail.py (M9)
 │   └── tests/                    unit/, integration/ (real Postgres/Redis/Redpanda), concurrency/
 ├── frontend/                     Next.js analyst dashboard (M9, not created yet)
 ├── infra/                        Dockerfiles + config: Postgres, OTel, Prometheus (+ alert rules),

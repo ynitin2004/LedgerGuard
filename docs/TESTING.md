@@ -49,6 +49,20 @@ uv run python -m pytest -m "not integration"  # unit + property: 85 passed, 1 sk
 - `backend/tests/integration/test_investigation.py::test_cases_carry_citable_handbook_excerpts`: with the corpus ingested, every case gets 2 `kb:handbook/...` items and a valid summary cites one.
 - CI: `evals.yml` (ingest recursive chunks with embeddings, then the recall gate). The stack job ingests lexical-only (`--no-embed --chunkers none`).
 
+## M9 test inventory
+`backend/apps/web/e2e/analyst-flow.spec.ts` (Playwright, real stack, hosted Supabase Auth, video on) has 3 tests:
+1. **Signed-out visitors:** redirected to /login, and a wrong password gets the generic message.
+2. **Analyst A:** assign → note → approve (confirm dialog) → the case is closed. A second tab opened on the case before it closed gets the API's 409 when it approves. Signing out ends the session.
+3. **Analyst B (another tenant):** sees the not-found UI with `noindex`, and none of A's case data.
+
+**How to run it:** locally only, with `npx playwright test` in `backend/apps/web`. It needs the API, the workers and the users from `seed_dashboard_users.py`.
+
+**Results (2026-12-07):** 3 passed on the production build and 3 passed on `next dev`.
+
+**Every run approves one open case.** Top up with `scripts/demo_payments.py`.
+
+**CI** runs lint, type check, build and `npm audit` for the web app.
+
 ## M8.1 test inventory
 - `backend/tests/unit/test_rag_m8.py`:
   - Golden v2 is pinned by its sha256 and validates against the corpus.

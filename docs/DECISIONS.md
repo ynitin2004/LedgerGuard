@@ -381,3 +381,27 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 - A judge that passes every claim needs a human check. The 40-claim review sheet is in `backend/evals/human_review/`. It holds all 9 claims the judge rejected during tuning and 31 random accepted ones, with the verdicts hidden. Until it is labelled, faithfulness counts as "judge-reported".
 - The frozen M8 pipeline's faithfulness was not re-run on v2 with the mini judge, to stay within the $0.30 budget. The v1 dev comparison above stands in for it.
 - **LLM spend in M8.1: $0.139410** of the $0.30 allowed (cumulative $0.183083 of $2.00). All of it fell on 2026-12-04 and stayed under the $0.25 daily cap ($0.177918 that day), so no second day was needed.
+
+## ADR-045 M9 analyst dashboard: Next.js server-side BFF, hosted Supabase Auth for login only
+**Status:** Accepted 2026-12-07. The design was agreed in chat. The user chose the hosted project over a local Supabase CLI stack.
+
+**Context.** The analyst API, its JWT verification (JWKS, ES256/RS256) and tenant scoping already exist (M5, ADR-038). M9 adds the UI. The plan puts Vercel in M9; the user deferred it ("not deploying on Vercel for now"). Earlier the user kept Supabase local-only. For this milestone they approved the hosted project `LedgerGuard`, **for login only**.
+
+**Decision.**
+- **App and port.** Next.js 16 (App Router) in `backend/apps/web`, on 127.0.0.1:**3001** because Grafana owns 3000.
+- **Auth.** Supabase Auth with `@supabase/ssr`, keeping the session in httpOnly cookies. `proxy.ts` refreshes the session and redirects anyone signed out to the login page. That check is only a convenience. Every page and server action verifies the session itself with `getClaims()`, which checks the signature against the project's JWKS.
+- **Backend for frontend.** The browser never calls the API. The Next.js server forwards the user's access token as a Bearer token (`lib/api.ts`), and the API verifies it again against the same JWKS (`LG_SUPABASE_JWKS_URL`, issuer `https://<ref>.supabase.co/auth/v1`). This means no CORS, and no API URL or token-handling code in the browser bundle.
+- **Where things live.**
+  - **App data:** stays in the local Postgres. Supabase holds only the user accounts.
+  - **Roles and tenants:** go in `app_metadata`, set only by `scripts/seed_dashboard_users.py` through the Auth admin API.
+  - **The Supabase secret key:** lives in `.env.supabase-admin` (git-ignored), read only by that script. It is deliberately not in `.env`, because Compose passes `.env` into every container and no running service needs this key.
+- **Browser-visible values.** Only the project URL and the publishable key reach the browser.
+- **UI standards.** The UI follows the user's Frontend Development Standards (`backend/apps/web/CLAUDE.md`): shadcn/ui, and five design skills applied by a dedicated frontend agent.
+- **Testing.**
+  - **End-to-end:** a Playwright test of the whole analyst flow, recorded as video, against the real stack and the hosted Auth. It runs locally only, because CI has no Supabase secret.
+  - **CI:** lint, type check and production build of the web app.
+
+**Consequences.**
+- Dev tokens minted with `scripts/mint_dev_jwt.py` (HS256) stop working against an API that has `LG_SUPABASE_JWKS_URL` set, because the JWKS check takes precedence. Unset it to go back to dev tokens. The Python tests are unaffected, since they build settings without `.env`.
+- Supabase's public sign-up should be **disabled** in the project (Dashboard → Authentication → Sign In / Providers). A self-registered user would get no role, so the API would refuse them anyway, but the account shouldn't exist at all.
+- **Environment note.** The investigator consumer was 749,130 events behind, all synthetic M6 load-test traffic. With the user's approval, its Redpanda offsets were moved to the first M9 demo payment (`rpk group seek … --to <ms>`). Nothing was deleted: the old payments and decisions are still in Postgres, they just never get cases.

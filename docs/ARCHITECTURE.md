@@ -117,6 +117,24 @@ All ports bind to 127.0.0.1. Every service has a healthcheck except the distrole
 - It reads chunks as the app role.
 - It has no auth and is never on the payment path. The API image still loads no models, and M9 calls this service.
 
+## Analyst dashboard (M9, ADR-045)
+`backend/apps/web` is a Next.js 16 app on 127.0.0.1:3001 that works as a backend for the frontend. The browser talks only to the Next.js server, which forwards the user's Supabase access token to the analyst API.
+
+**Auth and data.**
+- **Login:** hosted Supabase Auth, used for login only. Tokens are ES256.
+- **Verification:** every page and server action verifies the session with `getClaims()`, and the API verifies the same token against the project's JWKS.
+- **Data:** stays in the local Postgres. Supabase holds only the user accounts, with role and tenant in `app_metadata`.
+
+**Rendering.**
+- Cache Components and partial prerendering are on: the page shell is static, and everything that depends on the session streams inside Suspense.
+- A side effect: a not-found page for another tenant's case keeps HTTP 200 and adds `noindex`. This is documented Next.js behaviour, and the API's 404 means no data reaches the page.
+
+**Tests.**
+- **End to end:** Playwright, locally only, against the real stack.
+- **CI:** lint, type check, build and `npm audit`.
+
+Walkthrough: [M9_WALKTHROUGH.md](M9_WALKTHROUGH.md).
+
 ## Deployment — Planned (M10)
 One EC2 host with `compose.prod.yml` and Caddy TLS, Supabase Postgres and Auth, secrets from SSM, and images built by GitHub Actions. The ECS/Fargate path is documented only.
 

@@ -96,6 +96,11 @@ uv sync --directory backend                # install locked deps into backend/.v
 ./scripts/dev.ps1 eval-rag                 # M8 gate: recursive/hybrid_rerank recall@6 vs backend/evals/baseline.json
 ./scripts/dev.ps1 eval-rag-matrix          # 16 chunker x retriever configs -> evals/results/m8-matrix.json
 uv run --directory backend python scripts/eval_faithfulness.py   # faithfulness (mock $0; real: LG_LLM_PROVIDER=openai + --judge-model/--judge-price-in/out, ~$0.06 per 60 questions)
+cd backend/apps/web; npm run dev -- -H 127.0.0.1 -p 3001   # M9 dashboard (see docs/M9_WALKTHROUGH.md)
+cd backend/apps/web; npx playwright test                    # M9 end-to-end flow, recorded (needs the stack + seeded users)
+uv run --directory backend python scripts/seed_dashboard_users.py --tenant-a <uuid>   # Supabase users (.env.supabase-admin)
+uv run --directory backend python scripts/demo_payments.py --api-key <key>           # risky payments -> cases
+uv run --directory backend python scripts/show_case_trail.py <case-id>               # decisions, actions, audit, events
 ./scripts/dev.ps1 rag-up                   # M8.1 retrieval service (models loaded once) on 127.0.0.1:8002
 ./scripts/dev.ps1 rag-bench                # service latency over HTTP on golden v1, p50/p93/p97/p99 (needs rag-up);
                                            # other sets: docker compose --profile rag run --rm rag-bench /opt/venv/bin/python scripts/bench_rag_service.py --url http://rag:8000 --golden evals/golden_v2.yaml --out evals/results/FILE.json
@@ -124,4 +129,4 @@ Python lives in `backend/` (run `uv` with `--directory backend`; `dev.ps1`/`make
   `/mcp` -> supabase -> Authenticate (one-time browser login). Never put Supabase keys or passwords in the repo.
 
 ## Local ports
-API 8000 · Postgres **55432** · Redis 6379 · Redpanda 19092 · Console 8080 · Prometheus 9090 · Grafana 3000 · OTLP 4317/4318
+API 8000 · Dashboard 3001 · Postgres **55432** · Redis 6379 · Redpanda 19092 · Console 8080 · Prometheus 9090 · Grafana 3000 · OTLP 4317/4318

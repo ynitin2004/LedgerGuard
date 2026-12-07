@@ -179,11 +179,17 @@ Provisional targets on Golden v2 (all 60): recall@6 ≥ 0.85, MRR ≥ 0.93, hit@
 - [ ] Human review of 40 judged claims: the sheet is ready (`backend/evals/human_review/m81-claims.csv`, judge verdicts hidden) and **waiting for the user's labels**
 - [x] Final candidate on v2 (second and last v2 run, frozen at `ad0bcd7`): recall@6 **0.942**, MRR **0.930**, hit@6 0.967 (target 0.97 **not met**, 58 of 60), p99 **195 ms** over HTTP, faithfulness **1.000** (143 claims, as reported by the judge). M8.1 LLM spend **$0.139410** (cumulative $0.183083)
 
-## M9 — Analyst dashboard (planned)
+## M9 — Analyst dashboard (done 2026-12-07, ADR-045; Vercel deferred)
 Acceptance (plan v2): analyst end-to-end flow recorded in a demo video.
 
-- [ ] Next.js app (`backend/apps/web`) with Supabase Auth login, case queue, case view with citations, actions
-- [ ] Deployed to Vercel
+- [x] Design agreed: Next.js server-side BFF, hosted Supabase Auth for login only, API verifies the same JWKS (ADR-045)
+- [x] Auth and data layer: `proxy.ts` session refresh, `getClaims()` check on every page and action, server-only typed API client, server actions for login and case actions
+- [x] `scripts/seed_dashboard_users.py` (analysts in tenants A and B, plus an admin; role and tenant in `app_metadata`); `scripts/demo_payments.py` (risky payments through the real pipeline)
+- [x] UI built by the frontend agent under the user's Frontend Development Standards: Tailwind 4 + shadcn/ui, IBM Plex, one teal accent, AI summary in a dashed 'advisory' frame. Includes login, case queue (filters, cursor pages), case view (citations jump to evidence), actions with confirm dialogs. 28 screenshots at 1440/834/390 px in `backend/apps/web/e2e/screenshots/`
+- [x] Playwright end-to-end flow with video (`e2e/analyst-flow.spec.ts`): 3 passed on the production build and on `next dev`. Covers login guard, assign → note → approve, a stale tab's approve gets a 409, sign out, and tenant B sees no data. Videos in `docs/demo/m9/`; the database trail was checked with `scripts/show_case_trail.py`
+- [x] CI: `ci.yml` job `web` (npm ci, lint, tsc, build, npm audit); Dependabot watches npm
+- [x] [docs/M9_WALKTHROUGH.md](M9_WALKTHROUGH.md), M9 summary and LinkedIn post (`docs/updates/`)
+- [ ] ~~Deployed to Vercel~~ deferred by the user (2026-12-07)
 
 ## M10 — Deploy (planned)
 Acceptance (plan v2): public URL; `docker compose up` on a clean box in < 5 min; all docs consistent.

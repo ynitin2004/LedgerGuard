@@ -46,6 +46,35 @@ jobs:
       - name: pytest (unit + Testcontainers integration)
         run: uv run python -m pytest
 
+  web:
+    name: dashboard (lint, typecheck, build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend/apps/web
+    env:
+      # Placeholders: the build only needs the variables to exist. No real Supabase
+      # project or secret is used in CI (ADR-045); the e2e flow runs locally.
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/apps/web/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm run build
+      - name: npm audit (runtime dependencies)
+        run: npm audit --omit=dev --audit-level=high
+
   audit:
     name: dependency audit
     runs-on: ubuntu-24.04
