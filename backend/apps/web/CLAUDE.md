@@ -28,7 +28,7 @@ Whenever building frontend UI:
 ```
 npm run dev -- -H 127.0.0.1 -p 3001   # http://127.0.0.1:3001 (Grafana owns 3000)
 npm run lint                # eslint
-npx tsc --noEmit            # type check
+npm run typecheck           # next typegen + tsc (route types first)
 npm run build               # production build
 npx playwright test         # end-to-end flow (needs the stack, seeded users)
 ```
