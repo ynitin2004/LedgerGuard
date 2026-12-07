@@ -89,8 +89,8 @@ workers-up: env image  ## Start the event workers (outbox-publisher, feature-upd
 reconcile: env  ## Outbox vs topic vs inbox counts (fails if not reconciled)
 	docker compose --profile workers run --rm --no-deps feature-updater /opt/venv/bin/python -m apps.worker reconcile --strict
 
-webhook-redeliver: env  ## One more attempt for a dead webhook delivery: make webhook-redeliver DELIVERY=<id>  (or DELIVERY=all)
-	uv run --directory backend python -m apps.worker webhook-redeliver $(if $(filter all,$(DELIVERY)),--all,--delivery-id $(DELIVERY))
+webhook-redeliver: env  ## One more attempt for a dead webhook delivery: make webhook-redeliver DELIVERY=<id>  (or DELIVERY=all), OPERATOR=<name>
+	uv run --directory backend python -m apps.worker webhook-redeliver --operator $(or $(OPERATOR),cli) $(if $(filter all,$(DELIVERY)),--all,--delivery-id $(DELIVERY))
 
 replay-dlq: env  ## Replay dead-lettered events: make replay-dlq EVENT=<id>  (or EVENT=all)
 	docker compose --profile workers run --rm --no-deps feature-updater /opt/venv/bin/python -m apps.worker replay-dlq $(if $(filter all,$(EVENT)),--all,--event-id $(EVENT))

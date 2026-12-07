@@ -21,6 +21,8 @@ param(
     [string]$EventId = '',
     # Used by webhook-redeliver: ./scripts/dev.ps1 webhook-redeliver -DeliveryId <id> (or all)
     [string]$DeliveryId = '',
+    # Used by webhook-redeliver: name recorded in the audit log as operator:<name>
+    [string]$Operator = 'cli',
     # Used by load: hot (200 RPS, 60 s), mixed (reads + writes), soak (100 RPS, 10 min)
     [ValidateSet('hot', 'mixed', 'soak')]
     [string]$Scenario = 'hot'
@@ -103,7 +105,7 @@ switch ($Target) {
         Initialize-Env
         if (-not $DeliveryId) { throw 'Pass -DeliveryId <id> or -DeliveryId all' }
         $hookTarget = if ($DeliveryId -eq 'all') { @('--all') } else { @('--delivery-id', $DeliveryId) }
-        Invoke-Step uv (@('run', '--directory', 'backend', 'python', '-m', 'apps.worker', 'webhook-redeliver') + $hookTarget)
+        Invoke-Step uv (@('run', '--directory', 'backend', 'python', '-m', 'apps.worker', 'webhook-redeliver', '--operator', $Operator) + $hookTarget)
     }
     'load' {
         if (-not $ApiKey) { throw 'Pass -ApiKey <key printed by ./scripts/dev.ps1 seed>' }

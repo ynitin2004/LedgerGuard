@@ -34,7 +34,7 @@ commercial fraud product.
 | Case SLA and priority | Priority exists (1 decline, 2 review). No due time, no assignee list | M14 |
 | Live case updates (SSE) | Absent. Pages revalidate after each action | M14, only if justified |
 | Event replay, DLQ operations, reconciliation, failure drills | **Built** in M3 and M6 (`replay-dlq`, `reconcile --strict`, `scripts/chaos.py`) | — |
-| Webhook redelivery | Absent: no redelivery command, no delivery-log endpoint | M9.1 (command), M15 (endpoint) |
+| Webhook redelivery | Operator command added in M9.1 (`webhook-redeliver`, ADR-049); no delivery-log endpoint | M9.1 ✅ (command), M15 (endpoint) |
 | Event schema compatibility tests | Schema registry with versions is built; consumer contract tests are not (`backend/tests/contract/` was planned in M3 and never created) | M15 |
 | Production Compose, TLS, backups, image build in CI, deployment checks | Absent | M10 |
 | Tenant isolation tests incl. graph links and events | Isolation is by query filters (no RLS). Tested for cases, transactions, feature history, overview. Not tested: `/decisions` across clients, webhook endpoint list and delete | M9.1, M11 |

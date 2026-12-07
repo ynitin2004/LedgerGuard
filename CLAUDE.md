@@ -93,7 +93,7 @@ uv sync --directory backend                # install locked deps into backend/.v
 ./scripts/dev.ps1 workers-up               # outbox-publisher + feature-updater containers (Kafka, M3)
 ./scripts/dev.ps1 reconcile                # outbox vs topic vs inbox counts; fails unless exactly-once
 ./scripts/dev.ps1 replay-dlq -EventId <id> # re-send a dead-lettered event (or -EventId all)
-./scripts/dev.ps1 webhook-redeliver -DeliveryId <id>   # one more attempt for a dead webhook delivery (or all; audited, M9.1)
+./scripts/dev.ps1 webhook-redeliver -DeliveryId <id> -Operator <name>   # one more attempt for a dead webhook delivery (or all; audited, M9.1)
 ./scripts/dev.ps1 ingest-corpus            # rag-ingest: corpus + chunks + embeddings for every chunker (idempotent)
 ./scripts/dev.ps1 eval-rag                 # M8 gate: recursive/hybrid_rerank recall@6 vs backend/evals/baseline.json
 ./scripts/dev.ps1 eval-rag-matrix          # 16 chunker x retriever configs -> evals/results/m8-matrix.json

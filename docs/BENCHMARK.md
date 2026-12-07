@@ -34,6 +34,8 @@ With the four investigator workers draining a backlog of 23,978 open cases (and 
 | run 2 | 11,981 | 199 | 0 | **31.9** | **229.1** | **444.6** | **627.0** | 1,110 |
 | run 3 | 11,968 | 199 | 0 | **40.1** | **400.1** | **584.6** | **784.1** | 1,820 |
 
+k6 dropped 20 (run 2) and 34 (run 3) iterations: the API fell behind the arrival rate.
+
 With the investigators and the webhook sender stopped for the runs (as close to the M6 conditions as this database allows):
 
 | Run | Requests | RPS | Errors | **p50** | **p93** | **p97** | **p99** | max |

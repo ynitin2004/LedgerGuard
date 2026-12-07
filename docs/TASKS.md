@@ -16,12 +16,12 @@ Status: ✅ done · 🟡 in progress / partially verified · ⬜ not started
 | 8 | 12–13 | Chunkers, embeddings, pgvector (if justified), hybrid + rerank, evals CI | ✅ done — 251 tests, faithfulness measured, CI green (ci run 47302777654, evals run 47302777577) |
 | 8.1 | — | Retrieval optimisation against targets fixed in advance (not in plan v2, ADR-044) | 🟡 done except the human review of 40 judged claims (waiting for the user's labels) |
 | 9 | 14–15 | Next.js analyst dashboard | ✅ done — Playwright flow recorded (3 passed); Vercel deferred |
-| 9.1 | — | Evidence hygiene and fixes (ADR-046) | ⬜ next |
+| 9.1 | — | Evidence hygiene and fixes (ADR-046, ADR-049) | 🟡 done except the user's tasks (human review, Supabase key rotation); hot-path tail regression recorded, cause open |
 | 11 | — | Fraud signals: device / IP / email / card identifiers, entity links (ADR-047) | ⬜ |
 | 12 | — | ML evaluation and governance: calibration, cohorts, challenger, shadow scoring (ADR-048) | ⬜ |
 | 13 | — | Outcomes feedback: disputes, chargebacks, delayed labels | ⬜ |
 | 14 | — | Analyst console v2 ([DESIGN.md](DESIGN.md)) | ⬜ |
-| 15 | — | Reliability: contract tests, webhook redelivery, drills | ⬜ |
+| 15 | — | Reliability: contract tests, webhook delivery log and redelivery endpoint, drills | ⬜ |
 | 10 | 16 | EC2 + compose.prod + Caddy, Supabase prod, SSM, demo | ⬜ runs last (ADR-046) |
 
 Milestones 9.1 and 11–15 are not in plan v2. They come from the 2026-12-07 review ([ROADMAP.md](ROADMAP.md)) and run in the order shown, top to bottom. M10 keeps its number and moves to the end.
@@ -200,7 +200,7 @@ Acceptance (plan v2): analyst end-to-end flow recorded in a demo video.
 - [x] [docs/M9_WALKTHROUGH.md](M9_WALKTHROUGH.md), M9 summary and LinkedIn post (`docs/updates/`)
 - [ ] ~~Deployed to Vercel~~ deferred by the user (2026-12-07)
 
-## M9.1 — Evidence hygiene and fixes (planned, ADR-046)
+## M9.1 — Evidence hygiene and fixes (ADR-046, ADR-049; done except the user's tasks)
 Provisional targets: the three defects below each have a test that fails before the fix and passes after; `verify-decisions` passes on the current database with analyst overrides present; the hot path is re-measured at 200 RPS (p50 / p93 / p97 / p99, commit and configuration recorded); the human review is scored; no dev secret from `.env.example` is accepted when `LG_ENV=production`. LLM spend: $0 expected.
 
 Docs:
