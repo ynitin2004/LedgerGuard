@@ -19,7 +19,11 @@
   --font-heading: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, "Cascadia Mono", monospace;
 
-  /* Type scale: dense tool, 14px working size, 1.2 ratio above it. */
+  /*
+   * Type scale: dense tool, 14px working size.
+   * 12 meta and labels / 14 body and controls / 15 panel titles and prose /
+   * 22 page titles / 32 the amount on a case (the one display size).
+   */
   --text-2xs: 0.6875rem; /* 11px: only for counts inside chips */
   --text-2xs--line-height: 1rem;
   --text-xs: 0.75rem; /* 12px: secondary metadata */
@@ -32,6 +36,8 @@
   --text-lg--line-height: 1.625rem;
   --text-xl: 1.375rem; /* 22px: page titles */
   --text-xl--line-height: 1.875rem;
+  --text-display: 2rem; /* 32px: the case amount */
+  --text-display--line-height: 2.5rem;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -153,6 +159,23 @@
   /* Figures that line up in columns: amounts, scores, counts, ages. */
   .tabular {
     font-variant-numeric: tabular-nums;
+  }
+
+  /*
+   * Stretched link: the whole row (position: relative) is the click target, but the tab
+   * order has one stop per row. The focus ring is drawn on the row's box.
+   */
+  .row-link {
+    outline: none;
+  }
+  .row-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .row-link:focus-visible::after {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
   }
 
   /* Press feedback for buttons and pressable rows (Emil: 0.97-0.98, ~150 ms). */

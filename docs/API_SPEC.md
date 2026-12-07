@@ -86,7 +86,7 @@ Per API client, fixed one-second window, `LG_RATE_LIMIT_PER_SECOND` (default 100
 ### Analyst API (M5): `Authorization: Bearer <Supabase JWT>`
 | Method & path | Who | What |
 |---|---|---|
-| `GET /v1/investigations?status=&priority=&created_from=&created_to=&cursor=&limit=` | analyst (own tenant), admin (all) | Case queue, priority then oldest first; `next_cursor` for the next page (keyset, constant cost) |
+| `GET /v1/investigations?status=&priority=&created_from=&created_to=&cursor=&limit=` | analyst (own tenant), admin (all) | Case queue, priority then oldest first; `next_cursor` for the next page (keyset, constant cost). Each item has `payment` `{amount_minor, currency, merchant, mcc}` from the case's payment evidence (M9, so the queue needs no per-row call) |
 | `GET /v1/investigations/{id}` | same | Case with evidence, AI summary, actions history, current decision. Another tenant's case = 404 |
 | `POST /v1/investigations/{id}/actions` `{action, note?, assignee?}` | same | `assign` / `note` / `escalate` / `approve` / `decline`; invalid in the current state = 409 `case-transition-invalid`; approve/decline add an override decision and a `transaction.decision_overridden` event |
 

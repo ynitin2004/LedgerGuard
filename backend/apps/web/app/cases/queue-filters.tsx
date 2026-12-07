@@ -52,14 +52,26 @@ function FilterLink({
       scroll={false}
       aria-current={active ? "true" : undefined}
       className={cn(
-        "pressable inline-flex h-9 shrink-0 items-center rounded-md px-2.5 text-sm whitespace-nowrap transition-colors duration-150 sm:h-8",
+        "pressable inline-flex h-9 shrink-0 items-center rounded-[5px] px-3 text-sm whitespace-nowrap transition-colors duration-150 sm:h-8",
         active
-          ? "bg-foreground font-medium text-surface"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          ? "bg-surface font-medium text-foreground shadow-[0_1px_2px_rgb(24_35_45/0.08)] ring-1 ring-border"
+          : "text-muted-foreground hover:bg-surface/60 hover:text-foreground",
       )}
     >
       {children}
     </Link>
+  );
+}
+
+/** A labelled segmented control. The segments scroll sideways when they don't fit. */
+function Segmented({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <nav aria-label={`Filter by ${label.toLowerCase()}`} className="flex min-w-0 items-center gap-3">
+      <span className="w-14 shrink-0 text-sm text-muted-foreground sm:w-auto">{label}</span>
+      <div className="flex min-w-0 gap-0.5 overflow-x-auto rounded-md border bg-muted/70 p-0.5 [scrollbar-width:none]">
+        {children}
+      </div>
+    </nav>
   );
 }
 
@@ -71,38 +83,32 @@ const PRIORITY_OPTIONS: { value?: Priority; label: string }[] = [
 
 export function QueueFilterBar({ filters }: { filters: QueueFilters }) {
   return (
-    <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-6">
-      <nav aria-label="Filter by priority" className="flex items-center gap-2">
-        <span className="w-16 shrink-0 text-xs text-muted-foreground lg:w-auto">Priority</span>
-        <div className="-mx-1 flex gap-0.5 overflow-x-auto px-1">
-          {PRIORITY_OPTIONS.map((o) => (
-            <FilterLink
-              key={o.label}
-              href={queueHref({ status: filters.status, priority: o.value })}
-              active={filters.priority === o.value}
-            >
-              {o.label}
-            </FilterLink>
-          ))}
-        </div>
-      </nav>
-      <nav aria-label="Filter by status" className="flex min-w-0 items-center gap-2">
-        <span className="w-16 shrink-0 text-xs text-muted-foreground lg:w-auto">Status</span>
-        <div className="-mx-1 flex min-w-0 gap-0.5 overflow-x-auto px-1 [scrollbar-width:thin]">
-          <FilterLink href={queueHref({ priority: filters.priority })} active={!filters.status}>
-            All
+    <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:gap-x-8">
+      <Segmented label="Priority">
+        {PRIORITY_OPTIONS.map((o) => (
+          <FilterLink
+            key={o.label}
+            href={queueHref({ status: filters.status, priority: o.value })}
+            active={filters.priority === o.value}
+          >
+            {o.label}
           </FilterLink>
-          {CASE_STATUSES.map((s) => (
-            <FilterLink
-              key={s}
-              href={queueHref({ priority: filters.priority, status: s })}
-              active={filters.status === s}
-            >
-              {STATUS_LABEL[s]}
-            </FilterLink>
-          ))}
-        </div>
-      </nav>
+        ))}
+      </Segmented>
+      <Segmented label="Status">
+        <FilterLink href={queueHref({ priority: filters.priority })} active={!filters.status}>
+          All
+        </FilterLink>
+        {CASE_STATUSES.map((s) => (
+          <FilterLink
+            key={s}
+            href={queueHref({ priority: filters.priority, status: s })}
+            active={filters.status === s}
+          >
+            {STATUS_LABEL[s]}
+          </FilterLink>
+        ))}
+      </Segmented>
     </div>
   );
 }

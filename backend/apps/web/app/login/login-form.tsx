@@ -15,7 +15,7 @@ export function LoginForm({ next }: { next: string }) {
   return (
     <form action={formAction} className="space-y-4">
       <input type="hidden" name="next" value={next} />
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor="email">Email</Label>
         <Input
           id="email"
@@ -30,7 +30,7 @@ export function LoginForm({ next }: { next: string }) {
           className="h-10 bg-surface"
         />
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor="password">Password</Label>
         <Input
           id="password"
@@ -51,7 +51,7 @@ export function LoginForm({ next }: { next: string }) {
         </p>
       ) : null}
 
-      <Button type="submit" disabled={pending} className="h-10 w-full">
+      <Button type="submit" disabled={pending} className="mt-2 h-10 w-full">
         {pending ? "Signing in…" : "Sign in"}
       </Button>
     </form>

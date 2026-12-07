@@ -32,6 +32,14 @@ class CaseNotFoundError(Exception):
     """No case with this id is visible to the caller (missing or another tenant's)."""
 
 
+def payment_brief(evidence: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The queue's payment columns, from the case's own payment evidence (no extra query)."""
+    for item in evidence:
+        if item.get("kind") == "payment":
+            return {k: item.get(k) for k in ("amount_minor", "currency", "merchant", "mcc")}
+    return None
+
+
 def case_view(c: CaseRecord, *, detail: bool = False) -> dict[str, Any]:
     view: dict[str, Any] = {
         "id": str(c.id),
@@ -41,6 +49,7 @@ def case_view(c: CaseRecord, *, detail: bool = False) -> dict[str, Any]:
         "status": c.status,
         "assigned_to": c.assigned_to,
         "summary": c.summary,
+        "payment": payment_brief(c.evidence),
         "created_at": c.created_at.isoformat(),
         "updated_at": c.updated_at.isoformat(),
     }

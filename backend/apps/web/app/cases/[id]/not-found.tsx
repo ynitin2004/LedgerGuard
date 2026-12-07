@@ -3,6 +3,7 @@ import { FileQuestion } from "lucide-react";
 
 import { StateMessage } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export default function CaseNotFound() {
   return (
@@ -10,7 +11,7 @@ export default function CaseNotFound() {
       icon={<FileQuestion />}
       title="Case not found"
       action={
-        <Link href="/cases" className={buttonVariants({ variant: "outline" })}>
+        <Link href="/cases" className={cn(buttonVariants({ variant: "outline" }), "h-9")}>
           Back to the case queue
         </Link>
       }

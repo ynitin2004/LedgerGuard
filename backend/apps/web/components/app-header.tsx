@@ -28,12 +28,14 @@ export function AppHeader() {
           <Link
             href="/cases"
             aria-current="true"
-            className="relative flex items-center px-1 text-sm font-medium text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
+            className="relative flex items-center px-1 text-sm font-medium text-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-primary"
           >
             Cases
           </Link>
         </nav>
-        <p className="hidden text-xs text-muted-foreground lg:block">Synthetic data</p>
+        <p className="hidden h-6 items-center rounded-sm border border-dashed px-2 text-xs text-muted-foreground md:inline-flex">
+          Synthetic data
+        </p>
         <div className="ml-auto flex min-w-0 items-center">
           <Suspense fallback={<div aria-hidden className="h-9 w-9 rounded-md bg-muted sm:w-44" />}>
             <SignedInUser />

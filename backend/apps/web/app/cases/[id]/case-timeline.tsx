@@ -1,3 +1,4 @@
+import { Panel, PanelHeader } from "@/components/panel";
 import { cn } from "@/lib/utils";
 import { ACTION_LABEL, STATUS_LABEL, formatDateTime, shortId } from "@/lib/format";
 import type { CaseActionRecord, CaseDetail } from "@/lib/types";
@@ -22,49 +23,63 @@ function Actor({ record, me }: { record: CaseActionRecord; me: string }) {
   );
 }
 
+/*
+ * Geometry: the title line is 22px tall (text-sm), the dot is 8px, so the dot sits 7px
+ * down and its centre (4px across) is where the rail runs. The rail starts under the dot
+ * and runs to the next item's dot.
+ */
+const ITEM =
+  "relative pb-5 pl-6 last:pb-0 before:absolute before:top-[15px] before:bottom-[-7px] before:left-[3.5px] before:w-px before:bg-border last:before:hidden";
+const DOT_BASE = "absolute top-[7px] left-0 size-2 rounded-full ring-2 ring-surface";
+
 /** Append-only action history, oldest first, starting with the case opening. */
 export function CaseTimeline({ detail, me }: { detail: CaseDetail; me: string }) {
   return (
-    <section aria-labelledby="timeline-title" className="rounded-lg border bg-surface">
-      <h2 id="timeline-title" className="border-b px-4 py-3 text-base font-semibold">
-        History
-      </h2>
-      <ol className="px-4 py-3">
-        <li className="relative pb-4 pl-5 before:absolute before:top-3 before:bottom-0 before:left-[3px] before:w-px before:bg-border last:pb-0 last:before:hidden">
-          <span aria-hidden className="absolute top-1.5 left-0 size-[7px] rounded-full bg-foreground" />
+    <Panel aria-labelledby="timeline-title">
+      <PanelHeader
+        id="timeline-title"
+        title="History"
+        aside={
+          <span className="tabular">
+            {detail.actions.length === 0
+              ? "No analyst actions yet"
+              : `${detail.actions.length} ${detail.actions.length === 1 ? "action" : "actions"}`}
+          </span>
+        }
+      />
+      <ol className="px-4 py-4 sm:px-5">
+        <li className={ITEM}>
+          <span aria-hidden className={cn(DOT_BASE, "bg-foreground")} />
           <p className="text-sm font-medium">Case opened</p>
           <p className="text-xs text-muted-foreground">
             <time dateTime={detail.created_at}>{formatDateTime(detail.created_at)}</time>
           </p>
         </li>
         {detail.actions.map((a, i) => (
-          <li
-            key={`${a.created_at ?? ""}-${i}`}
-            className="relative pb-4 pl-5 before:absolute before:top-3 before:bottom-0 before:left-[3px] before:w-px before:bg-border last:pb-0 last:before:hidden"
-          >
-            <span aria-hidden className={cn("absolute top-1.5 left-0 size-[7px] rounded-full", DOT[a.action])} />
+          <li key={`${a.created_at ?? ""}-${i}`} className={ITEM}>
+            <span aria-hidden className={cn(DOT_BASE, DOT[a.action])} />
             <p className="text-sm">
               <span className="font-medium">{ACTION_LABEL[a.action]}</span>
               <span className="text-muted-foreground"> by </span>
               <Actor record={a} me={me} />
             </p>
-            {a.from_status !== a.to_status ? (
-              <p className="text-xs text-muted-foreground">
-                {STATUS_LABEL[a.from_status]} to {STATUS_LABEL[a.to_status]}
+            <p className="text-xs text-muted-foreground">
+              {a.created_at ? <time dateTime={a.created_at}>{formatDateTime(a.created_at)}</time> : "Time not recorded"}
+              {a.from_status !== a.to_status ? (
+                <>
+                  <span aria-hidden className="mx-1.5">/</span>
+                  {STATUS_LABEL[a.from_status]} to {STATUS_LABEL[a.to_status]}
+                </>
+              ) : null}
+            </p>
+            {a.note ? (
+              <p className="mt-2 rounded-md border bg-muted/50 px-3 py-2 text-sm break-words whitespace-pre-line">
+                {a.note}
               </p>
             ) : null}
-            {a.note ? (
-              <p className="mt-1.5 rounded-sm bg-muted/60 px-2.5 py-1.5 text-sm break-words whitespace-pre-line">{a.note}</p>
-            ) : null}
-            <p className="mt-1 text-xs text-muted-foreground">
-              {a.created_at ? <time dateTime={a.created_at}>{formatDateTime(a.created_at)}</time> : "Time not recorded"}
-            </p>
           </li>
         ))}
       </ol>
-      {detail.actions.length === 0 ? (
-        <p className="border-t px-4 py-3 text-xs text-muted-foreground">No analyst actions yet.</p>
-      ) : null}
-    </section>
+    </Panel>
   );
 }

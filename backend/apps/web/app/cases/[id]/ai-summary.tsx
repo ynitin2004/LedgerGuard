@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Sparkles } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -10,12 +11,12 @@ function Confidence({ value }: { value: CaseSummary["confidence"] }) {
   const level = CONFIDENCE_LEVEL[value] ?? 0;
   return (
     <span className="inline-flex items-center gap-2">
-      <span aria-hidden className="flex items-end gap-0.5">
+      <span aria-hidden className="flex h-3 items-end gap-0.5">
         {[1, 2, 3].map((n) => (
           <span
             key={n}
             className={cn("w-1 rounded-[1px]", n <= level ? "bg-advisory" : "bg-advisory/20")}
-            style={{ height: `${4 + n * 3}px` }}
+            style={{ height: `${n * 4}px` }}
           />
         ))}
       </span>
@@ -49,8 +50,18 @@ function Citation({ id, known }: { id: string; known: boolean }) {
   );
 }
 
+/** Label + value on one 24px line, so every pair in the strip shares a baseline. */
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex h-6 items-center gap-2">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-medium">{children}</dd>
+    </div>
+  );
+}
+
 /**
- * The AI summary. Visually set apart (dashed frame, its own colour) because it is
+ * The AI summary. Visually set apart (dashed frame, its own indigo) because it is
  * advisory: it never changes a decision. Every risk factor cites evidence ids, which link
  * to the matching item further down the page.
  */
@@ -63,46 +74,48 @@ export function AiSummary({ detail }: { detail: CaseDetail }) {
       aria-labelledby="ai-summary-title"
       className="rounded-lg border border-dashed border-advisory/45 bg-advisory-soft/50"
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-dashed border-advisory/30 px-4 py-3 sm:px-5">
+      <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-dashed border-advisory/30 px-4 py-2.5 sm:px-5">
         <h2 id="ai-summary-title" className="flex items-center gap-2 text-base font-semibold text-advisory">
-          <Sparkles aria-hidden className="size-4" />
+          <Sparkles aria-hidden className="size-4 shrink-0" />
           AI summary
         </h2>
-        <p className="text-xs text-advisory">Advisory only. It never changes the decision.</p>
+        <p className="text-xs text-advisory sm:ml-auto">Advisory only. It never changes the decision.</p>
       </div>
 
       {s ? (
         <div className="space-y-4 px-4 py-4 sm:px-5">
           <p className="max-w-[72ch] text-base text-pretty">{s.summary}</p>
 
-          <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
-            <div className="flex items-center gap-2">
-              <dt className="text-muted-foreground">Confidence</dt>
-              <dd>
-                <Confidence value={s.confidence} />
-              </dd>
-            </div>
-            <div className="flex min-w-0 items-baseline gap-2">
-              <dt className="shrink-0 text-muted-foreground">Suggests</dt>
-              <dd className="font-medium">{s.recommended_action}</dd>
-            </div>
+          <dl className="flex flex-wrap gap-x-8 gap-y-1 text-sm">
+            <Fact label="Confidence">
+              <Confidence value={s.confidence} />
+            </Fact>
+            <Fact label="Suggests">
+              <span className="capitalize">{s.recommended_action}</span>
+            </Fact>
           </dl>
 
           {s.risk_factors.length > 0 ? (
-            <div className="space-y-2">
-              <h3 className="text-sm font-medium">Risk factors</h3>
+            <div>
+              <h3 className="mb-1 text-sm font-medium">Risk factors</h3>
               <ul className="divide-y divide-dashed divide-advisory/20 border-y border-dashed border-advisory/20">
                 {s.risk_factors.map((f, i) => (
-                  <li key={i} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-                    <p className="max-w-[68ch] text-sm">{f.claim}</p>
+                  <li
+                    key={i}
+                    className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
+                  >
+                    <p className="max-w-[68ch] text-sm leading-6">{f.claim}</p>
                     {f.evidence_ids.length > 0 ? (
-                      <div className="flex shrink-0 flex-wrap gap-1 sm:max-w-[45%] sm:justify-end" aria-label="Cited evidence">
+                      <div
+                        className="flex shrink-0 flex-wrap gap-1 sm:max-w-[50%] sm:justify-end"
+                        aria-label="Cited evidence"
+                      >
                         {f.evidence_ids.map((id) => (
                           <Citation key={id} id={id} known={known.has(id)} />
                         ))}
                       </div>
                     ) : (
-                      <span className="shrink-0 text-xs text-muted-foreground italic">No citation</span>
+                      <span className="shrink-0 text-xs leading-6 text-muted-foreground">No citation</span>
                     )}
                   </li>
                 ))}
@@ -123,10 +136,15 @@ export function AiSummary({ detail }: { detail: CaseDetail }) {
         </div>
       ) : (
         <div className="space-y-1.5 px-4 py-4 text-sm sm:px-5">
-          <p>
-            {detail.status === "open" || detail.status === "summarizing"
-              ? "The summary is still being written. The evidence below is complete, so you can work the case now."
-              : "This case has no AI summary. Work it from the evidence below."}
+          <p className="flex items-start gap-2">
+            {detail.status === "open" || detail.status === "summarizing" ? (
+              <>
+                <span aria-hidden className="mt-2 size-1.5 shrink-0 animate-pulse rounded-full bg-advisory" />
+                The summary is still being written. The evidence below is complete, so you can work the case now.
+              </>
+            ) : (
+              "This case has no AI summary. Work it from the evidence below."
+            )}
           </p>
           {detail.last_error ? (
             <p className="text-xs text-muted-foreground">

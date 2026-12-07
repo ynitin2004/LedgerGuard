@@ -37,7 +37,10 @@ async function openActionableCase(page: Page): Promise<string> {
   const hrefs = await links.evaluateAll((els) => els.map((e) => e.getAttribute("href")!));
   for (const href of hrefs) {
     await page.goto(href);
-    if (await page.getByRole("button", { name: "Approve" }).isEnabled()) return href;
+    await expect(page.getByRole("heading", { name: "Actions" })).toBeVisible();
+    // Closed cases show a "Case closed" state instead of the override buttons.
+    const approve = page.getByRole("button", { name: "Approve" });
+    if ((await approve.count()) > 0 && (await approve.isEnabled())) return href;
   }
   throw new Error("no case in the queue can still be approved: run scripts/demo_payments.py");
 }
@@ -77,7 +80,9 @@ test("analyst A triages a case: assign, note, approve; a stale second approve ge
   await page.getByRole("alertdialog").getByRole("button", { name: /confirm/i }).click();
   await expect(page.getByText("Payment approved. The case is closed.")).toBeVisible();
   await expect(page.getByText("Closed").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Approve" })).toBeDisabled();
+  // A closed case reads as a state: the override buttons give way to "Case closed".
+  await expect(page.getByText("Case closed")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
 
   // The stale tab still shows Approve; the API refuses the second override (409).
   await stale.getByRole("button", { name: "Approve" }).click();

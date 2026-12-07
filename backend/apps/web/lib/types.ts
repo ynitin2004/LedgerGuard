@@ -58,8 +58,17 @@ export interface CaseListItem {
   status: CaseStatus;
   assigned_to: string | null;
   summary: CaseSummary | null;
+  /** From the case's payment evidence; null only if the case has none. */
+  payment: PaymentBrief | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface PaymentBrief {
+  amount_minor: number;
+  currency: string;
+  merchant: string | null;
+  mcc: string | null;
 }
 
 export interface CaseActionRecord {

@@ -158,6 +158,13 @@ def test_queue_pages_with_cursors_and_filters(db: Database) -> None:
                 await http.get("/v1/investigations", params={"priority": 1}, headers=headers)
             ).json()["items"]
             assert len(declines) == 3
+            # The queue shows amount and merchant from the case's own payment evidence.
+            assert declines[0]["payment"] == {
+                "amount_minor": 1_200_000,
+                "currency": "USD",
+                "merchant": "m_1",
+                "mcc": "5411",
+            }
             bad = await http.get(
                 "/v1/investigations", params={"cursor": "garbage!"}, headers=headers
             )

@@ -8,6 +8,7 @@ import { QueueFilterBar, parseFilters, queueHref, type QueueFilters } from "@/ap
 import { QueueSkeleton } from "@/app/cases/queue-skeleton";
 import { ApiUnreachable, GenericError, NoAccess, StateMessage } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { ApiError, listCases } from "@/lib/api";
 import { requireAnalyst } from "@/lib/session";
 import type { CasePage } from "@/lib/types";
@@ -29,6 +30,13 @@ async function loadQueue(filters: QueueFilters): Promise<QueueResult> {
   }
 }
 
+function pageLabel(count: number, later: boolean, more: boolean): string {
+  const cases = `${count} ${count === 1 ? "case" : "cases"}`;
+  if (!later && !more) return cases;
+  if (!later) return `First ${cases}`;
+  return more ? `${cases} on this page` : `${cases}, end of the queue`;
+}
+
 async function Queue({ searchParams }: { searchParams: PageProps<"/cases">["searchParams"] }) {
   const [analyst, sp] = await Promise.all([requireAnalyst(), searchParams]);
   if (!analyst.role) return <NoAccess email={analyst.email} />;
@@ -46,7 +54,7 @@ async function Queue({ searchParams }: { searchParams: PageProps<"/cases">["sear
         {error.status === 503 ? (
           <ApiUnreachable
             action={
-              <Link href={queueHref(filters)} className={buttonVariants({ variant: "outline" })}>
+              <Link href={queueHref(filters)} className={cn(buttonVariants({ variant: "outline" }), "h-9")}>
                 Try again
               </Link>
             }
@@ -55,7 +63,7 @@ async function Queue({ searchParams }: { searchParams: PageProps<"/cases">["sear
           <GenericError
             message={`The case queue couldn't be loaded: ${error.message}`}
             action={
-              <Link href="/cases" className={buttonVariants({ variant: "outline" })}>
+              <Link href="/cases" className={cn(buttonVariants({ variant: "outline" }), "h-9")}>
                 Back to the first page
               </Link>
             }
@@ -79,7 +87,7 @@ async function Queue({ searchParams }: { searchParams: PageProps<"/cases">["sear
           role="status"
           action={
             filtered || filters.cursor ? (
-              <Link href="/cases" className={buttonVariants({ variant: "outline" })}>
+              <Link href="/cases" className={cn(buttonVariants({ variant: "outline" }), "h-9")}>
                 Show all cases
               </Link>
             ) : undefined
@@ -96,30 +104,35 @@ async function Queue({ searchParams }: { searchParams: PageProps<"/cases">["sear
   return (
     <div className="space-y-4">
       {filterBar}
-      <CaseQueue items={items} me={analyst.userId} now={now} />
-      <nav aria-label="Pagination" className="flex items-center gap-3">
-        <p className="text-xs text-muted-foreground tabular" aria-live="polite">
-          {items.length} {items.length === 1 ? "case" : "cases"} on this page
-        </p>
-        <div className="ml-auto flex gap-2">
-          {filters.cursor ? (
-            <Link
-              href={queueHref({ status: filters.status, priority: filters.priority })}
-              className={buttonVariants({ variant: "ghost", className: "pressable h-10 sm:h-8" })}
-            >
-              First page
-            </Link>
-          ) : null}
-          {next_cursor ? (
-            <Link
-              href={queueHref({ ...filters, cursor: next_cursor })}
-              className={buttonVariants({ variant: "outline", className: "pressable h-10 sm:h-8" })}
-            >
-              Next page
-            </Link>
-          ) : null}
-        </div>
-      </nav>
+      <div className="overflow-hidden rounded-lg border bg-surface">
+        <CaseQueue items={items} me={analyst.userId} now={now} />
+        <nav
+          aria-label="Pagination"
+          className="flex min-h-12 items-center gap-3 border-t bg-muted/30 px-4 py-2"
+        >
+          <p className="text-xs text-muted-foreground tabular" aria-live="polite">
+            {pageLabel(items.length, Boolean(filters.cursor), Boolean(next_cursor))}
+          </p>
+          <div className="ml-auto flex gap-2">
+            {filters.cursor ? (
+              <Link
+                href={queueHref({ status: filters.status, priority: filters.priority })}
+                className={cn(buttonVariants({ variant: "ghost", className: "pressable h-10 sm:h-8" }))}
+              >
+                First page
+              </Link>
+            ) : null}
+            {next_cursor ? (
+              <Link
+                href={queueHref({ ...filters, cursor: next_cursor })}
+                className={cn(buttonVariants({ variant: "outline", className: "pressable h-10 sm:h-8" }))}
+              >
+                Next page
+              </Link>
+            ) : null}
+          </div>
+        </nav>
+      </div>
     </div>
   );
 }

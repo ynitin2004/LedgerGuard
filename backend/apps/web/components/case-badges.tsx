@@ -16,15 +16,18 @@ const DECISION_TONE: Record<Decision, string> = {
 /** What the engine (or an override) decided. Colour is backed by the word, never alone. */
 export function DecisionBadge({
   decision,
+  size = "sm",
   className,
 }: {
   decision: Decision;
+  size?: "sm" | "md";
   className?: string;
 }) {
   return (
     <span
       className={cn(
-        "inline-flex h-5 items-center rounded-sm px-1.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset",
+        "inline-flex items-center rounded-sm font-medium whitespace-nowrap ring-1 ring-inset",
+        size === "md" ? "h-6 px-2 text-[0.8125rem]" : "h-5 px-1.5 text-xs",
         DECISION_TONE[decision],
         className,
       )}
