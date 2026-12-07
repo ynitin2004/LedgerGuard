@@ -37,7 +37,7 @@ and users; a Graph / Table switch; a time scrubber.
 |---|---|---|
 | Timeline of related events | Case actions only (`case-timeline.tsx`) | UI only to merge in the customer's earlier payments (already in the evidence) |
 | Connection graph | — | **M11**: device, IP, email and card-fingerprint entities and a tenant-scoped related-entities endpoint. A graph library (none is installed) |
-| Graph / Table switch | — | UI only once the data exists (`components/ui/tabs.tsx` is present and unused). The table is also the accessible fallback |
+| Graph / Table switch | — | UI only once the data exists (add shadcn/ui `tabs` when this is built). The table is also the accessible fallback |
 | Time scrubber | — | After the graph; only if the related-entity data carries first-seen and last-seen times |
 
 ### 3. Case page with network and activity → case detail

@@ -116,6 +116,6 @@ export const FACTS: Fact[] = [
     label: "LLM spend to date, of a $2.00 cap",
     detail:
       "Every call reserves its worst-case cost in Postgres before it is sent, against a $2.00 all-time and $0.25 daily cap. Tests and CI use a mock model at $0.",
-    source: { doc: "docs/LLM_COSTS.md", section: "Per phase, cumulative after M8.1" },
+    source: { doc: "docs/LLM_COSTS.md", section: "Per phase, cumulative after M9" },
   },
 ];

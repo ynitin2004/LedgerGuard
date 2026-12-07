@@ -34,7 +34,7 @@ Payments ──▶ API ──outbox──▶ Redpanda ──▶ investigator wor
    LG_JWT_ISSUER=https://gmfkmcuhkbphtolehvhe.supabase.co/auth/v1
    ```
    With the JWKS URL set, HS256 dev tokens (`mint_dev_jwt.py`) no longer work. Remove the line to go back to them.
-3. **Web app env.** `backend/apps/web/.env.local` (copy `.env.example`): the Supabase URL, the publishable key and `LG_API_URL=http://127.0.0.1:8000`.
+3. **Web app env.** `backend/apps/web/.env.local` (copy `.env.example`): the Supabase URL, the publishable key and `LG_API_URL=http://127.0.0.1:8000`; optionally `LG_PROMETHEUS_URL=http://127.0.0.1:9090` for the Overview's system-health panel (that is also the default).
 4. **Install the web app.** `cd backend/apps/web; npm ci`. For the end-to-end test, also run `npx playwright install chromium`.
 
 ## 1. Start the stack
@@ -86,7 +86,7 @@ cd backend/apps/web
 npm run dev -- -H 127.0.0.1 -p 3001       # or: npm run build; npm run start -- -H 127.0.0.1 -p 3001
 ```
 Open http://127.0.0.1:3001.
-1. **Sign in** as analyst A. Any page you open while signed out redirects to `/login`. A wrong password shows "Email or password is incorrect.", the same message whether or not the account exists.
+1. **Sign in** as analyst A. Any console page (`/overview`, `/cases`, `/rules`) you open while signed out redirects to `/login`; `/` is the public landing page, with a Sign in link. A wrong password shows "Email or password is incorrect.", the same message whether or not the account exists.
 2. **Queue (`/cases`):** declined payments (P1) come first, then reviews (P2), oldest first within each. You can filter by priority and status. Each row shows the decision, the status, one line of the AI summary (labelled *advisory*), the assignee and the age.
 3. **Open a case (`/cases/<id>`).** The page shows:
    - **Header:** the amount (from integer minor units), the merchant, and "Engine *Review* → Now *Declined* (analyst override)" once overridden.
