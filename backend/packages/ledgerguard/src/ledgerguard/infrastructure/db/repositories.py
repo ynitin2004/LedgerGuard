@@ -830,10 +830,11 @@ class SqlLlmUsageRepository:
             return None
         today = await self._session.scalar(
             select(func.coalesce(func.sum(LlmUsageRow.cost_usd), 0)).where(
+                LlmUsageRow.cost_usd > 0,  # same sum; reads only ix_llm_usage_paid
                 LlmUsageRow.created_at
                 >= func.date_trunc("day", func.timezone("UTC", func.now())).op("AT TIME ZONE")(
                     "UTC"
-                )
+                ),
             )
         )
         if Decimal(today or 0) + cost > Decimal(str(daily_budget_usd)):
@@ -873,7 +874,10 @@ class SqlLlmUsageRepository:
         )
 
     async def total_spend(self) -> Decimal:
-        total = await self._session.scalar(select(func.coalesce(func.sum(LlmUsageRow.cost_usd), 0)))
+        # $0 rows (mock calls) add nothing; the predicate lets ix_llm_usage_paid serve the sum.
+        total = await self._session.scalar(
+            select(func.coalesce(func.sum(LlmUsageRow.cost_usd), 0)).where(LlmUsageRow.cost_usd > 0)
+        )
         return Decimal(total or 0)
 
 

@@ -78,7 +78,15 @@ class TransactionRow(Base):
             "customer_token",
             text("created_at DESC"),
         ),
-        Index("ix_transactions_merchant_id_created_at", "merchant_id", text("created_at DESC")),
+        # Investigator merchant baseline (count, median, customer count over 30 days):
+        # covering, so it is an index-only scan instead of ~3.7k heap pages per case (ADR-050).
+        Index(
+            "ix_transactions_client_merchant_created_at",
+            "client_id",
+            "merchant_id",
+            text("created_at DESC"),
+            postgresql_include=["amount_minor", "customer_token"],
+        ),
     )
 
     id: Mapped[UUID] = _uuid_pk()
@@ -265,6 +273,14 @@ class InvestigationCaseRow(Base):
         Index(
             "ix_investigation_cases_status_priority_created_at", "status", "priority", "created_at"
         ),
+        # The worker's lease query (open, or summarizing with an expired lease) in queue
+        # order; the index above cannot serve its OR, which meant a full scan per poll.
+        Index(
+            "ix_investigation_cases_claimable",
+            "priority",
+            "created_at",
+            postgresql_where=text("status IN ('open', 'summarizing')"),
+        ),
     )
 
     id: Mapped[UUID] = _uuid_pk()
@@ -301,6 +317,13 @@ class LlmUsageRow(Base):
             "outcome IN ('reserved', 'ok', 'invalid', 'timeout', 'error')", name="outcome"
         ),
         CheckConstraint("cost_usd >= 0", name="cost_non_negative"),
+        # Budget sums read only rows that cost money (mock calls are $0), ADR-050.
+        Index(
+            "ix_llm_usage_paid",
+            "created_at",
+            postgresql_include=["cost_usd"],
+            postgresql_where=text("cost_usd > 0"),
+        ),
     )
 
     id: Mapped[UUID] = _uuid_pk()

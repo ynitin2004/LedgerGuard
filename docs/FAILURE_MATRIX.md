@@ -39,4 +39,10 @@ Each was reproduced by a test that failed before its fix and passes after.
 | D2 | `verify-decisions` on a database that holds an analyst override | Override rows were replayed through the engine and reported as mismatches; exit 1 | Engine rows are replayed; each override is checked against the engine row it names (versions, score, snapshot, suffix, marker) and counted as `override_ok` | `tests/unit/test_replay_overrides.py` (8 tests); the M9.1 run in BENCHMARK.md |
 | D3 | A merchant disables a webhook endpoint that has deliveries waiting for a retry | `lease_due` still leased and sent them | `lease_due` claims only deliveries of `active` endpoints; the disabled endpoint's rows stay as they are | `test_webhooks_admin.py::test_a_disabled_endpoint_gets_no_more_retries` |
 
+Found 2026-12-08 while finding the cause of the hot-path tail (ADR-050):
+
+| # | Scenario | Before | Now | Verified by |
+|---|---|---|---|---|
+| D4 | Postgres runs VACUUM or a parallel query that needs more than 64 MB of dynamic shared memory | Docker's default `/dev/shm` (64 MB): `could not resize shared memory segment ... No space left on device`, the statement fails | `shm_size: 1gb` on the Postgres service | `VACUUM (ANALYZE) transactions` failed before, succeeds after (2026-12-08, by hand; no automated test) |
+
 Rows for the M11–M13 consumers and for model activation across API processes are added with those milestones (M15 extends the drills).

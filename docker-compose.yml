@@ -13,6 +13,25 @@ services:
   postgres:
     # PG16 with the pgvector extension available (not enabled) so M7/M8 needs no image swap.
     image: pgvector/pgvector:0.8.0-pg16
+    # Sized for a ~4 GB database on a 7.6 GiB Docker VM (ADR-050): the stock 128 MB buffer pool
+    # and 1 GB WAL cap made the 200 RPS tail depend on checkpoints and autovacuum timing.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=3GB
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - checkpoint_timeout=15min
+      - -c
+      - wal_compression=lz4
+      - -c
+      - log_autovacuum_min_duration=1s
+    # Docker's 64 MB /dev/shm is too small for parallel vacuum and parallel queries
+    # ("could not resize shared memory segment ... No space left on device").
+    shm_size: 1gb
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}

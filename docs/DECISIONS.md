@@ -54,6 +54,7 @@ Source of truth for scope: *LedgerGuard AI — Final Project Plan v2* (supersede
 | 047 | Entity relationships in Postgres; no graph database without a measured limit | M11 (decided) |
 | 048 | Challenger models: offline and shadow only until ADR-005 is met | M12 (decided) |
 | 049 | M9.1 fixes: the analyst's status wins, overrides are verified not replayed, disabled endpoints get nothing, one manual redelivery | M9.1 |
+| 050 | Hot-path tail regression: Postgres sized for the data, worker queries indexed, `/dev/shm` raised; workers on the same host still cost the tail | M9.1 |
 
 ---
 
@@ -491,3 +492,22 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 
 **Consequences.** No schema change. The 143,464-decision replay figure (M2) predates overrides; the M9.1 re-run on the current database is the new figure (BENCHMARK.md). A re-enable API for endpoints does not exist; if one is added, pending deliveries resume.
 
+## ADR-050 Hot-path tail regression: cause and fixes
+**Status:** Accepted 2026-12-08 (M9.1).
+
+**Context.** The M9.1 re-measure met p99 < 100 ms at 200 RPS in 1 of 3 isolated runs (M6: 3 of 3) and 0 of 3 with the investigators draining a backlog (BENCHMARK.md). Every slow stage was a Postgres write or round trip. The cause was investigated on 2026-12-08 by changing one thing at a time; the k6 summaries of every run are in `load/benchmarks/2026-12-08-m91-cause/`, and the Postgres counters of each run (`pg_stat_bgwriter`, `pg_stat_wal`, block reads) were taken before and after it.
+
+**Findings.**
+1. **Postgres ran on stock settings against a 4 GB database.** `shared_buffers` 128 MB, `max_wal_size` 1 GB, `checkpoint_timeout` 5 min. The indexes the payment path writes to (random UUIDs, about 700 MB) did not fit, so backends wrote dirty pages themselves (55k to 77k per 60 s run) and load runs filled the WAL cap fast enough to force checkpoints. The worst isolated M9.1 run overlapped a forced checkpoint that wrote 36 % of the buffer pool over 71 s, and autovacuum of `outbox_events` and `transactions`; a bad run on 2026-12-08 overlapped ANALYZE of `idempotency_records` and `outbox_events`. Five runs on stock settings: p99 72.9, 81.7, 179.2, 77.8, 66.5 ms. Five runs after sizing: p99 60.9, 89.5, 76.2, 75.5, 69.5 ms, no backend writes and no checkpoint during any run.
+2. **Three worker queries read far more than they needed.** The investigator's lease (`status = 'open' OR (status = 'summarizing' AND lease_until < now())`, ordered by priority and age) cannot use the `(status, priority, created_at)` index, so every poll scanned and sorted the whole case table. The LLM budget check sums `llm_usage` twice under a global advisory lock (ADR-035): 15 ms and 1,701 pages per sum, although 367 of 122,000 rows cost anything (mock calls cost $0). The merchant baseline in `gather_evidence` read about 3,700 heap pages per case.
+3. **`/dev/shm` was 64 MB** (Docker's default): `VACUUM` failed with "could not resize shared memory segment ... No space left on device", and a parallel query could fail the same way.
+4. **The benchmark data drifts.** k6 reuses 2,000 customers, so each now has about 229 payments in 30 days (47 at the start of M6), and every request reads and scores that history (HISTORY_LIMIT 1,000). This explains most of the higher p50 (15 ms against 12.5 ms in M6); it is a property of the synthetic load, not a defect, and each benchmark run adds to it.
+5. **With the investigators on the same host, the tail is still far above target, and the fixes above do not change that.** This load flags 70 to 88 % of payments (`review` or `decline`), so it opens about 160 cases a second, each with its evidence queries, retrieval and commit. Ruled out by measurement: API CPU (8 uvicorn workers instead of 4: p99 697, 385, 744 ms), WAL flush (`synchronous_commit = off` for one diagnostic run: p99 338 ms), the summaries (paced to 20 a second: p99 1,460, 548, 621, 372 ms). Investigators alone hurt; the webhook sender alone did not.
+
+**Decision.**
+- **Size Postgres for the data** (`docker-compose.yml`): `shared_buffers=1GB`, `effective_cache_size=3GB`, `max_wal_size=4GB`, `checkpoint_timeout=15min`, `wal_compression=lz4`, `log_autovacuum_min_duration=1s` (so maintenance that overlaps a run is visible in the log), `shm_size: 1gb`. Sized for the 7.6 GiB Docker VM; M10 sizes them for the EC2 instance.
+- **Index the worker queries** (migration 0011): partial `ix_investigation_cases_claimable (priority, created_at) WHERE status IN ('open','summarizing')`; partial covering `ix_llm_usage_paid (created_at) INCLUDE (cost_usd) WHERE cost_usd > 0`, with `cost_usd > 0` added to both budget sums (the totals are the same); `ix_transactions_client_merchant_created_at (client_id, merchant_id, created_at DESC) INCLUDE (amount_minor, customer_token)` replaces `ix_transactions_merchant_id_created_at` (its only user), built `CONCURRENTLY` so payments are not blocked. Measured: lease 0.18 ms (index scan), sums 0.3 ms, merchant baseline 1.3 ms (index-only scan). `tests/integration/test_worker_query_plans.py` EXPLAINs the SQL the repositories send and fails if a query stops matching its index.
+- **Rejected: pacing the summariser** (a per-worker summaries-per-second cap). It made no measurable difference, so it was not kept.
+- **The plan target stays defined on the M6 conditions** (API, outbox publisher and feature updater; no investigators). The cost of opening cases at this load's 160 a second on the same host is recorded, not hidden; it is an M15 item (run workers on separate resources or cap their CPU, and make the benchmark load realistic).
+
+**Consequences.** Postgres uses about 1.7 GiB of the VM instead of about 0.25 GiB. Benchmarks report the per-customer history depth next to the result, because it changes per-request cost. The case backlog this investigation created (about 330k cases) was drained by the investigators before the final measurement.

@@ -60,6 +60,7 @@ Each defect test failed before its fix (FAILURE_MATRIX D1–D3, ADR-049).
   - `test_an_operator_can_redeliver_a_dead_webhook_once` and `test_dead_deliveries_of_a_disabled_endpoint_are_not_redelivered` (F11): attempt 6 is sent and succeeds, a second run schedules nothing, the action is audited; a disabled endpoint is skipped
 - `backend/tests/unit/test_production_settings.py`: with `LG_ENV=production` the `.env.example` secrets and insecure webhooks are refused; real or unset secrets are accepted; other environments keep the dev values.
 - `backend/tests/unit/test_m5_security.py::test_a_slow_jwks_fetch_does_not_block_the_event_loop`: a key fetch that blocks for 300 ms leaves the event loop responsive.
+- `backend/tests/integration/test_worker_query_plans.py` (ADR-050): captures the SQL the repositories send for the case lease, the LLM budget sum and the merchant baseline, EXPLAINs it with sequential scans off, and asserts the planner can use `ix_investigation_cases_claimable`, `ix_llm_usage_paid` and an index-only scan on `ix_transactions_client_merchant_created_at`. Checked by removing the `cost_usd > 0` predicate: the budget test then fails.
 
 ## M9 test inventory
 `backend/apps/web/e2e/analyst-flow.spec.ts` (Playwright, real stack, hosted Supabase Auth, video on) has 3 tests:
