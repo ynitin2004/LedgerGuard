@@ -33,7 +33,7 @@ Postgres sized for the data (`shared_buffers` 1 GB, `max_wal_size` 4 GB, `checkp
 
 | Run | Requests | RPS | Errors | Dropped | **p50** | **p93** | **p97** | **p99** | max |
 |---|---|---|---|---|---|---|---|---|---|
-| tune1 | 12,002 | 200 | 0.00 % | 0 | **15.4** | **26.6** | **34.5** | **60.9** | 144 |
+| tune1 | 12,002 | 200 | 0.00 % | 0 | **15.4** | **26.6** | **34.6** | **60.9** | 144 |
 | tune2 | 12,002 | 200 | 0.00 % | 0 | **15.4** | **29.1** | **46.9** | **89.5** | 202 |
 | tune3 | 12,001 | 200 | 0.00 % | 0 | **16.4** | **29.4** | **40.3** | **76.2** | 183 |
 | tune4 | 12,002 | 200 | 0.00 % | 0 | **15.5** | **28.4** | **38.3** | **75.5** | 158 |
@@ -41,9 +41,9 @@ Postgres sized for the data (`shared_buffers` 1 GB, `max_wal_size` 4 GB, `checkp
 
 **Reading it:**
 - **Target met in 5 of 5 runs after sizing, 4 of 5 before** (and 1 of 3 in the M9.1 re-measure). The median is unchanged; the change is in the tail and the maximum (144–202 ms against 157–437 ms).
-- **Why:** on stock settings each run had 55,000–77,000 dirty pages written by the request backends themselves, and the WAL cap forced checkpoints during runs. After sizing, the runs had no backend writes and no checkpoint (one counter read 65,536 in run 5, an exact power of two and probably a counter artefact). The bad stock run (base3) overlapped ANALYZE of `idempotency_records` and `outbox_events`; the worst M9.1 run overlapped a forced checkpoint (36 % of the buffer pool over 71 s) and autovacuum of `outbox_events`.
+- **Why:** on stock settings each run had 55,000–77,000 dirty pages written by the request backends themselves, and the WAL cap forced checkpoints during runs. After sizing, the runs had no backend writes and no checkpoint (one counter read 65,536 in run 5, an exact power of two and probably a counter artefact). The bad stock run (base3) overlapped ANALYZE of `idempotency_records` and `outbox_events`; the worst M9.1 run overlapped a forced checkpoint (36 % of the buffer pool over 71 s) and autovacuum of `outbox_events` and `transactions`. Counters, the checkpoint log line and the worker-query plans: `load/benchmarks/2026-12-08-m91-cause/README.md`.
 - **p50 15–16 ms against 12.5–13.4 ms in M6** comes mostly from the benchmark data: k6 reuses 2,000 customers, so each request now reads and scores about 229 history rows instead of 47 (ADR-050).
-- **With the investigators on the same host, the target is still missed by far** (diagnostic runs, p99 0.3–1.5 s): this load flags 70–88 % of payments, so the investigators open about 160 cases a second beside it. The worker-query indexes, more API workers, asynchronous commit and pacing the summaries did not change that (ADR-050). M15 item.
+- **With the investigators on the same host, the target is still missed by far** (24 diagnostic runs, p99 184.7 ms to 2.13 s, target met in none; run map in the folder's README): this load flags 70–88 % of payments, so the investigators open about 160 cases a second beside it. The worker-query indexes, more API workers, asynchronous commit and pacing the summaries did not change that (ADR-050). M15 item.
 - **Not yet done:** a clean final re-measure of both conditions at `4d16306` or later. The attempt on 2026-12-08 was discarded (p99 0.6–1.2 s) and the one on 2026-12-09 was not started, because the Windows host was out of memory both times (free commit under 0.8 GB of 36 GB, fork failures): the runs would measure paging, not the code. The 524,830 load-test payments of 2026-12-08 were deleted afterwards with their decisions, cases, events and $0 mock LLM rows (database 7.9 GB → 3.75 GB).
 
 ### 2026-12-07: M9.1 re-measure (hot path at 200 RPS, decision replay)
@@ -171,7 +171,9 @@ Lexical-only search in the same container has p99 9.5 ms.
 
 **Still open.**
 - hit@6 is unchanged at 58 of 60; both misses are policy questions.
-- **Human check of the judge (2026-12-09, `scripts/sample_claims_for_review.py score`):** the user labelled the 40 claims (`backend/evals/human_review/m81-claims.csv`) without seeing the verdicts. Agreement **35 of 40 = 0.875**. Judge yes / human yes 31, judge yes / human no **0**, judge no / human yes 5, judge no / human no 4. All 16 sampled claims from the final v2 run were accepted by both. All 5 disagreements are claims from the v1 dev run that the judge rejected and the human accepted: the judge errs on the strict side. Four claims were labelled partially supported and counted as no; claim 39's note ends "the claim is supported", and counting it as yes gives 34 of 40.
+
+**Judge checked by hand.**
+- **Human check of the judge (2026-12-09, `scripts/sample_claims_for_review.py score`):** the user labelled the 40 claims (`backend/evals/human_review/m81-claims.csv`) without seeing the verdicts. Agreement **35 of 40 = 0.875**. Judge yes / human yes 31, judge yes / human no **0**, judge no / human yes 5, judge no / human no 4. All 16 sampled claims from the final v2 run were accepted by both. All 5 disagreements are claims from the v1 dev run that the judge rejected and the human accepted: the judge errs on the strict side. Four claims were labelled partially supported and counted as no; for claim 39 the reviewer's verdict was "partially supported" but their note concluded "the claim is supported"; counting it as yes gives 34 of 40.
 
 ### 2026-12-04: M8 retrieval (chunkers × retrievers, rerank, faithfulness; ADR-041)
 `scripts/eval_rag.py --out evals/results/m8-matrix.json` (3 latency samples per question, 180 per configuration), same host as M7 with the compose stack running. Same corpus 1.0 (SHA-256 `2cadd6e2…`) and golden set v1 (`479d126e…`) as M7. Chunks per chunker: none 350, fixed 515, recursive 368, semantic 984. Every configuration retrieves 30 chunks, which are rolled up to documents (best chunk wins) and scored with M7's recall@6. Models: `BAAI/bge-small-en-v1.5` embeddings and the `Xenova/ms-marco-MiniLM-L-6-v2` cross-encoder (fastembed, CPU, ADR-042). Dev = odd question IDs, held-out = even IDs; the selection rule (best dev recall@6, then MRR) was fixed in ADR-041 before the run.
