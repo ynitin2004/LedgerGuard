@@ -29,3 +29,6 @@ load/results/
 Thumbs.db
 .idea/
 .vscode/
+
+# Ground-truth labels of a local shadow run: transaction IDs exist only in that database (M12)
+backend/evals/results/*-labels.jsonl

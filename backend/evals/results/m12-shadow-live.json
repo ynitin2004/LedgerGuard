@@ -1,0 +1,75 @@
+{
+  "agreement": {
+    "mean_scores_by_pattern": {
+      "account_takeover": {
+        "active": 0.3214,
+        "n": 21,
+        "shadow": 0.6329
+      },
+      "card_testing": {
+        "active": 0.2576,
+        "n": 101,
+        "shadow": 0.6402
+      },
+      "device_ring": {
+        "active": 0.6458,
+        "n": 225,
+        "shadow": 0.8279
+      },
+      "fail_then_success": {
+        "active": 0.0025,
+        "n": 5,
+        "shadow": 0.0554
+      },
+      "legit": {
+        "active": 0.0086,
+        "n": 17245,
+        "shadow": 0.0015
+      }
+    },
+    "spearman_all": 0.5086
+  },
+  "data": {
+    "active_model": "v2",
+    "fraud": 352,
+    "labelled": 17597,
+    "policy": "rules@1.1+thresholds@1.1",
+    "shadow_model": "v3",
+    "with_shadow_score": 17597
+  },
+  "decisions": {
+    "actual": {
+      "fraud_amount_flagged_share": 0.8307,
+      "fraud_declined": 172,
+      "fraud_flagged": 270,
+      "legit_declined_share": 0.0047,
+      "legit_flagged_share": 0.08901
+    },
+    "changed": 255,
+    "shadow_what_if": {
+      "fraud_amount_flagged_share": 0.8972,
+      "fraud_declined": 259,
+      "fraud_flagged": 294,
+      "legit_declined_share": 0.00093,
+      "legit_flagged_share": 0.08681
+    }
+  },
+  "scores": {
+    "active": {
+      "brier": 0.011387,
+      "pr_auc": 0.6388,
+      "roc_auc": 0.9494
+    },
+    "shadow": {
+      "brier": 0.005086,
+      "pr_auc": 0.8963,
+      "roc_auc": 0.9916
+    }
+  },
+  "shadow_lag_ms": {
+    "p50": 1776.0,
+    "p93": 4208.6,
+    "p97": 4589.4,
+    "p99": 4885.7
+  }
+}

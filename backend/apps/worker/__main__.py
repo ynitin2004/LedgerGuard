@@ -115,14 +115,44 @@ async def _replay(settings: Settings, event_id: str | None) -> None:
     sys.stdout.write(f"replayed {count} message(s) from the DLQ to the retry topic\n")
 
 
+# Every consumer that must see every event (shadow-scorer since M12).
+RECONCILED_CONSUMERS = ("feature-updater", "shadow-scorer")
+
+# Per consumer: published outbox events it processed, events it is missing, and events it
+# could never read. The last are older than the topic retention (Redpanda default 7 days) AND
+# older than the first event the consumer processed: a consumer added to a long-lived stack
+# (shadow-scorer, M12). On a fresh stack, as in CI, the set is empty and every event is checked.
+COVERAGE_SQL = """
+WITH first_seen AS (
+    SELECT coalesce(min(o.created_at), '-infinity') AS since
+    FROM consumer_inbox i JOIN outbox_events o ON o.event_id = i.event_id
+    WHERE i.consumer_name = :consumer
+), events AS (
+    SELECT i.event_id IS NOT NULL AS seen,
+           o.created_at < f.since AND o.created_at < now() - interval '7 days' AS unreadable
+    FROM outbox_events o
+    CROSS JOIN first_seen f
+    LEFT JOIN consumer_inbox i ON i.consumer_name = :consumer AND i.event_id = o.event_id
+    WHERE o.published_at IS NOT NULL
+)
+SELECT count(*) FILTER (WHERE seen),
+       count(*) FILTER (WHERE NOT seen AND NOT unreadable),
+       count(*) FILTER (WHERE NOT seen AND unreadable)
+FROM events
+"""
+
+
 async def _reconcile(settings: Settings, strict: bool) -> int:
-    """Counts across the pipeline: every outbox event published and consumed exactly once."""
+    """Every outbox event published, and in the inbox of every consumer (exactly once by PK)."""
     from sqlalchemy import text
+
+    coverage_sql = text(COVERAGE_SQL)
 
     from ledgerguard.events.schemas import TOPIC_DLQ, TOPIC_EVENTS
     from ledgerguard.infrastructure.kafka import end_offsets
 
-    engine = create_engine(settings)
+    # A full scan of the outbox and the inboxes: more than the 5 s hot-path query timeout.
+    engine = create_engine(settings.model_copy(update={"db_command_timeout_s": 300.0}))
     try:
         async with engine.connect() as conn:
             counts = (
@@ -133,32 +163,37 @@ async def _reconcile(settings: Settings, strict: bool) -> int:
                     )
                 )
             ).one()
-            per_consumer = (
-                await conn.execute(
-                    text("SELECT consumer_name, count(*) FROM consumer_inbox GROUP BY 1")
-                )
-            ).all()
+            coverage = {
+                name: (await conn.execute(coverage_sql, {"consumer": name})).one()
+                for name in RECONCILED_CONSUMERS
+            }
     finally:
         await engine.dispose()
     outbox, unpublished = int(counts[0]), int(counts[1])
-    inbox = {str(name): int(n) for name, n in per_consumer}
     sent = end_offsets(settings.kafka_bootstrap_servers, TOPIC_EVENTS)
     dead = end_offsets(settings.kafka_bootstrap_servers, TOPIC_DLQ)
-    # Every consumer must have processed every outbox event (shadow-scorer since M12).
-    consumed = {name: inbox.get(name, 0) for name in ("feature-updater", "shadow-scorer")}
-    ok = unpublished == 0 and all(n == outbox for n in consumed.values())
-    sys.stdout.write(
-        f"outbox events:                {outbox}\n"
-        f"  still unpublished:          {unpublished}\n"
-        f"messages on {TOPIC_EVENTS}:      {sent} (re-sent duplicates: {max(0, sent - outbox)})\n"
-        + "".join(f"{'processed by ' + name + ':':<30}{n}\n" for name, n in consumed.items())
-        + f"dead-lettered:                {dead}\n"
-        + (
-            "RECONCILED: every event published and processed exactly once\n"
-            if ok
-            else "NOT RECONCILED\n"
-        )
+    # Set inclusion, not counts: the janitor purges old outbox rows while inbox rows stay,
+    # so equal counts proved nothing on a long-lived stack (M12).
+    ok = unpublished == 0 and all(int(row[1]) == 0 for row in coverage.values())
+    lines = [
+        f"outbox events:                {outbox}\n",
+        f"  still unpublished:          {unpublished}\n",
+        f"messages on {TOPIC_EVENTS}:      {sent} (re-sent duplicates: {max(0, sent - outbox)})\n",
+    ]
+    for name, (processed, missing, unreadable) in coverage.items():
+        lines.append(f"{'processed by ' + name + ':':<30}{processed} (missing: {missing})\n")
+        if unreadable:
+            lines.append(
+                f"  not checked:                {unreadable} (past topic retention before "
+                f"{name} first ran)\n"
+            )
+    lines.append(f"dead-lettered:                {dead}\n")
+    lines.append(
+        "RECONCILED: every event published and processed exactly once\n"
+        if ok
+        else "NOT RECONCILED\n"
     )
+    sys.stdout.write("".join(lines))
     return 0 if ok or not strict else 1
 
 

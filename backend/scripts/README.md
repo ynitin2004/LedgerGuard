@@ -7,6 +7,8 @@ Admin tools, run from `backend/` (or via `./scripts/dev.ps1` / `make` targets at
 - `evaluate_models.py`: M12 challengers, calibration, cohorts and threshold search under ADR-048; writes `evals/results/m12-model-eval.json` and `docs/m12/reliability.svg` (needs numpy, scikit-learn, LightGBM).
 - `train_challenger.py`: train the LightGBM challenger and export it as `models/lgbm-v3.json`, a pure-Python tree artifact for shadow scoring (M12).
 - `activate_model.py`: activate a version or `--rollback` to the previous one, audited as `operator:<name>`; API processes switch within 5 s (M12).
+- `drive_shadow_traffic.py`: labelled synthetic traffic (unseen seed 12) through the real API, for the shadow comparison; labels go to a local file, the API key is never printed (M12).
+- `compare_shadow.py`: active vs shadow model on the labelled live decisions: PR-AUC, ROC-AUC, Brier, what-if decisions, agreement by pattern, shadow lag p50/p93/p97/p99 (M12).
 - `register_model.py`: register a model artifact in `model_registry`, optionally activating it (M2).
 - `seed_history.py`: new client + 30 days of synthetic history, for demos and load tests (M2).
 - `verify_decisions.py`: replay every stored decision and fail on any mismatch (M2).

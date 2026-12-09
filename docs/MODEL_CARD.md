@@ -48,6 +48,41 @@
 
 `policy/v1.1.yaml` is now the default (`thresholds@1.1`). The decline threshold did not move. A decline is also a flag, so the decline threshold never changes what is flagged: every value from 0.80 to 0.975 tied on the objective. The search breaks that tie explicitly (ADR-048, `_search`): first more fraud amount declined automatically, then fewer legitimate declines. 0.80 is the lowest decline threshold within the legitimate-decline limit, so it declines the most fraud without an analyst. The script applies the ship rule itself on unrounded values (`thresholds.decision` in the JSON: raw scores, ship = true): on seed 7 both the calibrated variant and 1.1 must meet the 2% cap and 1.0's legitimate decline rate on those same rows (0.114%; 1.1 is exactly at it), and a unit test checks that `policy/v1.1.yaml` holds exactly those thresholds.
 
+### Shadow vs active on live decisions (M12)
+> **Status: implemented (M12), one local run.** Numbers in `backend/evals/results/m12-shadow-live.json`, written by `scripts/compare_shadow.py` after `scripts/drive_shadow_traffic.py` sent the traffic. Local stack: host API, Postgres, Redis, Redpanda, outbox-publisher, feature-updater and shadow-scorer containers. Active `v2` (`lr-v2`), shadow `v3` (`lgbm-v3`), `rules@1.1+thresholds@1.1`.
+
+**Traffic.** Synthetic seed 12, which no model was trained or evaluated on (training and the evaluation above used 7–11): 10,000 customers, 150 device rings. Everything before the last 24 hours went in as a new client's history (457,420 rows). The last 24 hours, **17,597 payments (352 fraud)**, were posted one at a time to `POST /v1/transactions`. Every one got a real decision and a shadow score. Ground truth stays in a local labels file, outside the platform, until M13 adds label ingestion. That file is not committed: its transaction IDs exist only in that database.
+
+**Scores** (same 17,597 decisions):
+
+| | Active `lr-v2` | Shadow `lgbm-v3` |
+|---|---|---|
+| PR-AUC | 0.6388 | **0.8963** |
+| ROC-AUC | 0.9494 | **0.9916** |
+| Brier | 0.011387 | **0.005086** |
+
+Mean score by pattern (active → shadow): device ring 0.646 → 0.828 (225 frauds), card testing 0.258 → 0.640 (101), account takeover 0.321 → 0.633 (21), fail-then-success 0.003 → 0.055 (5), legitimate 0.0086 → 0.0015. Spearman rank correlation over all rows: 0.5086.
+
+**What-if decisions.** The same rules and thresholds, with the shadow score in place of the active one:
+
+| | Actual (active) | What-if (shadow) |
+|---|---|---|
+| Fraud flagged (review or decline) | 270 of 352 | 294 |
+| Fraud declined | 172 | 259 |
+| Fraud amount flagged | 83.07% | 89.72% |
+| Legitimate flagged | 8.901% | 8.681% |
+| Legitimate declined | 0.470% | 0.093% |
+
+255 decisions would have been different. **Shadow lag** (decision to shadow score): p50 1,776 ms, p93 4,209 ms, p97 4,589 ms, p99 4,886 ms.
+
+**Caveats.**
+- **Time is compressed.** A day of payments was sent in about 7 minutes, so the velocity windows saw far more payments than they would in real time. That is why 8.9% of legitimate payments were flagged here, against 1.8% offline. Of the 1,535 legitimate payments flagged, `VELOCITY_5M` fired on 1,226, `VELOCITY_1H` on 123, `AMOUNT_ZSCORE` on 119, `NEW_MERCHANT` on 108; 54 were flagged by the model score alone. The flag and decline *rates* are therefore not comparable with the offline table above. The comparison between the two models is fair, because both scored the same inflated features.
+- **Live outcomes are unknown.** Each live payment stays `evaluated` when the next one is decided, so the failure features only see the seeded history. That probably weakens the fail-then-success pattern for both models.
+- **Synthetic data, one seed, one run, no confidence intervals.** The shadow model's lead matches the offline evaluation (PR-AUC +0.26 here, +0.13 offline). The absolute values are lower than offline for both models, mostly because of the compression.
+- **Shadow only.** `lgbm-v3` stays a shadow model: serving decisions with a tree needs its own ADR (ADR-048).
+
+**Reproduce:** run the stack with `workers-up` and the API, then `uv run --directory backend python scripts/drive_shadow_traffic.py --labels evals/results/m12-shadow-labels.jsonl`, then `uv run --directory backend python scripts/compare_shadow.py --labels evals/results/m12-shadow-labels.jsonl --out evals/results/m12-shadow-live.json`. The data is deterministic for a seed. Transaction IDs and lags differ on every run.
+
 ## Model `v2`: `v1`'s features plus device features (M11)
 > **Status: implemented (M11).** Numbers from `scripts/train_model.py --model-version v2 --rules-version 1.1` (stored in `backend/models/lr-v2.json`, `metrics`) and `scripts/compare_device_policy.py`. A CI test retrains it and fails if the coefficients, the intercept or any stored metric differ.
 
