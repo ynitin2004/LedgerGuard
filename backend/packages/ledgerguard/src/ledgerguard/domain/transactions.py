@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -15,6 +16,9 @@ MAX_AMOUNT_MINOR = 2**63 - 1
 _CURRENCY = re.compile(r"[A-Z]{3}")
 _MCC = re.compile(r"[0-9]{4}")
 _TOKEN = re.compile(r"[A-Za-z0-9_\-]{1,64}")
+# M11 identifiers (ADR-047): opaque tokens, never raw personal data.
+_IDENTIFIER = re.compile(r"[A-Za-z0-9_\-]{8,64}")
+_SHA256_HEX = re.compile(r"[0-9a-f]{64}")
 
 
 class TransactionStatus(StrEnum):
@@ -45,6 +49,11 @@ class NewTransaction:
     customer_token: str
     amount_minor: int
     currency: str
+    # Optional synthetic identifiers (M11, ADR-047). None = not sent by the client.
+    device_id: str | None = None
+    ip_address: str | None = None
+    email_sha256: str | None = None
+    card_fingerprint: str | None = None
 
     def __post_init__(self) -> None:
         # bool is an int subclass; True must not become a 1-cent payment.
@@ -59,6 +68,19 @@ class NewTransaction:
         for name in ("merchant_id", "customer_token"):
             if not _TOKEN.fullmatch(getattr(self, name)):
                 raise InvalidTransactionError(f"{name} must match [A-Za-z0-9_-]{{1,64}}")
+        for name in ("device_id", "card_fingerprint"):
+            value = getattr(self, name)
+            if value is not None and not _IDENTIFIER.fullmatch(value):
+                raise InvalidTransactionError(f"{name} must match [A-Za-z0-9_-]{{8,64}}")
+        if self.email_sha256 is not None and not _SHA256_HEX.fullmatch(self.email_sha256):
+            raise InvalidTransactionError("email_sha256 must be 64 lower-case hex characters")
+        if self.ip_address is not None:
+            try:
+                canonical = str(ipaddress.ip_address(self.ip_address))
+            except ValueError as exc:
+                raise InvalidTransactionError("ip_address must be an IPv4 or IPv6 address") from exc
+            if canonical != self.ip_address:
+                raise InvalidTransactionError("ip_address must be in canonical form")
 
     def canonical_fields(self) -> dict[str, object]:
         """The fields that define request identity for idempotency hashing."""
@@ -68,6 +90,17 @@ class NewTransaction:
             "customer_token": self.customer_token,
             "amount_minor": self.amount_minor,
             "currency": self.currency,
+            # Only when sent: a pre-M11 request keeps the hash it had (idempotent retries).
+            **{
+                name: value
+                for name, value in (
+                    ("device_id", self.device_id),
+                    ("ip_address", self.ip_address),
+                    ("email_sha256", self.email_sha256),
+                    ("card_fingerprint", self.card_fingerprint),
+                )
+                if value is not None
+            },
         }
 
 
@@ -89,3 +122,7 @@ class Transaction:
     policy_version: str | None = None
     rules_version: str | None = None
     model_version: str | None = None
+    device_id: str | None = None
+    ip_address: str | None = None
+    email_sha256: str | None = None
+    card_fingerprint: str | None = None

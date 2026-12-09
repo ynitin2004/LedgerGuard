@@ -45,6 +45,12 @@ Headers: `X-API-Key`, `Idempotency-Key` (required, 1–255 printable ASCII chara
 | `merchant_category` | 4-digit MCC (ISO 18245) |
 | `amount_minor` | JSON integer, 1 to 2^63−1. Floats and numeric strings are rejected |
 | `currency` | 3 letters, any case; stored upper-case |
+| `device_id` (optional, M11) | opaque token `[A-Za-z0-9_-]{8,64}` |
+| `ip_address` (optional, M11) | IPv4 or IPv6; stored in canonical form (`2001:db8::1`) |
+| `email_sha256` (optional, M11) | SHA-256 of the normalised email, 64 lower-case hex characters. A raw email is rejected (`422`) |
+| `card_fingerprint` (optional, M11) | opaque token `[A-Za-z0-9_-]{8,64}`, never a card number |
+
+The four identifiers are synthetic in this project (ADR-047). When sent, they are part of the request identity for idempotency (a different `device_id` under the same key is a `409`) and are echoed in the response; when not sent, the request and its response are exactly as before M11.
 
 Unknown fields are rejected.
 
@@ -102,7 +108,6 @@ Per API client, fixed one-second window, `LG_RATE_LIMIT_PER_SECOND` (default 100
 ## Planned
 | Method & path | Auth | Purpose | Milestone |
 |---|---|---|---|
-| `POST /v1/transactions`: optional `device_id`, `ip`, `email_hash`, `card_fingerprint` (synthetic identifiers; names fixed in the M11 design) | `X-API-Key` | Inputs for link features. Old request bodies stay valid | M11 |
 | `GET /v1/investigations/{id}/related` | JWT | Entities linked to the case's payment (devices, IPs, cards, customers), tenant-scoped, to a fixed depth | M11 |
 | `GET /v1/investigations`: `score` and current decision in each item; filter on the current decision | JWT | Risk score and band per queue row; "approved after review" tab | M14 |
 | `GET /v1/overview`: previous-window figures | JWT | Change against the previous period on the stat tiles | M14 |

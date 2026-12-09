@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from decimal import Decimal
+from ipaddress import ip_address
 from typing import Any
 from uuid import UUID
 
@@ -91,6 +92,10 @@ def _to_transaction(row: TransactionRow) -> Transaction:
         policy_version=row.policy_version,
         rules_version=row.rules_version,
         model_version=row.model_version,
+        device_id=row.device_id,
+        ip_address=str(row.ip_address) if row.ip_address is not None else None,
+        email_sha256=row.email_sha256,
+        card_fingerprint=row.card_fingerprint,
     )
 
 
@@ -159,6 +164,10 @@ class SqlTransactionRepository:
                 rules_version=outcome.rules_version,
                 model_version=outcome.model_version,
                 correlation_id=correlation_id,
+                device_id=new.device_id,
+                ip_address=ip_address(new.ip_address) if new.ip_address else None,
+                email_sha256=new.email_sha256,
+                card_fingerprint=new.card_fingerprint,
             )
             .returning(TransactionRow)
         )

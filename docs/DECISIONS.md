@@ -459,10 +459,16 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 - Items the review listed as missing but that already exist (artifact checksums, DLQ replay, reconciliation, failure drills, risk overview, rule and model visibility) are not redone.
 
 ## ADR-047 Entity relationships in Postgres; no graph database without a measured limit
-**Status:** Accepted 2026-12-07 (direction only). The schema is designed and added to this ADR when M11 starts.
+**Status:** Accepted 2026-12-07 (direction); schema agreed 2026-12-09 (M11).
 
 **Context.** M11 adds device, IP, email and card-fingerprint identifiers and the links between them ("this device was used by 6 customers"). Analysts will see those links as a graph (DESIGN.md). A graph database is the obvious tool by name, but it would add a second store that must be kept consistent with Postgres, backed up, secured per tenant and run in CI.
 **Decision.** Links live in Postgres tables, scoped by tenant like every other table, with indexes on each identifier and recursive queries to a fixed depth. Link features for the hot path are counts read through an index, or from Redis with a Postgres fallback as in ADR-023. A graph database is considered only if a link query that the product needs cannot meet its latency target after indexing, with the measurement in BENCHMARK.md.
+**Schema (M11, agreed 2026-12-09).**
+- **Identifiers on the payment row, not entity tables.** `transactions` gains four nullable columns (migration 0012): `device_id`, `ip_address` (INET, canonical form), `email_sha256` (lower-case hex, CHECK; a raw email is refused by the API) and `card_fingerprint`. All synthetic, all opaque. Nullable columns rewrite nothing and add no write to the payment path beyond the row itself; entity and link tables would add writes to every payment, so they are built only if a measured query needs them.
+- **Links are queries over an index.** `ix_transactions_client_device_created_at (client_id, device_id, created_at DESC) INCLUDE (customer_token, status) WHERE device_id IS NOT NULL`: tenant first, so the same device in two tenants never links; covering, so device features are an index-only scan. Other identifiers get an index when a feature uses them.
+- **Scope of M11.** All four identifiers are accepted and stored; only `device_id` feeds features in the first scenario (shared device). A shared-IP scenario follows only if the first lands cleanly.
+- **Risk assets.** New features go into the one shared feature function; a new rules version (`v1.1`) uses them; a model trained with them (`lr-v2`) is adopted only under ADR-005. Released assets stay unchanged, and earlier decisions replay with their own versions.
+
 **Consequences.** One system of record, one tenant-isolation mechanism, one migration history (ADR-004). Deep traversals (beyond two or three hops) will be slow or unavailable; the console's graph is limited to the depth the queries support.
 
 ## ADR-048 Challenger models: offline and shadow only until ADR-005 is met

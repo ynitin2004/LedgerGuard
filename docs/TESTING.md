@@ -50,6 +50,10 @@ Test counts on this page and in TASKS.md are the counts on the dates shown (210 
 - `backend/tests/concurrency/test_idempotency_race.py`: 50 concurrent identical requests → 50×201 with identical bodies, 49 `Idempotent-Replayed`, 1 transaction row, 1 audit event; 20 concurrent different bodies on one key → 1×201 + 19×409, 1 row.
 - `backend/tests/integration/test_db_readiness.py` now round-trips `0002` too (downgrade to base, upgrade head).
 
+## M11 test inventory (in progress)
+- `backend/tests/unit/test_payment_identifiers.py`: identifiers are optional; a request without them has exactly the pre-M11 canonical fields (idempotent retries of old requests still match); with them they are part of the request identity; bad tokens, raw emails, upper-case hex and invalid or non-canonical IPs are rejected at the edge and in the domain.
+- `backend/tests/integration/test_payment_identifiers.py`: identifiers are stored (INET round trip) and echoed by POST and GET; an old-style request gets no identifier keys; a different `device_id` under the same Idempotency-Key is a `409`; a raw email is a `422` and writes nothing.
+
 ## M9.1 test inventory
 Each defect test failed before its fix (FAILURE_MATRIX D1–D3, ADR-049).
 - `backend/tests/integration/test_investigation.py::test_an_analyst_action_during_summarising_is_not_overwritten` (D1): the analyst closes one case and escalates another while the worker holds the lease; both statuses stand and the summaries are stored.

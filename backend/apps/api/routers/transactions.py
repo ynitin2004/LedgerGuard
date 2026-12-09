@@ -8,7 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, IPvAnyAddress, field_validator
 
 from apps.api.deps import (
     get_create_transaction,
@@ -24,6 +24,7 @@ from ledgerguard.domain.transactions import MAX_AMOUNT_MINOR, NewTransaction
 router = APIRouter(prefix="/v1/transactions", tags=["transactions"])
 
 _TOKEN = r"^[A-Za-z0-9_\-]{1,64}$"  # noqa: S105 - a regex, not a secret
+_IDENTIFIER = r"^[A-Za-z0-9_\-]{8,64}$"
 # Printable ASCII without spaces; long enough for UUIDs and composite client keys.
 IDEMPOTENCY_KEY_PATTERN = r"^[\x21-\x7E]{1,255}$"
 
@@ -37,6 +38,19 @@ class CreateTransactionRequest(BaseModel):
     # strict: money is never accepted as a float (or a numeric string).
     amount_minor: int = Field(strict=True, gt=0, le=MAX_AMOUNT_MINOR)
     currency: str = Field(min_length=3, max_length=3, description="ISO 4217, any case")
+    # Optional synthetic identifiers (M11, ADR-047). Opaque tokens; never raw personal data.
+    device_id: str | None = Field(
+        default=None, pattern=_IDENTIFIER, description="Opaque device token"
+    )
+    ip_address: IPvAnyAddress | None = Field(default=None, description="IPv4 or IPv6")
+    email_sha256: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+        description="SHA-256 of the normalised email, lower-case hex; a raw email is rejected",
+    )
+    card_fingerprint: str | None = Field(
+        default=None, pattern=_IDENTIFIER, description="Opaque card fingerprint, never a PAN"
+    )
 
     @field_validator("currency")
     @classmethod
@@ -52,6 +66,10 @@ class CreateTransactionRequest(BaseModel):
             customer_token=self.customer_token,
             amount_minor=self.amount_minor,
             currency=self.currency,
+            device_id=self.device_id,
+            ip_address=str(self.ip_address) if self.ip_address is not None else None,
+            email_sha256=self.email_sha256,
+            card_fingerprint=self.card_fingerprint,
         )
 
 
@@ -68,6 +86,11 @@ class TransactionResponse(BaseModel):
     reason_codes: list[str]
     policy_version: str | None
     created_at: datetime
+    # Present when the client sent them (M11); absent in responses stored before M11.
+    device_id: str | None = None
+    ip_address: str | None = None
+    email_sha256: str | None = None
+    card_fingerprint: str | None = None
 
 
 class DecisionResponse(BaseModel):

@@ -87,6 +87,17 @@ def transaction_view(txn: Transaction, reason_codes: list[str]) -> dict[str, Any
         "reason_codes": reason_codes,
         "policy_version": txn.policy_version,
         "created_at": txn.created_at.isoformat(),
+        # Identifiers only when sent (M11): a pre-M11 payment's view is unchanged.
+        **{
+            name: value
+            for name, value in (
+                ("device_id", txn.device_id),
+                ("ip_address", txn.ip_address),
+                ("email_sha256", txn.email_sha256),
+                ("card_fingerprint", txn.card_fingerprint),
+            )
+            if value is not None
+        },
     }
 
 

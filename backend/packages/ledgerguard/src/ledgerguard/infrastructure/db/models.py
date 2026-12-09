@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
+from ipaddress import IPv4Address, IPv6Address
 from typing import Any
 from uuid import UUID
 
@@ -30,7 +31,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, CHAR, JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, CHAR, INET, JSONB, TSVECTOR
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -87,6 +88,18 @@ class TransactionRow(Base):
             text("created_at DESC"),
             postgresql_include=["amount_minor", "customer_token"],
         ),
+        # Device links (M11, ADR-047): tenant first, only payments that carry a device.
+        Index(
+            "ix_transactions_client_device_created_at",
+            "client_id",
+            "device_id",
+            text("created_at DESC"),
+            postgresql_include=["customer_token", "status"],
+            postgresql_where=text("device_id IS NOT NULL"),
+        ),
+        CheckConstraint(
+            "email_sha256 IS NULL OR email_sha256 ~ '^[0-9a-f]{64}$'", name="email_sha256_hex"
+        ),
     )
 
     id: Mapped[UUID] = _uuid_pk()
@@ -106,6 +119,11 @@ class TransactionRow(Base):
     rules_version: Mapped[str | None] = mapped_column(Text)
     model_version: Mapped[str | None] = mapped_column(Text)
     correlation_id: Mapped[str | None] = mapped_column(String(128))
+    # Optional synthetic identifiers (M11, ADR-047); opaque tokens, no raw personal data.
+    device_id: Mapped[str | None] = mapped_column(Text)
+    ip_address: Mapped[IPv4Address | IPv6Address | None] = mapped_column(INET)
+    email_sha256: Mapped[str | None] = mapped_column(CHAR(64))
+    card_fingerprint: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _created_at()
 
 

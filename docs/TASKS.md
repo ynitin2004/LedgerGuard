@@ -231,11 +231,11 @@ The user's tasks:
 - [ ] Rotate the Supabase secret key (it was pasted in chat during M9 setup) and turn off public sign-up in the Supabase dashboard
 - [x] One-time machine setup in CLAUDE.md: confirmed 2026-12-09 that this is still the first PC; the section stays for the next machine
 
-## M11 — Fraud signals (planned, ADR-047)
+## M11 — Fraud signals (in progress, ADR-047; design agreed 2026-12-09)
 Provisional targets: one shared-device scenario works end to end (payment → features → rule or model → case evidence) before a second scenario is added; the model is compared with and without the new feature family on the same split; no link crosses a tenant (tests); hot path stays p99 < 100 ms at 200 RPS. The design is agreed in chat before any code.
 
-- [ ] API: optional synthetic identifiers on `POST /v1/transactions` (device, IP, email hash, card fingerprint); old clients keep working (expand → contract)
-- [ ] Migration: identifier columns or an entity table, link indexes, grants for `ledgerguard_app`
+- [x] API: optional synthetic identifiers on `POST /v1/transactions` (`device_id`, `ip_address`, `email_sha256`, `card_fingerprint`); old clients keep working, their request hash and response unchanged (`test_payment_identifiers.py`, unit and integration)
+- [x] Migration 0012: four nullable identifier columns on `transactions`, CHECK on `email_sha256` (added NOT VALID, then validated), partial covering device index built CONCURRENTLY; no new grant needed (table-level)
 - [ ] Synthetic generator: shared-device and shared-IP scenarios, with legitimate sharing as noise (a family, an office)
 - [ ] Features in the one shared function (`risk/features.py`): for example customers per device, devices per customer, declines on the same device or IP. New rules, model and thresholds versions (ADR-020)
 - [ ] Tenant-scoped link queries in Postgres (indexed, recursive to a fixed depth) and a related-entities endpoint for analysts
