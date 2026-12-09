@@ -2,18 +2,29 @@
 
 Loaded lazily and cached. If loading fails (e.g. no model registered yet) the error is
 kept and retried on the next call, so registering a model makes a running API ready
-without a restart. Activating a *different* model needs a restart (by design: one
-process serves one policy_version at a time).
+without a restart.
+
+Hot activation (M12, ADR-048): ``watch`` asks the registry for the active version every
+``interval_s`` seconds (one indexed single-row query) and, when it changed, loads the new
+model and swaps the engine in one assignment. A request uses the engine it fetched, so
+every decision is made, and recorded, with one consistent rules/model/policy triple;
+requests after the swap get the new one. If the new model cannot be loaded the current
+engine stays and the next tick retries.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from pathlib import Path
+
+import structlog
 
 from ledgerguard.application.ports import RiskEngineUnavailableError, UnitOfWorkFactory
 from ledgerguard.infrastructure.risk_assets import load_policy, load_rules
 from ledgerguard.risk.engine import RiskEngine
+
+log = structlog.get_logger(__name__)
 
 
 class RiskEngineProvider:
@@ -38,6 +49,36 @@ class RiskEngineProvider:
             if self._engine is None:
                 self._engine = await self._load()
             return self._engine
+
+    async def refresh(self) -> bool:
+        """Swap in the registry's active model if it changed. True if the engine changed."""
+        async with self._uow_factory() as uow:
+            version = await uow.models.active_version()
+        engine = self._engine
+        if version is None or engine is None or engine.model.version == version:
+            # Nothing active (keep serving the last model) or not loaded yet (current()
+            # loads lazily) or unchanged.
+            return False
+        async with self._lock:
+            loaded = await self._load()
+            previous, self._engine = self._engine, loaded
+        log.info(
+            "risk_engine.swapped",
+            previous=previous.policy_version if previous else None,
+            current=loaded.policy_version,
+        )
+        return True
+
+    async def watch(self, interval_s: float, stop: asyncio.Event) -> None:
+        """Call ``refresh`` every ``interval_s`` seconds until ``stop`` is set."""
+        while not stop.is_set():
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(stop.wait(), timeout=interval_s)
+                return
+            try:
+                await self.refresh()
+            except Exception:
+                log.warning("risk_engine.refresh_failed", exc_info=True)
 
     async def _load(self) -> RiskEngine:
         try:

@@ -8,8 +8,8 @@ after the fact and never decides (ADR-048); ``--activate`` refuses it.
 
 Connects as the schema owner. Versions are immutable: registering an existing version
 with different contents fails; re-registering identical contents is a no-op (and can
-still activate it). A running API picks up the first active model without a restart;
-switching to a different model needs a restart.
+still activate it). Every running API process picks up a newly active model within
+LG_MODEL_REFRESH_S seconds (M12); scripts/activate_model.py switches or rolls back.
 """
 
 from __future__ import annotations

@@ -292,16 +292,39 @@ async def list_models(uow_factory: UnitOfWorkFactory) -> list[ModelSummary]:
 
 
 async def activate_model(
-    uow_factory: UnitOfWorkFactory, principal: Principal, version: str, correlation_id: str | None
+    uow_factory: UnitOfWorkFactory, actor: str, version: str, correlation_id: str | None
 ) -> bool:
+    """Make ``version`` decide new payments; every API process swaps it in within
+    ``model_refresh_s`` (M12). False if not registered; ModelNotServableError for a tree.
+    """
     async with uow_factory() as uow:
         if await uow.models.get(version) is None:
             return False
+        previous = await uow.models.active_version()
         await uow.models.activate(version)
         await uow.audit.add(
             AuditEvent(
-                f"user:{principal.user_id}", "model.activate", "model", version, correlation_id
+                actor, "model.activate", "model", version, correlation_id, {"previous": previous}
             )
         )
         await uow.commit()
     return True
+
+
+async def rollback_model(
+    uow_factory: UnitOfWorkFactory, actor: str, correlation_id: str | None
+) -> str | None:
+    """Reactivate the most recently active other version; None if there is none (M12)."""
+    async with uow_factory() as uow:
+        target = await uow.models.previously_active()
+        if target is None:
+            return None
+        previous = await uow.models.active_version()
+        await uow.models.activate(target)
+        await uow.audit.add(
+            AuditEvent(
+                actor, "model.rollback", "model", target, correlation_id, {"previous": previous}
+            )
+        )
+        await uow.commit()
+    return target

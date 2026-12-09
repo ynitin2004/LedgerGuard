@@ -8,6 +8,7 @@ settings or open connections (tests and tooling import it freely).
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import timedelta
@@ -141,10 +142,19 @@ def create_app(settings: Settings | None = None, probes: list[Probe] | None = No
             redis_probe(probe_redis),
             kafka_probe(settings.kafka_bootstrap_servers, settings.readiness_timeout_s),
         ]
+        stop_watching = asyncio.Event()
+        watcher = (
+            asyncio.create_task(engines.watch(settings.model_refresh_s, stop_watching))
+            if settings.model_refresh_s > 0
+            else None
+        )
         log.info("api.startup", env=settings.env, version=__version__)
         try:
             yield
         finally:
+            stop_watching.set()
+            if watcher is not None:
+                await watcher
             await hot_redis.aclose()
             await probe_redis.aclose()
             await engine.dispose()

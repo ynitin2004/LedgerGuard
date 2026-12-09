@@ -104,7 +104,7 @@ Per API client, fixed one-second window, `LG_RATE_LIMIT_PER_SECOND` (default 100
 `POST /v1/webhook-endpoints {url, events}` → 201 with the signing `secret` **once**; `GET` lists (no secrets); `DELETE /{id}` disables. Events: `transaction.evaluated`, `transaction.decision_overridden`. Delivery body: `{"id", "type", "data"}`; headers `LedgerGuard-Signature: t=..,v1=..`, `LedgerGuard-Event-Id`, `-Event-Type`, `-Attempt`. Unsafe URLs = 422 `unsafe-webhook-url`. Retries: 10 s, 1 min, 5 min, 30 min, then dead (ADR-037).
 
 ### Admin (M5): admin JWT
-`POST/GET /v1/admin/api-clients`, `POST /v1/admin/api-clients/{id}/revoke`, `GET /v1/admin/models` (each item also has `shadow` and `activated_at` since M12), `POST /v1/admin/models/{version}/activate` (takes effect on API restart; `409 model-not-servable` for a tree model, which can only be the shadow, M12). Every change is audited; a refused request changes nothing and is not.
+`POST/GET /v1/admin/api-clients`, `POST /v1/admin/api-clients/{id}/revoke`, `GET /v1/admin/models` (each item also has `shadow` and `activated_at` since M12), `POST /v1/admin/models/{version}/activate` (every API process switches within `LG_MODEL_REFRESH_S`, default 5 s, since M12; the response's `takes_effect` says which; `409 model-not-servable` for a tree model, which can only be the shadow, M12), `POST /v1/admin/models/rollback` (M12: reactivates the most recently active other version; `404` if there is none). Activation and rollback audit the replaced version. Every change is audited; a refused request changes nothing and is not.
 
 ## Planned
 | Method & path | Auth | Purpose | Milestone |
@@ -115,7 +115,6 @@ Per API client, fixed one-second window, `LG_RATE_LIMIT_PER_SECOND` (default 100
 | `GET /v1/analysts` | JWT | Analysts in the caller's tenant, for an assignee picker; `assignee` is validated against it | M14 |
 | `POST /v1/outcomes` (or an internal event; decided in the M13 design) | to be decided | Simulated dispute, chargeback, refund and confirmed-fraud outcomes | M13 |
 | `GET /v1/models/performance` | JWT | Model metrics over time from arrived labels; shadow challenger against the active model | M12, M13 |
-| `POST /v1/admin/models/rollback` | JWT (admin) | Reactivate the previous model version; activation without an API restart | M12 |
 | `GET /v1/webhook-endpoints/{id}/deliveries`, `POST …/deliveries/{id}/redeliver` | `X-API-Key` | Delivery log and redelivery of a `dead` delivery | M15 |
 
 Paths and field names in this table are proposals; each is fixed in its milestone's design. See [ROADMAP.md](ROADMAP.md).

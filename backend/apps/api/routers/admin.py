@@ -15,6 +15,7 @@ from ledgerguard.application.analyst import (
     activate_model,
     list_clients,
     list_models,
+    rollback_model,
     set_client_status,
 )
 from ledgerguard.application.api_clients import register_api_client
@@ -104,11 +105,11 @@ async def get_models(
 async def activate(
     request: Request, version: str, principal: Annotated[Principal, Depends(admin_only)]
 ) -> JSONResponse:
-    """New decisions use it after API processes restart (one policy per process, ADR-020)."""
+    """Every API process decides with it within ``model_refresh_s`` (M12, no restart)."""
     try:
         ok = await activate_model(
             request.app.state.uow_factory,
-            principal,
+            f"user:{principal.user_id}",
             version,
             getattr(request.state, "correlation_id", None),
         )
@@ -119,5 +120,30 @@ async def activate(
     if not ok:
         raise ProblemError(404, URN + "not-found", "Model version not registered")
     return JSONResponse(
-        {"model_version": version, "active": True, "takes_effect": "on API restart"}
+        {"model_version": version, "active": True, "takes_effect": _takes_effect(request)}
     )
+
+
+@router.post(
+    "/models/rollback",
+    responses={404: {"model": Problem, "description": "No earlier active version"}},
+)
+async def rollback(
+    request: Request, principal: Annotated[Principal, Depends(admin_only)]
+) -> JSONResponse:
+    """Reactivate the most recently active other version (M12). Audited."""
+    target = await rollback_model(
+        request.app.state.uow_factory,
+        f"user:{principal.user_id}",
+        getattr(request.state, "correlation_id", None),
+    )
+    if target is None:
+        raise ProblemError(404, URN + "not-found", "No earlier active model version")
+    return JSONResponse(
+        {"model_version": target, "active": True, "takes_effect": _takes_effect(request)}
+    )
+
+
+def _takes_effect(request: Request) -> str:
+    interval: float = request.app.state.settings.model_refresh_s
+    return f"within {interval:g} s" if interval > 0 else "on API restart"

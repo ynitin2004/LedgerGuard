@@ -261,7 +261,7 @@ Provisional targets: every number below is produced by a repository script and r
 - [x] Registry for shadow scoring (migration 0013): one shadow model, `shadow_scores` (append-only), `activated_at`; a tree model can be registered (`register_model.py --shadow`, in `register-model`) but activating it is refused (409 on the admin endpoint)
 - [x] Shadow scoring: `shadow-scorer` worker (inbox, compose service) scores each decision's stored snapshot with the shadow model into `shadow_scores`; started by `workers-up`/`bench-up` and checked by `reconcile` like `feature-updater`; tests: every decision gets the score the tree gives its snapshot (batch path), duplicates are skipped, and identical payments get identical decisions with and without a shadow model. Events processed without a shadow model (including up to 30 s after one is registered) are never scored later. Not yet run on the local stack (host memory); the Kafka path is the shared `ConsumerRunner`, and CI's reconcile step runs it
 - [ ] Shadow vs active comparison report from `shadow_scores` (after enough live traffic)
-- [ ] Activation that every API process picks up without a restart; `rollback` to the previous version; both audited
+- [x] Activation that every API process picks up without a restart (within `LG_MODEL_REFRESH_S`, default 5 s); rollback to the previous version (`POST /v1/admin/models/rollback`, `dev.ps1 rollback-model`); both audited with the replaced version; test: two API processes on one database both switch and roll back
 
 ## M13 — Outcomes feedback (planned)
 Provisional targets: a training set built at time T contains no label that became available after T (test); model metrics over time come only from arrived labels. The design and its ADR are agreed first.

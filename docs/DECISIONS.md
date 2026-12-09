@@ -509,6 +509,16 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 
 **M12 outcome (2026-12-09, `evals/results/m12-model-eval.json`).** Both challengers passed. LightGBM had a mean gain of +0.1317 (CI 0.1092–0.1559) and HistGradientBoosting +0.1267 (CI 0.1028–0.1513). LightGBM is the shadow challenger. The threshold search produced `policy/v1.1.yaml` (review 0.125, decline 0.80), which flags 372 instead of 351 of 478 frauds on the judging window, with 1.803% of legitimate payments flagged and the same declines. Calibrated scores lost and are not used. Details: MODEL_CARD.md.
 
+**M12 shadow scoring and activation (implemented 2026-12-09).**
+- `lgbm-v3` is exported from LightGBM's tree dump into JSON and scored in pure Python (`risk/tree_model.py`). It matches `predict_proba` to 4.4e-16, so the API image needs no LightGBM.
+- It is registered as the **shadow** model (migration 0013). The `shadow-scorer` consumer writes its score of each decision's stored snapshot to `shadow_scores`, after the decision; nothing on the decision path reads it.
+- The registry refuses to activate a tree model (repository guard, 409 on the admin API). Serving a tree still needs its own ADR.
+- **Hot activation.** Each API process checks the active version every `model_refresh_s` (default 5 s; one indexed single-row query) and swaps its engine in one assignment. This replaces the earlier rule that a new active model takes effect on restart, which let 4 workers serve different versions until each restarted.
+  - A request uses the engine it fetched, so each decision still records one consistent `policy_version`, and replay is unchanged.
+  - During the ≤ 5 s window, processes can still differ. Each decision is recorded with the model that made it.
+  - A model that fails to load leaves the current one serving.
+- **Rollback** reactivates the most recently activated other version (`activated_at`): `POST /v1/admin/models/rollback`, or `scripts/activate_model.py --rollback --operator <name>`. Activations and rollbacks are audited with the replaced version.
+
 **Consequences.** "LightGBM did not beat the baseline" is an acceptable, publishable outcome. On data this simple the linear model may well stay; M11's link features are the more likely source of a real difference.
 
 ## ADR-049 M9.1 fixes: who wins a race, how overrides are verified, what a disabled endpoint gets

@@ -2,7 +2,7 @@
 # Windows equivalent with identical targets: ./scripts/dev.ps1 <target>
 # Python code lives in backend/; uv commands run there (uv --directory backend).
 .DEFAULT_GOAL := help
-.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train train-v2 evaluate-models train-challenger register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver load load-soak load-mixed chaos test test-linux test-unit lint fmt typecheck check
+.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train train-v2 evaluate-models train-challenger register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver activate-model rollback-model load load-soak load-mixed chaos test test-linux test-unit lint fmt typecheck check
 
 help:  ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -102,6 +102,12 @@ reconcile: env  ## Outbox vs topic vs inbox counts (fails if not reconciled)
 
 webhook-redeliver: env  ## One more attempt for a dead webhook delivery: make webhook-redeliver DELIVERY=<id>  (or DELIVERY=all), OPERATOR=<name>
 	uv run --directory backend python -m apps.worker webhook-redeliver --operator $(or $(OPERATOR),cli) $(if $(filter all,$(DELIVERY)),--all,--delivery-id $(DELIVERY))
+
+activate-model: env  ## M12: make activate-model VERSION=v2 OPERATOR=<name> (every API process within 5 s; audited)
+	uv run --directory backend python scripts/activate_model.py --version $(VERSION) --operator $(or $(OPERATOR),cli)
+
+rollback-model: env  ## M12: reactivate the previous model version: make rollback-model OPERATOR=<name> (audited)
+	uv run --directory backend python scripts/activate_model.py --rollback --operator $(or $(OPERATOR),cli)
 
 replay-dlq: env  ## Replay dead-lettered events: make replay-dlq EVENT=<id>  (or EVENT=all)
 	docker compose --profile workers run --rm --no-deps feature-updater /opt/venv/bin/python -m apps.worker replay-dlq $(if $(filter all,$(EVENT)),--all,--event-id $(EVENT))

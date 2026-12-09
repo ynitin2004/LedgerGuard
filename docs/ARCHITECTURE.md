@@ -156,7 +156,7 @@ One EC2 host with `compose.prod.yml` and Caddy TLS, Supabase Postgres and Auth, 
 ## Planned after M9 (ADR-046, [ROADMAP.md](ROADMAP.md))
 Not code yet, except where marked.
 - **M11 fraud signals (implemented):** optional device, IP, email-hash and card-fingerprint identifiers on payments (columns on `transactions`, migration 0012); five device features in the shared feature function, rules 1.1 and `lr-v2` (one tenant-scoped indexed device query on the hot path, only when a device is sent); `device_link` case evidence and a two-hop related-entities endpoint over the device index, no graph database (ADR-047). Only devices are linked; the other identifiers are stored.
-- **M12 model governance:** a challenger model may score in shadow, stored beside the decision and never an input to it (ADR-048); activation that every API process picks up without a restart. Today the engine is cached per process and a new active model takes effect on restart.
+- **M12 model governance (implemented):** the LightGBM challenger scores every decision in shadow (`shadow-scorer` → `shadow_scores`), never an input to it; every API process picks up a newly active model within `model_refresh_s` (5 s) without a restart; rollback to the previous version is one audited call (ADR-048).
 - **M13 outcomes:** simulated disputes and chargebacks as events, an append-only label table with source and availability time, training sets cut at a point in time.
 - **M14 console v2:** [DESIGN.md](DESIGN.md).
 - The hot path keeps its rule: no LLM, no vector search, and no dependency on any consumer.

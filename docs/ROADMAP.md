@@ -25,7 +25,7 @@ commercial fraud product.
 | LightGBM challenger | Absent. `HistGradientBoostingClassifier` was compared once and not adopted (PR-AUC 0.5344 against 0.5358, ADR-005) | M12 |
 | Calibration, Brier score, PR curves, cohort metrics, threshold optimisation | Absent (MODEL_CARD: "Calibration is not measured yet"). Thresholds are set by hand in `backend/policy/v1.0.yaml` | M12 |
 | Model artifact checksums | **Built** in M2: sha256 stored in `model_registry` and re-checked on every load; versions are immutable (ADR-020) | — |
-| Shadow evaluation, controlled promotion and rollback | Absent. Activation exists but takes effect per process on restart, so 4 API workers can briefly serve different versions | M12 |
+| Shadow evaluation, controlled promotion and rollback | Absent. Activation exists but takes effect per process on restart, so 4 API workers can briefly serve different versions. *(M12: shadow scoring, hot activation within 5 s and rollback implemented, ADR-048)* | M12 |
 | Outcomes: disputes, chargebacks, confirmed fraud, label provenance | Absent. Analyst overrides are stored as decisions and actions but never used as labels | M13 |
 | Leakage-safe training data | Partly: the split is by time, but the same customers are on both sides and labels arrive with no delay | M12, M13 |
 | Risk overview; model and rule visibility | **Built** (committed in M9.1): `/v1/overview`, `/v1/risk/config`, console pages Overview and Rules | M9.1 ✅ |

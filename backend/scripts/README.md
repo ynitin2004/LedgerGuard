@@ -6,6 +6,7 @@ Admin tools, run from `backend/` (or via `./scripts/dev.ps1` / `make` targets at
 - `train_model.py`: train the LR model on synthetic data and write `models/lr-v1.json` (M2; needs numpy). `--model-version v2 --rules-version 1.1` writes `models/lr-v2.json` with the with/without-device comparison (M11).
 - `evaluate_models.py`: M12 challengers, calibration, cohorts and threshold search under ADR-048; writes `evals/results/m12-model-eval.json` and `docs/m12/reliability.svg` (needs numpy, scikit-learn, LightGBM).
 - `train_challenger.py`: train the LightGBM challenger and export it as `models/lgbm-v3.json`, a pure-Python tree artifact for shadow scoring (M12).
+- `activate_model.py`: activate a version or `--rollback` to the previous one, audited as `operator:<name>`; API processes switch within 5 s (M12).
 - `register_model.py`: register a model artifact in `model_registry`, optionally activating it (M2).
 - `seed_history.py`: new client + 30 days of synthetic history, for demos and load tests (M2).
 - `verify_decisions.py`: replay every stored decision and fail on any mismatch (M2).

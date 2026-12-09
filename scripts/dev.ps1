@@ -9,7 +9,7 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('help', 'env', 'install', 'up', 'down', 'down-volumes', 'ps', 'logs', 'db-role',
                  'migrate', 'api', 'worker-janitor', 'api-client', 'train', 'train-v2', 'evaluate-models', 'train-challenger', 'register-model', 'seed',
-                 'verify-decisions', 'ingest-corpus', 'eval-retrieval', 'eval-rag', 'eval-rag-matrix', 'rag-up', 'rag-bench', 'rag-cold-start', 'image', 'bench-up', 'workers-up', 'reconcile', 'replay-dlq', 'webhook-redeliver', 'load', 'chaos',
+                 'verify-decisions', 'ingest-corpus', 'eval-retrieval', 'eval-rag', 'eval-rag-matrix', 'rag-up', 'rag-bench', 'rag-cold-start', 'image', 'bench-up', 'workers-up', 'reconcile', 'replay-dlq', 'webhook-redeliver', 'activate-model', 'rollback-model', 'load', 'chaos',
                  'test', 'test-linux', 'test-unit', 'lint', 'fmt',
                  'typecheck', 'check')]
     [string]$Target = 'help',
@@ -21,8 +21,10 @@ param(
     [string]$EventId = '',
     # Used by webhook-redeliver: ./scripts/dev.ps1 webhook-redeliver -DeliveryId <id> (or all)
     [string]$DeliveryId = '',
-    # Used by webhook-redeliver: name recorded in the audit log as operator:<name>
+    # Used by webhook-redeliver, activate-model, rollback-model: audit log actor operator:<name>
     [string]$Operator = 'cli',
+    # Used by activate-model: ./scripts/dev.ps1 activate-model -Version v2 -Operator <name>
+    [string]$Version = '',
     # Used by load: hot (200 RPS, 60 s), mixed (reads + writes), soak (100 RPS, 10 min)
     [ValidateSet('hot', 'mixed', 'soak')]
     [string]$Scenario = 'hot'
@@ -47,7 +49,7 @@ function Initialize-Env {
 
 switch ($Target) {
     'help' {
-        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train train-v2 evaluate-models train-challenger register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver load chaos test test-linux test-unit lint fmt typecheck check'
+        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train train-v2 evaluate-models train-challenger register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver activate-model rollback-model load chaos test test-linux test-unit lint fmt typecheck check'
     }
     'env' { Initialize-Env }
     'install' { Invoke-Step uv @('sync', '--frozen', '--directory', 'backend') }
@@ -132,6 +134,17 @@ switch ($Target) {
         if (-not $DeliveryId) { throw 'Pass -DeliveryId <id> or -DeliveryId all' }
         $hookTarget = if ($DeliveryId -eq 'all') { @('--all') } else { @('--delivery-id', $DeliveryId) }
         Invoke-Step uv (@('run', '--directory', 'backend', 'python', '-m', 'apps.worker', 'webhook-redeliver', '--operator', $Operator) + $hookTarget)
+    }
+    'activate-model' {
+        # M12: every API process switches within LG_MODEL_REFRESH_S (default 5 s); audited.
+        Initialize-Env
+        if (-not $Version) { throw 'Pass -Version <vN>' }
+        Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/activate_model.py', '--version', $Version, '--operator', $Operator)
+    }
+    'rollback-model' {
+        # M12: reactivate the previously active model version; audited.
+        Initialize-Env
+        Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/activate_model.py', '--rollback', '--operator', $Operator)
     }
     'load' {
         if (-not $ApiKey) { throw 'Pass -ApiKey <key printed by ./scripts/dev.ps1 seed>' }

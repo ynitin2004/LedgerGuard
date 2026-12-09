@@ -451,6 +451,12 @@ class SqlModelRegistryRepository:
         )
         return _to_logistic(row) if row else None
 
+    async def active_version(self) -> str | None:
+        version: str | None = await self._session.scalar(
+            select(ModelRegistryRow.model_version).where(ModelRegistryRow.active.is_(True))
+        )
+        return version
+
     async def get(self, model_version: str) -> LogisticModel | None:
         row = await self._session.get(ModelRegistryRow, model_version)
         return _to_logistic(row) if row else None

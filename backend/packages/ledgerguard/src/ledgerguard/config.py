@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     risk_assets_dir: Path = Path(".")
     rules_version: str = "1.1"  # M11: 1.0 plus the device rules (ADR-047)
     policy_version: str = "1.1"  # M12: thresholds chosen by the ADR-048 search
+    # Hot activation (M12): each API process checks the active model this often and
+    # swaps it in without a restart; 0 disables (then a restart is needed).
+    model_refresh_s: float = Field(default=5.0, ge=0)
 
     # Hot-path Redis (velocity windows, rate limit): tight timeout, no retries; any
     # failure degrades instead of waiting (plan A8).
