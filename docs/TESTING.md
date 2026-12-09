@@ -50,7 +50,11 @@ Test counts on this page and in TASKS.md are the counts on the dates shown (210 
 - `backend/tests/concurrency/test_idempotency_race.py`: 50 concurrent identical requests → 50×201 with identical bodies, 49 `Idempotent-Replayed`, 1 transaction row, 1 audit event; 20 concurrent different bodies on one key → 1×201 + 19×409, 1 row.
 - `backend/tests/integration/test_db_readiness.py` now round-trips `0002` too (downgrade to base, upgrade head).
 
-## M11 test inventory (in progress)
+## M12 test inventory (in progress)
+- `backend/tests/unit/test_model_evaluation.py` (Linux/CI and the ML container): device rings and customers never straddle the customer-disjoint split; the threshold search's vectorised policy gives exactly `Policy.decide`'s decision on every row, at thresholds 1.0, 1.1 and an extreme pair.
+- `backend/tests/unit/test_risk_engine.py`: `policy/v1.1.yaml` pinned by SHA-256.
+
+## M11 test inventory
 - `backend/tests/unit/test_payment_identifiers.py`: identifiers are optional; a request without them has exactly the pre-M11 canonical fields (idempotent retries of old requests still match); with them they are part of the request identity; bad tokens, raw emails, upper-case hex, invalid IPs, IPv6 zone IDs and JSON numbers or booleans as IPs are rejected at the edge; the domain rejects the same bad values and, in addition, non-canonical IPs (the edge canonicalises them instead).
 - `backend/tests/integration/test_payment_identifiers.py`: identifiers are stored (INET round trip) and echoed by POST and GET; an old-style request gets no identifier keys; a different `device_id` under the same Idempotency-Key is a `409`; a raw email is a `422` and writes nothing.
 - `backend/tests/unit/test_device_features.py`: no device gives five zeros and leaves every other feature as before; customers per device count the payer and respect the 30-day window; device failures count every customer in 24 hours; devices per customer and the new-device flag, which stays 0 when a tenant starts sending devices to customers with device-less history; the default generator output hashes to the pre-M11 generator's (pinned sha256); rings are 5–15 new tokens on one device; rings reach `SHARED_DEVICE` and households do not; rules 1.1 = 1.0 + two rules, deciding exactly like 1.0 without a device; rule thresholds at 3/4 and 4/5; a pre-M11 snapshot (no device keys) still replays under 1.0.

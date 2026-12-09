@@ -18,7 +18,7 @@ Status: ✅ done · 🟡 in progress / partially verified · ⬜ not started
 | 9 | 14–15 | Next.js analyst dashboard | ✅ done — Playwright flow recorded (3 passed); Vercel deferred |
 | 9.1 | — | Evidence hygiene and fixes (ADR-046, ADR-049, ADR-050) | 🟡 done except Supabase key rotation (user) and the clean final re-measure (needs host memory); tail regression cause found and fixed |
 | 11 | — | Fraud signals: device / IP / email / card identifiers, entity links (ADR-047) | 🟡 (done except the benchmark) |
-| 12 | — | ML evaluation and governance: calibration, cohorts, challenger, shadow scoring (ADR-048) | ⬜ |
+| 12 | — | ML evaluation and governance: calibration, cohorts, challenger, shadow scoring (ADR-048) | 🟡 |
 | 13 | — | Outcomes feedback: disputes, chargebacks, delayed labels | ⬜ |
 | 14 | — | Analyst console v2 ([DESIGN.md](DESIGN.md)) | ⬜ |
 | 15 | — | Reliability: contract tests, webhook delivery log and redelivery endpoint, drills | ⬜ |
@@ -248,14 +248,15 @@ Provisional targets: one shared-device scenario works end to end (payment → fe
 - [x] `verify-decisions` on the stack: 1,109,912 decisions, 0 mismatches, 180 of them made by the API with `rules@1.1+model@v2` (MODEL_CARD.md, Versioning)
 - [ ] **Open, blocked on host memory (as the M9.1 re-measure):** the hot path at 200 RPS with device IDs and the related-graph latency, p50/p93/p97/p99, in BENCHMARK.md
 
-## M12 — ML evaluation and governance (planned, ADR-048)
+## M12 — ML evaluation and governance (in progress, ADR-048; design agreed 2026-12-09: review capacity 2%, LightGBM in the ML container only, shadow scoring in a worker, hot activation and rollback)
 Provisional targets: every number below is produced by a repository script and recorded in MODEL_CARD.md; a challenger is adopted only under ADR-005 (PR-AUC gain ≥ 0.05) and otherwise the result is recorded as "not adopted"; shadow scoring changes no decision (test).
 
-- [ ] Customer-disjoint temporal split next to the current one; both reported
-- [ ] Calibration: Brier score, reliability plot; calibrated probabilities only if they change a decision threshold for the better
-- [ ] PR curves; cohort metrics by fraud scenario, amount band, new and returning customers
-- [ ] Threshold search with the operating point and its cost assumptions written down; new `policy/v<x.y>.yaml` if thresholds change
-- [ ] LightGBM challenger, trained in the ML container (ADR-021), comparison report committed
+- [x] Evaluation protocol fixed in ADR-048 before any challenger ran; `scripts/evaluate_models.py` (`make`/`dev.ps1 evaluate-models`), deterministic (two runs byte-identical)
+- [x] Customer-disjoint temporal split next to the current one (rings kept whole); both reported over 5 seeds
+- [x] Calibration: Brier score, reliability table and plot (`docs/m12/reliability.svg`); isotonic calibration tried and not used (it lost the threshold test)
+- [x] PR curves; cohort metrics by fraud pattern, amount band, new and returning customers, with and without a device
+- [x] Threshold search (capacity 2% of legitimate payments flagged, declines no higher than 1.0, maximise fraud amount): `policy/v1.1.yaml` (review 0.125), now the default
+- [x] LightGBM challenger in the ML container; report committed: PR-AUC 0.9729 vs 0.8413, gain CI 0.1092–0.1559, adopted for shadow scoring
 - [ ] Shadow scoring: a second registered model scores live payments, its score is stored beside the decision and never used for it
 - [ ] Activation that every API process picks up without a restart; `rollback` to the previous version; both audited
 

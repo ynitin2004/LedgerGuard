@@ -1,0 +1,10 @@
+# Decision thresholds 1.1 (M12, ADR-048). Immutable once released.
+# combined = clamp(model_score + sum of soft rule weights, 0, 1)
+# decline: any hard rule, or combined >= decline_threshold
+# review:  any soft rule, or combined >= review_threshold
+# Chosen by scripts/evaluate_models.py for rules 1.1 + model v2: searched on seeds 10-11,
+# judged on seed 7; at most 2% of legitimate payments flagged, declines no higher than 1.0.
+# Numbers: docs/MODEL_CARD.md. Calibrated scores were tried and lost on the judging window.
+version: "1.1"
+review_threshold: 0.125
+decline_threshold: 0.80

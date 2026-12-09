@@ -481,7 +481,7 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 **Consequences.** One system of record, one tenant-isolation mechanism, one migration history (ADR-004). Deep traversals (beyond two or three hops) will be slow or unavailable; the console's graph is limited to the depth the queries support.
 
 ## ADR-048 Challenger models: offline and shadow only until ADR-005 is met
-**Status:** Accepted 2026-12-07 (direction only). Details are fixed when M12 starts.
+**Status:** Accepted 2026-12-07 (direction); evaluation protocol fixed 2026-12-09 (M12 start).
 
 **Context.** The review proposes a LightGBM challenger. Two earlier decisions constrain it. ADR-005: gradient boosting is adopted only if it improves held-out PR-AUC by at least 0.05; `HistGradientBoostingClassifier` already failed that bar (0.5344 against 0.5358, MODEL_CARD.md). ADR-020 and ADR-021: the serving model is JSON scored in pure Python, with no numpy and no native library in the API image.
 **Decision.**
@@ -489,6 +489,26 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 - A registered challenger may score live payments in shadow: its score is stored next to the decision and is never an input to it. Replay of the decision is unaffected.
 - Serving a tree model for real decisions needs its own ADR, covering how it is scored without native code in the API image (for example a JSON tree dump with a pure-Python scorer, parity-tested like the current model) and its effect on hot-path latency.
 - The comparison uses the evaluation fixed in M12 (customer-disjoint temporal split), decided before the challenger is trained.
+**M12 evaluation protocol (fixed 2026-12-09, before any challenger was trained; user: "go with recommendation").**
+- **Data:** `SyntheticConfig(seed=s, devices=True)` for seeds 7–11, rows from `build_rows` (the serving feature function).
+- **Splits:** *temporal* (train on the first 21 days, test on the last 9, as before) and *customer-disjoint temporal*: each customer goes to the test side when `sha256("<seed>:<group>")` falls in the lowest 20%. A ring's customers share one group (the ring's device), so a ring never straddles the split. Train = before the cutoff and not in a test group; test = after the cutoff and in a test group. Features stay causal: a test customer's device features may count train customers on the same device, as in production.
+- **Models,** each with hyperparameters fixed here and not tuned:
+  - logistic regression on the `v2` features (the incumbent recipe) and on the `v1` features;
+  - `HistGradientBoostingClassifier(random_state=seed)`;
+  - `LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=31, deterministic=True, n_jobs=1, random_state=seed)`.
+- **Adoption** of a challenger over logistic regression, on the customer-disjoint split: mean PR-AUC gain over the 5 seeds ≥ 0.05 (ADR-005), and the 2.5th percentile of a 1,000-resample bootstrap of that mean gain > 0. Otherwise "not adopted". Adoption means shadow scoring first; serving a tree for real decisions still needs its own ADR.
+- **Reported, not gating:**
+  - Brier score and a 10-bin (quantile) reliability table;
+  - PR-curve points;
+  - cohort PR-AUC by fraud pattern, amount band (< 20.00, < 100.00, < 500.00, ≥ 500.00 in minor units of mixed currencies), new vs returning customer, and with vs without a device.
+- **Threshold search** on the active engine (`rules@1.1`, `lr-v2`):
+  - Data: an isotonic calibration is fitted on the last 9 days of seeds 8–9; thresholds are searched on seeds 10–11; the result is judged on seed 7's last 9 days (the MODEL_CARD window). `lr-v2` was trained on seed 7's first 21 days only, so every one of these windows is out of sample.
+  - Constraints: at most **2%** of legitimate payments flagged (review or decline), and a legitimate decline rate no higher than thresholds 1.0 give on the same rows.
+  - Objective: the fraud amount flagged.
+  - Outcome: a new `policy/v1.1.yaml` ships only if, on seed 7, it flags more fraud amount than 1.0 within both constraints. Calibrated scores are used only if they beat the raw scores on that same test; they would need a new model version.
+
+**M12 outcome (2026-12-09, `evals/results/m12-model-eval.json`).** Both challengers passed. LightGBM had a mean gain of +0.1317 (CI 0.1092–0.1559) and HistGradientBoosting +0.1267 (CI 0.1028–0.1513). LightGBM is the shadow challenger. The threshold search produced `policy/v1.1.yaml` (review 0.125, decline 0.80), which flags 372 instead of 351 of 478 frauds on the judging window, with 1.803% of legitimate payments flagged and the same declines. Calibrated scores lost and are not used. Details: MODEL_CARD.md.
+
 **Consequences.** "LightGBM did not beat the baseline" is an acceptable, publishable outcome. On data this simple the linear model may well stay; M11's link features are the more likely source of a real difference.
 
 ## ADR-049 M9.1 fixes: who wins a race, how overrides are verified, what a disabled endpoint gets

@@ -30,7 +30,7 @@ from tests.pg import (
 
 pytestmark = pytest.mark.integration
 
-POLICY = "rules@1.1+model@v1+thresholds@1.0"
+POLICY = "rules@1.1+model@v1+thresholds@1.1"
 
 
 @pytest.fixture(scope="module")
@@ -101,7 +101,7 @@ def test_burst_is_reviewed_with_redis_windows_and_decisions_are_stored(
             assert (d["rules_version"], d["model_version"], d["thresholds_version"]) == (
                 "1.1",
                 "v1",
-                "1.0",
+                "1.1",
             )
 
         # The window lives in Redis and is marked complete.
@@ -180,7 +180,7 @@ def test_every_stored_decision_replays_exactly(db: Database) -> None:
                 risk = RiskEngine(
                     rules=load_rules(REPO_ROOT, "1.1"),
                     model=model,
-                    policy=load_policy(REPO_ROOT, "1.0"),
+                    policy=load_policy(REPO_ROOT, "1.1"),
                 )
                 decisions = []
                 for txn_id in await uow.risk_decisions.transaction_ids(None):

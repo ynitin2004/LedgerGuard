@@ -2,6 +2,46 @@
 
 > **`v2` (M11, ADR-047) is the active model**; `v1` stays registered so earlier decisions replay with their own versions. The `v2` section comes first; everything from **Intended use** on describes `v1` and still applies to `v2` unless the `v2` section says otherwise.
 
+## M12 evaluation (ADR-048 protocol, fixed before any challenger ran)
+> **Status: implemented (M12).** Every number here is in `backend/evals/results/m12-model-eval.json`, written by `scripts/evaluate_models.py` (`make evaluate-models`; on Windows `./scripts/dev.ps1 evaluate-models`). Two runs gave byte-identical output. scikit-learn 1.9.1, LightGBM 4.7.0, numpy 2.5.5; seeds 7–11 of the device-enabled synthetic data.
+
+**Challengers.** Mean over 5 seeds; *customer-disjoint* = the test customers (and whole device rings) never appear in training.
+
+| Model (features) | PR-AUC disjoint | PR-AUC temporal | ROC-AUC disjoint | Brier disjoint |
+|---|---|---|---|---|
+| Logistic regression, `v1` features | 0.6959 | 0.6623 | 0.9508 | 0.010856 |
+| Logistic regression, `v2` features (incumbent recipe) | 0.8413 | 0.8327 | 0.9807 | 0.006008 |
+| HistGradientBoosting, `v2` | 0.9680 | 0.9584 | 0.9991 | 0.002799 |
+| LightGBM, `v2` | **0.9729** | 0.9687 | 0.9993 | 0.002790 |
+
+- **Gain over the incumbent, customer-disjoint** (1,000 bootstrap resamples of the 5-seed mean):
+  - HistGradientBoosting: +0.1267 (95% CI 0.1028–0.1513).
+  - LightGBM: **+0.1317 (95% CI 0.1092–0.1559)**.
+- **Both pass ADR-005's margin with an interval above 0.** Under ADR-048, adoption means **shadow scoring** of the stronger one, LightGBM. It does not mean serving: real decisions with a tree need their own ADR.
+- The customer-disjoint numbers are a little *higher* than the temporal ones. Removing known customers did not make the task harder. On this data the patterns, not the customers, carry the signal.
+
+**Cohorts** (customer-disjoint, 5 seeds pooled; PR-AUC, logistic regression → LightGBM):
+- **Account takeover:** 0.1048 → 0.8374 (40 frauds). This is the incumbent's weakest pattern by far. Fail-then-success: 0.5754 → 0.7430 (28). Card testing: 0.7098 → 0.9547 (174). Device rings: 0.8823 → 0.9694 (276).
+- **Payments without a device:** 0.5718 → 0.8970 (55 frauds); with a device: 0.8708 → 0.9816 (463).
+- **New customers:** 0.9587 → 0.9609 (337 rows, 138 frauds, mostly ring members). Returning customers: 0.8052 → 0.9781.
+- **By amount** (minor units, mixed currencies): < 2,000: 0.8466 → 0.9862; 2,000–10,000: 0.7975 → 0.9454; 10,000–50,000: 0.9462 → 0.9845; ≥ 50,000: 0.9268 → 0.9833.
+
+**Calibration.**
+- **Reliability:** 10 quantile bins, plotted on log axes in [docs/m12/reliability.svg](m12/reliability.svg). Logistic regression is **under-confident at the top**: the highest bin predicts 0.131 on average and observes 0.170, and the two bins below it observe about 2–3× their prediction.
+- **Isotonic calibration test:** fitted on seeds 8–9, it lowers the Brier score on seed 7 from 0.005749 to 0.004850. It **lost** the threshold test, though: after its own threshold search it flagged 82.9% of the fraud amount, against 83.2% for raw scores. So calibrated scores are not used (ADR-048: only if they change a threshold for the better).
+
+**Threshold search → thresholds 1.1.** Active engine (rules 1.1 + `lr-v2`), searched on seeds 10–11, judged on seed 7's last 9 days. Constraints: at most 2% of legitimate payments flagged, and legitimate declines no higher than under 1.0 (0.169% on the search set).
+
+| On seed 7 (478 frauds) | Thresholds 1.0 (review 0.30, decline 0.80) | **Thresholds 1.1 (review 0.125, decline 0.80)** |
+|---|---|---|
+| Fraud flagged (review or decline) | 351 | **372** |
+| Fraud amount flagged | 81.72% | **83.19%** |
+| Fraud declined | 278 | 278 |
+| Legitimate flagged | 1.734% | 1.803% |
+| Legitimate declined | 0.114% | 0.114% |
+
+`policy/v1.1.yaml` is now the default (`thresholds@1.1`). The decline threshold did not move: the search found no lower one that kept declines of legitimate payments at 1.0's level.
+
 ## Model `v2`: `v1`'s features plus device features (M11)
 > **Status: implemented (M11).** Numbers from `scripts/train_model.py --model-version v2 --rules-version 1.1` (stored in `backend/models/lr-v2.json`, `metrics`) and `scripts/compare_device_policy.py`. A CI test retrains it and fails if the coefficients, the intercept or any stored metric differ.
 
@@ -70,12 +110,12 @@ Rule hits on the test set: AMOUNT_ZSCORE 248, NEW_MERCHANT 202, CATEGORY_SHIFT 1
 
 ## Limitations and risks
 - Synthetic patterns are cleaner than real fraud, so expect optimistic metrics. No concept drift and no adversarial adaptation.
-- **Calibration is not measured yet** (no Brier score). Probabilities come from an unweighted LR on 0.35% positives, so they are small; the policy compensates with rule weights.
+- **Calibration** was measured in M12 (above): the LR is under-confident at the top, and isotonic calibration improves the Brier score but not the decisions, so it is not used.
 - Amount features are per currency but thresholds assume 2-decimal currencies (no FX; out of MVP scope).
-- **The split is by time only.** The same customers appear in training and test, so the test measures new payments from known customers, not new customers. A customer-disjoint split is planned (M12).
+- **The `v1`/`v2` artifacts were judged on a time split only.** M12 adds a customer-disjoint split (above); on this data it changes little.
 - **Labels are perfect and immediate.** Every incident payment is labelled by the generator at once. Real labels arrive weeks later through chargebacks and are incomplete; that is not modelled until M13.
 - **The features were designed alongside the fraud patterns** they detect, which also makes these metrics optimistic.
-- No PR curve, cohort breakdown or threshold search yet; thresholds were set by hand (M12).
+- PR curves, cohorts and the threshold search are in the M12 section; thresholds 1.0 were set by hand, 1.1 by that search.
 - Retraining and the chargeback feedback loop were out of MVP scope; they are planned as M12 and M13 ([ROADMAP.md](ROADMAP.md)). A challenger model is adopted only under ADR-005 and runs in shadow first (ADR-048).
 
 ## Reproduce

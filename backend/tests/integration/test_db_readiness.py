@@ -63,7 +63,7 @@ def test_migrations_and_model_gate_readiness(database_url: str) -> None:
     status, body = _readyz(database_url)
     assert status == 200, body
     assert body["status"] == "degraded"
-    assert _check(body, "risk_engine")["detail"] == "rules@1.1+model@v1+thresholds@1.0"
+    assert _check(body, "risk_engine")["detail"] == "rules@1.1+model@v1+thresholds@1.1"
 
     # 4. Full downgrade/upgrade round trip works and readiness follows the schema.
     migrate(database_url, "base", down=True)

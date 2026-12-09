@@ -33,6 +33,8 @@ class LabelledRow:
     created_at: datetime
     customer_token: str
     pattern: str | None = None
+    device_id: str | None = None
+    amount_minor: int = 0
 
 
 def build_rows(txns: Iterable[SyntheticTxn]) -> list[LabelledRow]:
@@ -62,7 +64,17 @@ def build_rows(txns: Iterable[SyntheticTxn]) -> list[LabelledRow]:
         features = compute_features(
             attempt, prior, t.created_at, velocity_from_history(prior, t.created_at), device_prior
         )
-        rows.append(LabelledRow(features, t.is_fraud, t.created_at, t.customer_token, t.pattern))
+        rows.append(
+            LabelledRow(
+                features,
+                t.is_fraud,
+                t.created_at,
+                t.customer_token,
+                t.pattern,
+                t.device_id,
+                t.amount_minor,
+            )
+        )
         history.append(
             HistoryItem(
                 t.created_at,

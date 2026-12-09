@@ -2,7 +2,7 @@
 # Windows equivalent with identical targets: ./scripts/dev.ps1 <target>
 # Python code lives in backend/; uv commands run there (uv --directory backend).
 .DEFAULT_GOAL := help
-.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train train-v2 register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver load load-soak load-mixed chaos test test-linux test-unit lint fmt typecheck check
+.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train train-v2 evaluate-models register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver load load-soak load-mixed chaos test test-linux test-unit lint fmt typecheck check
 
 help:  ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -48,6 +48,9 @@ train:  ## Train the risk model on synthetic data -> models/lr-v1.json (needs nu
 
 train-v2:  ## M11: lr-v2 (device features) + with/without comparison -> models/lr-v2.json (needs numpy)
 	uv run --directory backend python scripts/train_model.py --model-version v2 --rules-version 1.1
+
+evaluate-models:  ## M12: challengers, calibration, cohorts, threshold search (ADR-048; needs numpy, lightgbm)
+	uv run --directory backend python scripts/evaluate_models.py
 
 register-model: env  ## Register lr-v1 (replay of older decisions) and lr-v2, and make lr-v2 active (schema owner)
 	uv run --directory backend python scripts/register_model.py models/lr-v1.json

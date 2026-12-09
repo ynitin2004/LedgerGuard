@@ -51,7 +51,7 @@ class Settings(BaseSettings):
     # risk_assets_dir; the model is the active row in model_registry.
     risk_assets_dir: Path = Path(".")
     rules_version: str = "1.1"  # M11: 1.0 plus the device rules (ADR-047)
-    policy_version: str = "1.0"
+    policy_version: str = "1.1"  # M12: thresholds chosen by the ADR-048 search
 
     # Hot-path Redis (velocity windows, rate limit): tight timeout, no retries; any
     # failure degrades instead of waiting (plan A8).
