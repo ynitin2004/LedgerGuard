@@ -72,8 +72,11 @@ def train(seed: int, model_version: str = "v3") -> dict[str, Any]:
     p_test = np.asarray(clf.predict_proba(x_test))[:, 1]
 
     dump = clf.booster_.dump_model()
-    if dump.get("objective", "").split()[0] != "binary" or dump.get("num_class") != 1:
+    # tree_model scores sigmoid(sum of leaves): plain gradient boosting, binary, sigmoid 1.
+    if dump.get("objective") != "binary sigmoid:1" or dump.get("num_class") != 1:
         raise SystemExit(f"unexpected objective {dump.get('objective')!r}")
+    if dump.get("average_output"):
+        raise SystemExit("averaged (rf) trees cannot be scored by tree_model")
     model = TreeEnsembleModel(
         version=model_version,
         algo="lightgbm",

@@ -46,7 +46,7 @@
 - 1.1 flags 1.960% of legitimate payments on the search set, close to the 2% cap.
 - 1.1 was tuned for `lr-v2`. It is the default for whatever model is active, so a deployment still running `v1` (some integration tests do) uses a pairing the search never evaluated.
 
-`policy/v1.1.yaml` is now the default (`thresholds@1.1`). The decline threshold did not move. A decline is also a flag, so the decline threshold never changes what is flagged: every value from 0.80 to 0.975 tied on the objective. The search breaks that tie explicitly (ADR-048, `_search`): first more fraud amount declined automatically, then fewer legitimate declines. 0.80 is the lowest decline threshold within the legitimate-decline limit, so it declines the most fraud without an analyst. The script applies the ship rule itself (`thresholds.decision` in the JSON: raw scores, ship = true), and a unit test checks that `policy/v1.1.yaml` holds exactly those thresholds.
+`policy/v1.1.yaml` is now the default (`thresholds@1.1`). The decline threshold did not move. A decline is also a flag, so the decline threshold never changes what is flagged: every value from 0.80 to 0.975 tied on the objective. The search breaks that tie explicitly (ADR-048, `_search`): first more fraud amount declined automatically, then fewer legitimate declines. 0.80 is the lowest decline threshold within the legitimate-decline limit, so it declines the most fraud without an analyst. The script applies the ship rule itself on unrounded values (`thresholds.decision` in the JSON: raw scores, ship = true): on seed 7 both the calibrated variant and 1.1 must meet the 2% cap and 1.0's legitimate decline rate on those same rows (0.114%; 1.1 is exactly at it), and a unit test checks that `policy/v1.1.yaml` holds exactly those thresholds.
 
 ## Model `v2`: `v1`'s features plus device features (M11)
 > **Status: implemented (M11).** Numbers from `scripts/train_model.py --model-version v2 --rules-version 1.1` (stored in `backend/models/lr-v2.json`, `metrics`) and `scripts/compare_device_policy.py`. A CI test retrains it and fails if the coefficients, the intercept or any stored metric differ.
@@ -127,7 +127,7 @@ Rule hits on the test set: AMOUNT_ZSCORE 248, NEW_MERCHANT 202, CATEGORY_SHIFT 1
 ## Reproduce
 ```bash
 make train                    # Linux/macOS/CI (needs numpy)
-./scripts/dev.ps1 train       # Windows: runs in a Linux container (numpy is blocked on the dev PC, ADR-021)
+./scripts/dev.ps1 train       # Windows: runs in a Linux container (numpy was blocked on the first dev PC, ADR-021)
 make train-v2                 # lr-v2 and its with/without comparison (Windows: ./scripts/dev.ps1 train-v2)
 make register-model           # register lr-v1 (replay) and lr-v2, and activate lr-v2 (M11)
 uv run --directory backend python scripts/compare_device_policy.py   # the v1/v2 policy table above

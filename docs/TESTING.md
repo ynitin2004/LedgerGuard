@@ -26,7 +26,7 @@
 ```powershell
 uv run python -m pytest                       # all (2026-12-04): 210 passed (~2.5 min)
 uv run python -m pytest -m "not integration"  # unit + property: 85 passed, 1 skipped (~8 s)
-# The skip is the scikit-learn test: numpy cannot load on this PC (ADR-021); it runs in CI.
+# The skip is the scikit-learn test: numpy could not load on the first PC (ADR-021); it runs in CI.
 ./scripts/dev.ps1 test              # same as `make test`
 ```
 Test counts on this page and in TASKS.md are the counts on the dates shown (210 on 2026-12-04 for M6; 251 for M8). The suite has not been re-counted since; M9.1 re-runs it and records the result.

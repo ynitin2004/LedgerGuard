@@ -1,7 +1,7 @@
 """M12 evaluation script (ADR-048): its split and its vectorised policy are correct.
 
-Needs numpy/scikit-learn/lightgbm, so it is skipped on the primary Windows dev PC
-(ADR-021) and runs in CI (Linux) and the ML container.
+Needs numpy/scikit-learn/lightgbm, so it is skipped wherever they cannot load (the
+primary Windows dev PC blocked them, ADR-021); runs in CI (Linux) and the ML container.
 """
 
 from __future__ import annotations

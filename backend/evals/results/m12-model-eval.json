@@ -1075,6 +1075,7 @@
     },
     "decision": {
       "decline_threshold": 0.8,
+      "judge_legit_declined_share_max": 0.00114,
       "review_threshold": 0.125,
       "scores": "raw",
       "ship": true

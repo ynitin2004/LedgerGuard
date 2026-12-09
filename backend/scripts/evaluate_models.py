@@ -408,30 +408,44 @@ def threshold_search(rows_by_seed: dict[int, list[LabelledRow]]) -> dict[str, An
             "on_tune": _outcome(tune, _decide(tune, scorer(tune), review, decline)),
             "on_judge": _outcome(judge, _decide(judge, scorer(judge), review, decline)),
         }
-    # ADR-048's ship rule, applied here rather than by hand: calibrated scores only if
-    # they beat raw on the judging window; the new thresholds only if they beat 1.0 there
-    # while meeting both constraints on that window too.
-    choice = "calibrated" if _beats(result["calibrated"], result["raw"]) else "raw"
-    on_judge = result[choice]["on_judge"]
-    max_declined = result["constraints"]["legit_declined_share_max"]
+    # ADR-048's ship rule, applied here rather than by hand, on unrounded values. On the
+    # judging window the decline limit is 1.0's legitimate decline rate on those same rows.
+    # Calibrated scores win only if they meet both constraints there and flag more fraud
+    # amount than raw; the chosen thresholds ship only if they do the same against 1.0.
+    base = _decide(judge, judge["model"], current.review_threshold, current.decline_threshold)
+    judge_limit = float((base == 2)[~judge["fraud"]].mean())
+
+    def judged(decisions: Array) -> tuple[float, bool]:
+        legit, fraud = ~judge["fraud"], judge["fraud"]
+        amount = float(judge["amount"][(decisions > 0) & fraud].sum())
+        valid = bool(
+            (decisions > 0)[legit].mean() <= REVIEW_CAPACITY
+            and (decisions == 2)[legit].mean() <= judge_limit
+        )
+        return amount, valid
+
+    scored = {
+        name: judged(
+            _decide(
+                judge,
+                scorer(judge),
+                result[name]["review_threshold"],
+                result[name]["decline_threshold"],
+            )
+        )
+        for name, scorer in variants.items()
+    }
+    cal_amount, cal_valid = scored["calibrated"]
+    choice = "calibrated" if cal_valid and cal_amount > scored["raw"][0] else "raw"
+    amount, valid = scored[choice]
     result["decision"] = {
         "scores": choice,
         "review_threshold": result[choice]["review_threshold"],
         "decline_threshold": result[choice]["decline_threshold"],
-        "ship": (
-            on_judge["fraud_amount_flagged_share"]
-            > result["current_1_0_on_judge"]["fraud_amount_flagged_share"]
-            and on_judge["legit_flagged_share"] <= REVIEW_CAPACITY
-            and on_judge["legit_declined_share"] <= max_declined
-        ),
+        "judge_legit_declined_share_max": _r(judge_limit, 5),
+        "ship": valid and amount > judged(base)[0],
     }
     return result
-
-
-def _beats(a: dict[str, Any], b: dict[str, Any]) -> bool:
-    return bool(
-        a["on_judge"]["fraud_amount_flagged_share"] > b["on_judge"]["fraud_amount_flagged_share"]
-    )
 
 
 # ---------------------------------------------------------------- reliability plot

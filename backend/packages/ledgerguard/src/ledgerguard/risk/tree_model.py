@@ -79,6 +79,10 @@ class TreeEnsembleModel(BaseModel):
 
     def probability(self, features: Mapping[str, float]) -> float:
         x = [float(features[f]) for f in self.features]
+        if not all(map(math.isfinite, x)):
+            # LightGBM would route NaN as 0 (missing_type None); features are never NaN,
+            # so refuse rather than silently score differently.
+            raise ValueError("tree models need finite features")
         raw = math.fsum(t.leaf(x) for t in self.trees)
         if raw >= 0:
             return 1.0 / (1.0 + math.exp(-raw))
@@ -110,6 +114,8 @@ def tree_from_lightgbm(structure: dict[str, Any]) -> Tree:
         left.append(-1)
         right.append(-1)
         value.append(0.0)
+        if "leaf_coeff" in node:
+            raise ValueError("linear trees are not supported")
         if "leaf_value" in node:
             value[i] = float(node["leaf_value"])
             return i

@@ -1,7 +1,7 @@
 """The committed LightGBM challenger (models/lgbm-v3.json) is what the script produces.
 
-Needs numpy/scikit-learn/lightgbm: skipped on the primary Windows dev PC (ADR-021), runs
-in CI (Linux) and the ML container.
+Needs numpy/scikit-learn/lightgbm: skipped wherever they cannot load (the primary Windows
+dev PC blocked them, ADR-021); runs in CI (Linux) and the ML container.
 """
 
 from __future__ import annotations

@@ -81,6 +81,13 @@ def test_model_refuses_unknown_features_and_out_of_range_splits() -> None:
         TreeEnsembleModel(version="v9", algo="lightgbm", features=("velocity_5m",), trees=())
 
 
+@pytest.mark.parametrize("bad", [math.nan, math.inf])
+def test_non_finite_features_are_refused(bad: float) -> None:
+    # LightGBM routes NaN as 0 here; refusing beats scoring differently.
+    with pytest.raises(ValueError, match="finite"):
+        _model(STUMP).probability(_features(bad, 0.0))
+
+
 def _leaf(v: float) -> dict[str, Any]:
     return {"leaf_index": 0, "leaf_value": v}
 
@@ -108,6 +115,12 @@ def test_lightgbm_structure_flattens_in_pre_order() -> None:
 def test_lightgbm_splits_we_cannot_score_exactly_are_refused(kw: dict[str, str]) -> None:
     with pytest.raises(ValueError, match="unsupported"):
         tree_from_lightgbm(_split(0, 1.0, _leaf(0.0), _leaf(1.0), **kw))
+
+
+def test_linear_tree_leaves_are_refused() -> None:
+    linear = {"leaf_index": 0, "leaf_value": 0.1, "leaf_coeff": [0.5], "leaf_features": [0]}
+    with pytest.raises(ValueError, match="linear"):
+        tree_from_lightgbm(_split(0, 1.0, linear, _leaf(1.0)))
 
 
 def test_parse_model_picks_the_class_by_algo() -> None:
