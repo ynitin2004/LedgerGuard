@@ -9,8 +9,11 @@ that docs/MODEL_CARD.md quotes. Nothing here runs in the API.
 
 ``--model-version v2`` (M11, ADR-047) trains on the device-enabled synthetic data and
 compares, on the same rows and split, the v1 feature set with and without the device
-features. ``device_features_adopted`` is true only if PR-AUC improves by >= 0.05
-(ADR-005); otherwise lr-v2 is not registered.
+features. ``device_features_adopted`` is true only if PR-AUC improves by >= 0.05 (the
+ADR-005 margin, applied to a feature family by ADR-047). The flag is a recorded result,
+not a gate: registering the artifact is a separate, deliberate step (register_model.py).
+``gradient_boosting_adopted`` likewise only records whether gradient boosting met its
+margin on that data; switching the serving model is a separate decision (ADR-048).
 """
 
 from __future__ import annotations
@@ -58,7 +61,7 @@ DEVICE_FEATURES = (
 FEATURE_SETS = {"v1": MODEL_FEATURES, "v2": MODEL_FEATURES + DEVICE_FEATURES}
 TEST_DAYS = 9  # time-based split: the last 9 days are held out
 GB_ADOPTION_MARGIN = 0.05  # plan s.7: gradient boosting only if PR-AUC improves by >= 0.05
-FEATURE_ADOPTION_MARGIN = 0.05  # ADR-005: a new feature family only if PR-AUC gains >= 0.05
+FEATURE_ADOPTION_MARGIN = 0.05  # ADR-047: ADR-005's margin, applied to a new feature family
 
 
 def _matrix(

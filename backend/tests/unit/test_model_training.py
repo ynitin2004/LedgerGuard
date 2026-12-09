@@ -74,6 +74,10 @@ def test_retraining_reproduces_lr_v2_and_its_comparison() -> None:
     for key in ("means", "scales", "coefficients"):
         for a, b in zip(fresh[key], committed[key], strict=True):
             assert math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-9), key
-    for key in ("model", "policy", "comparison"):
-        assert fresh["metrics"][key] == committed["metrics"][key], key
+    assert math.isclose(fresh["intercept"], committed["intercept"], rel_tol=1e-6)
+    # Every metric MODEL_CARD.md quotes, the gradient-boosting score included.
+    for key, value in committed["metrics"].items():
+        if key != "parity_max_abs_diff":
+            assert fresh["metrics"][key] == value, key
+    assert fresh["metrics"]["parity_max_abs_diff"] < 1e-12
     assert committed["metrics"]["comparison"]["device_features_adopted"] is True

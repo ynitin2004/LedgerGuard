@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from ledgerguard.risk.features import (
     compute_features,
     velocity_from_history,
 )
-from ledgerguard.synthetic import SyntheticConfig, generate
+from ledgerguard.synthetic import SyntheticConfig, SyntheticTxn, generate
 
 ROOT = Path(__file__).resolve().parents[2]
 NOW = datetime(2026, 11, 16, 12, 0, tzinfo=UTC)
@@ -96,13 +97,44 @@ def test_customer_devices_and_new_device() -> None:
     assert (known["customer_devices_30d"], known["device_new_for_customer"]) == (2, 0)
     new = snapshot(attempt("dev_unknown1"), history, [])
     assert (new["customer_devices_30d"], new["device_new_for_customer"]) == (3, 1)
-    # Like is_new_merchant: no history, no "new device" signal.
+    # No history, no "new device" signal.
     assert snapshot(attempt("dev_unknown1"), [], [])["device_new_for_customer"] == 0
+
+
+def test_a_tenant_that_starts_sending_devices_does_not_flag_every_customer() -> None:
+    # History from before the client sent device_id: no known device, so not "new".
+    history = [own(timedelta(days=1), None), own(timedelta(days=2), None)]
+    f = snapshot(attempt("dev_first001"), history, [])
+    assert (f["device_new_for_customer"], f["customer_devices_30d"]) == (0, 1)
+
+
+# sha256 of the pre-M11 generator's output for SyntheticConfig(customers=200, days=10),
+# computed with synthetic.py from before commit 5aa9ff1 (fields as in _fingerprint).
+PRE_M11_OUTPUT = "cf29231b028120f111ff40058a342fccc1d2149de147779b65dfd70f5740d878"
+
+
+def _fingerprint(txns: list[SyntheticTxn]) -> str:
+    rows = [
+        (
+            t.customer_token,
+            t.merchant_id,
+            t.merchant_category,
+            t.amount_minor,
+            t.currency,
+            t.created_at.isoformat(),
+            t.status,
+            t.is_fraud,
+            t.pattern,
+        )
+        for t in txns
+    ]
+    return hashlib.sha256(repr(rows).encode()).hexdigest()
 
 
 def test_default_generator_output_is_unchanged_by_m11() -> None:
     cfg = SyntheticConfig(customers=200, days=10)
     plain = generate(cfg)
+    assert _fingerprint(plain) == PRE_M11_OUTPUT
     assert all(t.device_id is None for t in plain)
     with_devices = generate(SyntheticConfig(customers=200, days=10, devices=True))
     no_rings = [t for t in with_devices if t.pattern != "device_ring"]

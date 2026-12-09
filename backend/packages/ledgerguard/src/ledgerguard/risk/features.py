@@ -27,8 +27,8 @@ FEATURE_NAMES: tuple[str, ...] = (
     "is_new_merchant",
     "category_share_30d",
     "failed_24h",
-    # M11 (ADR-047): device features. 0 when the payment has no device_id, so payments
-    # from clients that never send one score exactly as before.
+    # M11 (ADR-047): device features, all 0 when the payment has no device_id. Rules 1.1
+    # then decide exactly like 1.0; lr-v2 still weighs has_device = 0 (MODEL_CARD.md).
     "has_device",
     "device_customers_30d",
     "customer_devices_30d",
@@ -136,8 +136,9 @@ def _device_features(
         "device_customers_30d": len(customers),
         # Distinct devices this customer used in 30 days, this one included.
         "customer_devices_30d": len(known_devices | {device}),
-        # Like is_new_merchant: only meaningful once the customer has some history.
-        "device_new_for_customer": 1 if recent and device not in known_devices else 0,
+        # Needs earlier payments *with* a device: when a tenant starts sending device_id,
+        # a customer whose history has none is not "on a new device".
+        "device_new_for_customer": 1 if known_devices and device not in known_devices else 0,
         "device_failed_24h": sum(
             1 for d in on_device if d.status == "failed_sim" and now - FAILURE_WINDOW < d.created_at
         ),

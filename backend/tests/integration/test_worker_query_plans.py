@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable, Iterator
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -114,5 +115,25 @@ def test_the_merchant_baseline_is_an_index_only_scan(db: Database) -> None:
         )
         explained = await plan(db, sql, params)
         assert "Index Only Scan using ix_transactions_client_merchant_created_at" in explained
+
+    asyncio.run(scenario())
+
+
+def test_the_hot_path_device_lookup_uses_the_partial_device_index(db: Database) -> None:
+    # M11: the repository's own device_history query (not a copy) must match the partial
+    # covering index, or every payment with a device scans the tenant's transactions.
+    async def scenario() -> None:
+        issued = await new_client(db)
+        sql, params = await captured_sql(
+            db,
+            lambda uow: uow.transactions.device_history(
+                client_id=issued.client.id,
+                device_id="dev_plans_0001",
+                now=datetime.now(UTC),
+                limit=500,
+            ),
+            "device_id",
+        )
+        assert "ix_transactions_client_device_created_at" in await plan(db, sql, params)
 
     asyncio.run(scenario())

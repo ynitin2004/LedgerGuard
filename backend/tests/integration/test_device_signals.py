@@ -1,4 +1,7 @@
-"""M11 device features on the hot path: rule set 1.1, tenant isolation, index use."""
+"""M11 device features on the hot path: rule set 1.1 and tenant isolation.
+
+The device lookup's index use is checked in test_worker_query_plans.py.
+"""
 
 from __future__ import annotations
 
@@ -7,8 +10,6 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
 
 from tests.pg import Database, api_client, migrated_database, new_client
 
@@ -68,31 +69,15 @@ def test_a_device_ring_is_flagged_and_never_links_across_tenants(db: Database) -
         assert other["feature_snapshot"]["device_customers_30d"] == 1
         assert "SHARED_DEVICE" not in other["reason_codes"]
 
-        assert plain["feature_snapshot"]["has_device"] == 0
-        assert plain["feature_snapshot"]["device_customers_30d"] == 0
-
-    asyncio.run(scenario())
-
-
-def test_the_device_lookup_uses_the_partial_device_index(db: Database) -> None:
-    async def scenario() -> None:
-        issued = await new_client(db)
-        engine = create_async_engine(db.owner_url)
-        try:
-            async with engine.begin() as conn:
-                await conn.execute(text("SET LOCAL enable_seqscan = off"))
-                result = await conn.execute(
-                    text(
-                        "EXPLAIN SELECT created_at, customer_token, status FROM transactions "
-                        "WHERE client_id = :c AND device_id = :d "
-                        "AND created_at > now() - interval '30 days' AND created_at <= now() "
-                        "ORDER BY created_at DESC LIMIT 500"
-                    ),
-                    {"c": issued.client.id, "d": DEVICE},
-                )
-                plan = "\n".join(str(r[0]) for r in result.all())
-        finally:
-            await engine.dispose()
-        assert "ix_transactions_client_device_created_at" in plan, plan
+        device_keys = (
+            "has_device",
+            "device_customers_30d",
+            "customer_devices_30d",
+            "device_new_for_customer",
+            "device_failed_24h",
+        )
+        assert {k: plain["feature_snapshot"][k] for k in device_keys} == dict.fromkeys(
+            device_keys, 0
+        )
 
     asyncio.run(scenario())

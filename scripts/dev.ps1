@@ -8,7 +8,7 @@
 param(
     [Parameter(Position = 0)]
     [ValidateSet('help', 'env', 'install', 'up', 'down', 'down-volumes', 'ps', 'logs', 'db-role',
-                 'migrate', 'api', 'worker-janitor', 'api-client', 'train', 'register-model', 'seed',
+                 'migrate', 'api', 'worker-janitor', 'api-client', 'train', 'train-v2', 'register-model', 'seed',
                  'verify-decisions', 'ingest-corpus', 'eval-retrieval', 'eval-rag', 'eval-rag-matrix', 'rag-up', 'rag-bench', 'rag-cold-start', 'image', 'bench-up', 'workers-up', 'reconcile', 'replay-dlq', 'webhook-redeliver', 'load', 'chaos',
                  'test', 'test-linux', 'test-unit', 'lint', 'fmt',
                  'typecheck', 'check')]
@@ -47,7 +47,7 @@ function Initialize-Env {
 
 switch ($Target) {
     'help' {
-        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver load chaos test test-linux test-unit lint fmt typecheck check'
+        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train train-v2 register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver load chaos test test-linux test-unit lint fmt typecheck check'
     }
     'env' { Initialize-Env }
     'install' { Invoke-Step uv @('sync', '--frozen', '--directory', 'backend') }
@@ -70,7 +70,19 @@ switch ($Target) {
         Invoke-Step docker @('run', '--rm', '-v', "${PWD}:/repo", '-v', 'ledgerguard-uv-cache:/root/.cache/uv',
             '-w', '/repo/backend', 'ledgerguard-ml:local', 'uv', 'run', '--frozen', '--no-dev', '--group', 'ml', 'python', 'scripts/train_model.py')
     }
-    'register-model' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/register_model.py', 'models/lr-v2.json', '--activate') }
+    'train-v2' {
+        # M11: lr-v2 with the device features and the with/without comparison (ADR-047).
+        Invoke-Step docker @('build', '-q', '-t', 'ledgerguard-ml:local', 'infra/ml')
+        Invoke-Step docker @('run', '--rm', '-v', "${PWD}:/repo", '-v', 'ledgerguard-uv-cache:/root/.cache/uv',
+            '-w', '/repo/backend', 'ledgerguard-ml:local', 'uv', 'run', '--frozen', '--no-dev', '--group', 'ml', 'python', 'scripts/train_model.py',
+            '--model-version', 'v2', '--rules-version', '1.1')
+    }
+    'register-model' {
+        # lr-v1 stays registered so decisions made with it replay; lr-v2 is the active model (M11).
+        Initialize-Env
+        Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/register_model.py', 'models/lr-v1.json')
+        Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/register_model.py', 'models/lr-v2.json', '--activate')
+    }
     'seed' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/seed_history.py', '--name', $Name) }
     'verify-decisions' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/verify_decisions.py') }
     'ingest-corpus' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/ingest_corpus.py') }

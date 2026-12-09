@@ -8,8 +8,9 @@ following one of three patterns:
 - ``account_takeover``: a few very large payments at new merchants in risky categories;
 - ``fail_then_success``: repeated failures at one merchant, then a larger success.
 
-With ``devices=True`` (M11, ADR-047) every payment also carries a ``device_id``, and a
-fourth pattern is added:
+With ``devices=True`` (M11, ADR-047) payments carry a ``device_id``, except those of the
+20% of customers whose client never sends one (``device_share``), and a fourth pattern
+is added:
 
 - ``device_ring``: one device used by 5-15 brand-new customer tokens within hours, at
   risky merchants, with many failures.
@@ -185,7 +186,7 @@ def _with_devices(
     merchants: list[_Merchant],
     risky: list[_Merchant],
 ) -> list[SyntheticTxn]:
-    """Give every payment a device, add household sharing and device rings."""
+    """Give payments a device (``device_share`` of customers), households and device rings."""
     rng = random.Random(cfg.seed + 1_000_003)  # noqa: S311 - simulation; separate stream
     # Each customer: a primary device and sometimes a second one (phone + laptop).
     devices: dict[str, list[str]] = {}

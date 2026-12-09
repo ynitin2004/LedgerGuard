@@ -56,8 +56,19 @@ def main() -> None:
         "with_device": [r for r in test if r.features["has_device"] == 1],
         "without_device": [r for r in test if r.features["has_device"] == 0],
     }
+    # Why SHARED_DEVICE starts at 4 (ADR-047): how often legitimate payments with a device
+    # see 1, 2, 3 or 4+ customers on it.
+    legit_device = [r for r in slices["with_device"] if not r.is_fraud]
+    shares = {
+        f">={n}": round(
+            sum(r.features["device_customers_30d"] >= n for r in legit_device) / len(legit_device),
+            4,
+        )
+        for n in (2, 3, 4)
+    }
     report = {
         "versions": {name: e.policy_version for name, e in engines.items()},
+        "legit_with_device_customers_share": shares,
         "slices": {
             s: {name: _counts(e, rows) for name, e in engines.items()} for s, rows in slices.items()
         },

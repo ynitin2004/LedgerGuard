@@ -64,7 +64,7 @@ Unknown fields are rejected.
 | `503` | `urn:ledgerguard:problem:risk-engine-unavailable`, `Retry-After: 5` (e.g. no active model). Nothing is written, so retry with the same key |
 | `503` | `urn:ledgerguard:problem:database-unavailable`, `Retry-After: 1` (M6): a stalled query, an exhausted pool or a dropped connection. The transaction rolled back, so retry with the same key (any endpoint can return this) |
 
-Response. The payment is evaluated in the same database transaction, so `status` is `evaluated` and `decision` is always set (M2):
+Response. The payment is evaluated in the same database transaction, so `status` is `evaluated` and `decision` is always set (M2). The examples below are M2 responses (`rules@1.0+model@v1`); since M11 new decisions carry `rules@1.1+model@v2+thresholds@1.0`, and `feature_snapshot` has five more keys (`has_device`, `device_customers_30d`, `customer_devices_30d`, `device_new_for_customer`, `device_failed_24h`; all 0 without a `device_id`):
 ```json
 {"id": "700e9dbd-…", "status": "evaluated", "merchant_id": "m_42", "merchant_category": "5411", "customer_token": "cus_abc",
  "amount_minor": 1250, "currency": "USD", "decision": "review", "risk_score": "0.35002", "reason_codes": ["VELOCITY_5M"],

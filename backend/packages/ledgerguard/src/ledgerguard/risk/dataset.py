@@ -2,8 +2,10 @@
 
 Each row's features come from ``compute_features`` with only the customer's strictly
 earlier transactions as history, the device's strictly earlier transactions (any
-customer) as device history, and velocity from ``velocity_from_history``: exactly
-what the hot path computes, so training and serving see the same feature definitions.
+customer) as device history, and velocity from ``velocity_from_history``: the same
+definitions the hot path computes. Two differences: the hot path caps history at its
+newest 1,000 (customer) and 500 (device) rows, and it cannot see payments committed at
+the same moment as its own; neither occurs in the synthetic data (busiest device: 250).
 """
 
 from __future__ import annotations
