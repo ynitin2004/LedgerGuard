@@ -78,7 +78,7 @@ Every hot-path run reports **p50, p93, p97 and p99** (plus p90/p95/max), on ever
 
 **Target met in 0 of 3**, as on 2026-12-07 and in the 24 diagnostic runs of 2026-12-08: this load flags most payments, the investigators open and summarise cases beside it, and the request backends write their own dirty pages (backend writes 30,000–211,000 per run against 0 in iso1–3). The worst stages are idempotency (p99 929 ms in back3) and persist (500 ms). This stays the M15 item from ADR-050. (The warm-up run before it, with the investigators starting on fresh load, had p99 3.17 s, 596 dropped iterations and 26 failed requests, 0.22 %, above the 0.1 % error target.)
 
-**LLM cost of the session:** 209,837 mock summaries, $0.
+**LLM cost of the session:** 256,459 mock summaries (209,837 before set 6, the rest during and after it), $0.
 
 ### 2026-12-08: M9.1 cause of the tail regression (ADR-050)
 **Code:** stock Postgres runs on `a49361d`; tuned runs on the same code with the `docker-compose.yml` Postgres settings of `4d16306` (the indexes of migration 0011 do not touch the payment path). Same host, image, k6 script and demo-merchant key as the M9.1 re-measure; investigators and webhook sender stopped (the M6 conditions); one discarded warm-up run before each set. k6 summaries of these and of every diagnostic run: `load/benchmarks/2026-12-08-m91-cause/`. **Data:** about 1.40–1.45 M transactions; 229 history rows per customer per 30 days for this client (47 at the start of M6).
