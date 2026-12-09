@@ -18,7 +18,7 @@ commercial fraud product.
 |---|---|---|
 | Reconcile README, TASKS and milestone status | Was stale (status table, README headline, ADR index, several banners). Fixed in the docs on 2026-12-07 | done |
 | Re-run benchmarks, record commit and configuration | Done in M9.1: replay 1,037,781 decisions with 0 mismatches; hot path p99 77–256 ms at 1.40 M transactions, target met in 1 of 3 runs (BENCHMARK.md) | M9.1 ✅ (tail regression open) |
-| Human review of RAG claims | Open: 0 of 40 claims labelled (`backend/evals/human_review/m81-claims.csv`). The user's task | M9.1 |
+| Human review of RAG claims | Done 2026-12-09: 40 of 40 labelled, judge-human agreement 0.875, no false passes (BENCHMARK.md) | M9.1 ✅ |
 | Secrets review | No secret is tracked in git (pattern search over tracked files and history of the ignored files). Open: rotate the Supabase secret key that was pasted in chat; disable public sign-up; the dev secrets from `.env.example` are not refused in production | M9.1 |
 | Device, IP, email, card signals; entity relationships | Absent. A payment carries 5 fields (`merchant_id`, `merchant_category`, `customer_token`, `amount_minor`, `currency`). Of the 9 features, 2 describe the payment's amount and 7 the same customer's history; none links customers to each other. No linkage table or query exists | M11 |
 | Behavioural features | Partly there: velocity (5 min, 1 h), amount z-score, new merchant, category share, failures in 24 h | M11 |

@@ -16,6 +16,36 @@ Every hot-path run reports **p50, p93, p97 and p99** (plus p90/p95/max), on ever
 
 ## Results
 
+### 2026-12-08: M9.1 cause of the tail regression (ADR-050)
+**Code:** stock Postgres runs on `a49361d`; tuned runs on the same code with the `docker-compose.yml` Postgres settings of `4d16306` (the indexes of migration 0011 do not touch the payment path). Same host, image, k6 script and demo-merchant key as the M9.1 re-measure; investigators and webhook sender stopped (the M6 conditions); one discarded warm-up run before each set. k6 summaries of these and of every diagnostic run: `load/benchmarks/2026-12-08-m91-cause/`. **Data:** about 1.40–1.45 M transactions; 229 history rows per customer per 30 days for this client (47 at the start of M6).
+
+Stock Postgres settings (`shared_buffers` 128 MB, `max_wal_size` 1 GB, `checkpoint_timeout` 5 min), 5 runs:
+
+| Run | Requests | RPS | Errors | Dropped | **p50** | **p93** | **p97** | **p99** | max |
+|---|---|---|---|---|---|---|---|---|---|
+| base1 | 12,002 | 200 | 0.00 % | 0 | **14.3** | **27.8** | **44.5** | **72.9** | 164 |
+| base2 | 12,001 | 200 | 0.00 % | 0 | **14.2** | **25.6** | **35.6** | **81.7** | 157 |
+| base3 | 12,002 | 200 | 0.00 % | 0 | **16.1** | **50.1** | **95.5** | **179.2** | 437 |
+| base4 | 12,002 | 200 | 0.00 % | 0 | **15.3** | **30.2** | **48.4** | **77.8** | 313 |
+| base5 | 12,001 | 200 | 0.00 % | 0 | **15.9** | **28.0** | **37.6** | **66.5** | 259 |
+
+Postgres sized for the data (`shared_buffers` 1 GB, `max_wal_size` 4 GB, `checkpoint_timeout` 15 min, `wal_compression` lz4), 5 runs:
+
+| Run | Requests | RPS | Errors | Dropped | **p50** | **p93** | **p97** | **p99** | max |
+|---|---|---|---|---|---|---|---|---|---|
+| tune1 | 12,002 | 200 | 0.00 % | 0 | **15.4** | **26.6** | **34.5** | **60.9** | 144 |
+| tune2 | 12,002 | 200 | 0.00 % | 0 | **15.4** | **29.1** | **46.9** | **89.5** | 202 |
+| tune3 | 12,001 | 200 | 0.00 % | 0 | **16.4** | **29.4** | **40.3** | **76.2** | 183 |
+| tune4 | 12,002 | 200 | 0.00 % | 0 | **15.5** | **28.4** | **38.3** | **75.5** | 158 |
+| tune5 | 12,002 | 200 | 0.00 % | 0 | **15.9** | **28.2** | **39.2** | **69.5** | 147 |
+
+**Reading it:**
+- **Target met in 5 of 5 runs after sizing, 4 of 5 before** (and 1 of 3 in the M9.1 re-measure). The median is unchanged; the change is in the tail and the maximum (144–202 ms against 157–437 ms).
+- **Why:** on stock settings each run had 55,000–77,000 dirty pages written by the request backends themselves, and the WAL cap forced checkpoints during runs. After sizing, the runs had no backend writes and no checkpoint (one counter read 65,536 in run 5, an exact power of two and probably a counter artefact). The bad stock run (base3) overlapped ANALYZE of `idempotency_records` and `outbox_events`; the worst M9.1 run overlapped a forced checkpoint (36 % of the buffer pool over 71 s) and autovacuum of `outbox_events`.
+- **p50 15–16 ms against 12.5–13.4 ms in M6** comes mostly from the benchmark data: k6 reuses 2,000 customers, so each request now reads and scores about 229 history rows instead of 47 (ADR-050).
+- **With the investigators on the same host, the target is still missed by far** (diagnostic runs, p99 0.3–1.5 s): this load flags 70–88 % of payments, so the investigators open about 160 cases a second beside it. The worker-query indexes, more API workers, asynchronous commit and pacing the summaries did not change that (ADR-050). M15 item.
+- **Not yet done:** a clean final re-measure of both conditions at `4d16306` or later. The attempt on 2026-12-08 was discarded (p99 0.6–1.2 s) and the one on 2026-12-09 was not started, because the Windows host was out of memory both times (free commit under 0.8 GB of 36 GB, fork failures): the runs would measure paging, not the code. The 524,830 load-test payments of 2026-12-08 were deleted afterwards with their decisions, cases, events and $0 mock LLM rows (database 7.9 GB → 3.75 GB).
+
 ### 2026-12-07: M9.1 re-measure (hot path at 200 RPS, decision replay)
 **Code:** commit `bcd7e4b` (M9.1 fixes), API image built from it with `./scripts/dev.ps1 bench-up` (4 uvicorn workers, profile `bench`). Default trace sampling 10 % (ADR-039). k6 summaries: `load/benchmarks/2026-12-07-m91/`.
 **Host:** same machine as M2 to M6 (i7-14700, Docker VM 28 CPUs / 7.6 GiB, everything on one machine). Also running and idle: the dev API on :8000 and `next dev` on :3001.
@@ -48,7 +78,7 @@ With the investigators and the webhook sender stopped for the runs (as close to 
 - **The plan target (p99 < 100 ms at 200 RPS) is met in 1 of 3 isolated runs and 0 of 3 with the backlog workers.** M6 met it in 3 of 3 at 1.06 M rows. This is a regression in the tail, not in the median (p50 15–18 ms against 12.5–13.4 ms in M6).
 - **Where the tail is:** per-stage p99 over the isolated runs (Prometheus `decision_stage_duration`, interpolated from buckets): commit 62.7 ms, persist 48.5 ms, idempotency 45.3 ms, velocity record 23.3 ms, history 10.5 ms, evaluate 0.5 ms. Every slow stage is a Postgres write or round trip; scoring is not involved.
 - **The backlog workers make it much worse:** every summary attempt takes the LLM-budget advisory lock and sums `llm_usage` (ADR-035), and each load run adds new cases. The runs got slower one after another while the backlog grew.
-- **Not established yet:** whether the cause is data growth (tables and indexes at 1.1–1.4 M rows on a 7.6 GiB VM), WAL and fsync cost on Docker Desktop, or host noise. Each needs its own measurement; tracked in TASKS.md (M15 benchmark regression check).
+- **Cause (found 2026-12-08, ADR-050):** Postgres on stock memory and WAL settings for a 4 GB database, plus three worker queries that scanned far more than they needed; see the 2026-12-08 section above.
 
 ### 2026-12-04: M8.1 retrieval optimisation (ADR-044), final run on Golden v2
 **Pipeline.** Frozen at `ad0bcd7`:
@@ -77,7 +107,7 @@ With the investigators and the webhook sender stopped for the runs (as close to 
 | MRR | 0.901 | 0.831–0.958 | **0.930** | 0.869–0.981 | ≥ 0.93 ✅ (by 0.0002) |
 | hit@6 | 0.967 | 0.917–1.000 | 0.967 | 0.917–1.000 | ≥ 0.97 ❌ (58 of 60) |
 | Misses (vocabulary mismatch / other kind in top 6) | 12 (5 / 11) | | **8 (4 / 7)** | | |
-| Faithfulness, gpt-5.4-mini judge | not run | | **1.000** (143 claims) | 1.000–1.000 (the bootstrap can't go lower when no claim failed; by the rule of three, at most about 2.1 % of claims are unsupported) | ≥ 0.97 ✅ (judge not yet human-checked) |
+| Faithfulness, gpt-5.4-mini judge | not run | | **1.000** (143 claims) | 1.000–1.000 (the bootstrap can't go lower when no claim failed; by the rule of three, at most about 2.1 % of claims are unsupported) | ≥ 0.97 ✅ (judge checked by hand on 40 claims: 0.875 agreement, no false passes; 16 of 16 sampled v2 claims agree) |
 
 | Category, Golden v2 | Questions | Frozen M8: recall / hit / MRR | M8.1: recall / hit / MRR |
 |---|---|---|---|
@@ -141,7 +171,7 @@ Lexical-only search in the same container has p99 9.5 ms.
 
 **Still open.**
 - hit@6 is unchanged at 58 of 60; both misses are policy questions.
-- A perfect judge score is a reason to check by hand, not a result on its own. The 40-claim review sheet is in `backend/evals/human_review/`. Score it with `scripts/sample_claims_for_review.py score` once it is labelled.
+- **Human check of the judge (2026-12-09, `scripts/sample_claims_for_review.py score`):** the user labelled the 40 claims (`backend/evals/human_review/m81-claims.csv`) without seeing the verdicts. Agreement **35 of 40 = 0.875**. Judge yes / human yes 31, judge yes / human no **0**, judge no / human yes 5, judge no / human no 4. All 16 sampled claims from the final v2 run were accepted by both. All 5 disagreements are claims from the v1 dev run that the judge rejected and the human accepted: the judge errs on the strict side. Four claims were labelled partially supported and counted as no; claim 39's note ends "the claim is supported", and counting it as yes gives 34 of 40.
 
 ### 2026-12-04: M8 retrieval (chunkers × retrievers, rerank, faithfulness; ADR-041)
 `scripts/eval_rag.py --out evals/results/m8-matrix.json` (3 latency samples per question, 180 per configuration), same host as M7 with the compose stack running. Same corpus 1.0 (SHA-256 `2cadd6e2…`) and golden set v1 (`479d126e…`) as M7. Chunks per chunker: none 350, fixed 515, recursive 368, semantic 984. Every configuration retrieves 30 chunks, which are rolled up to documents (best chunk wins) and scored with M7's recall@6. Models: `BAAI/bge-small-en-v1.5` embeddings and the `Xenova/ms-marco-MiniLM-L-6-v2` cross-encoder (fastembed, CPU, ADR-042). Dev = odd question IDs, held-out = even IDs; the selection rule (best dev recall@6, then MRR) was fixed in ADR-041 before the run.

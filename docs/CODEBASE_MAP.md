@@ -37,7 +37,7 @@ LedgerGuard/
 │   ├── rules/ policy/ models/    versioned risk assets (YAML rules, thresholds, model JSON)
 │   ├── corpus/                   retrieval corpus: handbook.md, glossary.md (case notes are generated)
 │   ├── evals/                    golden_v1.yaml (tuning), golden_v2.yaml (held out, spent in M8.1), baseline.json (CI gate),
-│   │                             human_review/ (40 claims waiting for labels) + results/ (eval reports, JSON)
+│   │                             human_review/ (40 claims labelled by the user; judge agreement 0.875) + results/ (eval reports, JSON)
 │   ├── scripts/                  admin tools: create client, seed data, train/register model, replay check,
 │   │                             ingest_corpus.py + eval_retrieval.py (M7), eval_rag.py + eval_faithfulness.py (M8),
 │   │                             bench_rag_service.py, bootstrap_intervals.py, sample_claims_for_review.py (M8.1), import_llm_ledger.py (carry the LLM ledger to a new machine),

@@ -14,9 +14,9 @@ Status: ✅ done · 🟡 in progress / partially verified · ⬜ not started
 | 6 | 9–10 | Failure matrix, chaos, k6 suite, dashboards → **tag v0.1.0** | ✅ done — Windows suite (210), chaos + scale + soak, CI green (run 47271178088), tag `v0.1.0` |
 | 7 | 11 | RAG prerequisite: corpus, tsvector baseline, golden set | ✅ done — 230 tests, eval in CI, CI green (run 47295247015) |
 | 8 | 12–13 | Chunkers, embeddings, pgvector (if justified), hybrid + rerank, evals CI | ✅ done — 251 tests, faithfulness measured, CI green (ci run 47302777654, evals run 47302777577) |
-| 8.1 | — | Retrieval optimisation against targets fixed in advance (not in plan v2, ADR-044) | 🟡 done except the human review of 40 judged claims (waiting for the user's labels) |
+| 8.1 | — | Retrieval optimisation against targets fixed in advance (not in plan v2, ADR-044) | ✅ done; judge checked by hand (0.875 agreement, no false passes) |
 | 9 | 14–15 | Next.js analyst dashboard | ✅ done — Playwright flow recorded (3 passed); Vercel deferred |
-| 9.1 | — | Evidence hygiene and fixes (ADR-046, ADR-049) | 🟡 done except the user's tasks (human review, Supabase key rotation); hot-path tail regression recorded, cause open |
+| 9.1 | — | Evidence hygiene and fixes (ADR-046, ADR-049, ADR-050) | 🟡 done except Supabase key rotation (user) and the clean final re-measure (needs host memory); tail regression cause found and fixed |
 | 11 | — | Fraud signals: device / IP / email / card identifiers, entity links (ADR-047) | ⬜ |
 | 12 | — | ML evaluation and governance: calibration, cohorts, challenger, shadow scoring (ADR-048) | ⬜ |
 | 13 | — | Outcomes feedback: disputes, chargebacks, delayed labels | ⬜ |
@@ -174,7 +174,7 @@ Acceptance (plan v2): chunker comparison table; recall@6 improvement vs baseline
 - [x] LLM spend in M8: **$0.038507** (cumulative $0.043673 of $2.00)
 - [x] CI green (ci run 47302777654, evals run 47302777577)
 
-## M8.1 — Retrieval optimisation (done 2026-12-04, ADR-044; human review of the judge pending)
+## M8.1 — Retrieval optimisation (done 2026-12-04, ADR-044; judge checked by hand 2026-12-09)
 Provisional targets on Golden v2 (all 60): recall@6 ≥ 0.85, MRR ≥ 0.93, hit@6 ≥ 0.97, faithfulness ≥ 0.97, p99 retrieval ≤ 300 ms (warm, Linux container, 4 CPUs). Tuning uses Golden v1 only. Extra LLM budget: ≤ $0.30.
 
 - [x] Golden v2: 60 questions by a separate agent (corpus only), hashed (`dcdc44c7…`) and committed before any pipeline change; pinned by a unit test
@@ -185,7 +185,7 @@ Provisional targets on Golden v2 (all 60): recall@6 ≥ 0.85, MRR ≥ 0.93, hit@
 - [x] Reranker optimisation within the quality guard: 2 ONNX threads, 15 candidates, int8 MiniLM-L-6 → container p99 **173 ms** (v1 recall 0.853, MRR 0.939). Rejected: int8 at 20 candidates (past-case MRR −3.1), 10 and 12 candidates (definitions −9.1 / −4.5). Already one batch; truncation not needed (chunks ≤ 80 words)
 - [x] Long-running internal retrieval service (`apps/rag_service`, compose `rag`, 127.0.0.1:8002 only): warm over HTTP p50 139 / p93 164 / p97 175 / p99 192 ms (600 requests, v1); cold start: in-service start-up (models + index + warm-up search) ≈ 0.86 s, container start to healthy ≈ 3.3 s (upper bound)
 - [x] Parent documents as answer context (small-to-big), extractive prompt `rag-answer-v2`, gpt-5.4-mini as judge (price checked first: $0.75 / $4.50 per 1M tokens). v1 dev, same judge: faithfulness 0.901 → 0.986
-- [ ] Human review of 40 judged claims: the sheet is ready (`backend/evals/human_review/m81-claims.csv`, judge verdicts hidden) and **waiting for the user's labels**
+- [x] Human review of 40 judged claims (labelled by the user, verdicts hidden): agreement **0.875**, judge yes / human no **0**, all 16 final-run claims agree (BENCHMARK.md)
 - [x] Final candidate on v2 (second and last v2 run, frozen at `ad0bcd7`): recall@6 **0.942**, MRR **0.930**, hit@6 0.967 (target 0.97 **not met**, 58 of 60), p99 **195 ms** over HTTP, faithfulness **1.000** (143 claims, as reported by the judge). M8.1 LLM spend **$0.139410** (cumulative $0.183083)
 
 ## M9 — Analyst dashboard (done 2026-12-07, ADR-045; Vercel deferred)
@@ -200,7 +200,7 @@ Acceptance (plan v2): analyst end-to-end flow recorded in a demo video.
 - [x] [docs/M9_WALKTHROUGH.md](M9_WALKTHROUGH.md), M9 summary and LinkedIn post (`docs/updates/`)
 - [ ] ~~Deployed to Vercel~~ deferred by the user (2026-12-07)
 
-## M9.1 — Evidence hygiene and fixes (ADR-046, ADR-049; done except the user's tasks)
+## M9.1 — Evidence hygiene and fixes (ADR-046, ADR-049, ADR-050; done except the items marked open)
 Provisional targets: the three defects below each have a test that fails before the fix and passes after; `verify-decisions` passes on the current database with analyst overrides present; the hot path is re-measured at 200 RPS (p50 / p93 / p97 / p99, commit and configuration recorded); the human review is scored; no dev secret from `.env.example` is accepted when `LG_ENV=production`. LLM spend: $0 expected.
 
 Docs:
@@ -221,10 +221,13 @@ Hardening:
 Evidence:
 - [x] Re-run `verify-decisions` on the current database: 1,037,781 decisions, 17 of them overrides, 0 mismatches (BENCHMARK.md M9.1)
 - [x] Re-run the hot-path benchmark and record commit, hardware and configuration next to the result (BENCHMARK.md M9.1): **p99 < 100 ms met in 1 of 3 isolated runs** (M6: 3 of 3); the tail is in Postgres writes
+- [x] Find the cause (ADR-050): Postgres on stock memory/WAL settings for a 4 GB database (backend writes, forced checkpoints, maintenance during runs) → sized in `docker-compose.yml`, **target met in 5 of 5 runs** (4 of 5 before); worker lease, budget sums and merchant baseline indexed (migration 0011, `test_worker_query_plans.py`); `/dev/shm` raised (FAILURE_MATRIX D4)
+- [x] Delete the 524,830 load-test payments of 2026-12-08 with their dependent rows (user's OK; database 7.9 → 3.75 GB)
+- [ ] Clean final re-measure of both conditions (M6 services; with investigators) at `4d16306` or later: one attempt discarded and one not started, because the host was out of memory (BENCHMARK.md)
 - [x] Console work built after the M9 commit, committed and documented (2026-12-07): `GET /v1/overview`, `GET /v1/risk/config`, pages Overview and Rules, the public landing page, `e2e/console-pages.spec.ts`, `screenshots.spec.ts`, `landing-assets.spec.ts`; update M9_WALKTHROUGH and the TESTING inventory with their results
 
 The user's tasks:
-- [ ] Label the 40 claims in `backend/evals/human_review/m81-claims.csv`, then `scripts/sample_claims_for_review.py score`; agreement goes into ADR-044 and BENCHMARK.md (closes M8.1)
+- [x] Label the 40 claims in `backend/evals/human_review/m81-claims.csv`, then `scripts/sample_claims_for_review.py score`: **0.875** (ADR-044, BENCHMARK.md; closes M8.1)
 - [ ] Rotate the Supabase secret key (it was pasted in chat during M9 setup) and turn off public sign-up in the Supabase dashboard
 - [ ] Finish the one-time machine setup in CLAUDE.md, or confirm it no longer applies
 
@@ -276,7 +279,7 @@ Provisional targets: every released `(event type, version)` has a contract test;
 - [ ] Webhook delivery log and redelivery endpoint for merchants
 - [ ] Failure drills extended to the M11–M13 consumers; FAILURE_MATRIX rows for them
 - [ ] Benchmark regression script
-- [ ] Find the cause of the M9.1 hot-path tail regression (data growth, WAL/fsync on Docker Desktop, host noise) and the investigator's effect on it (budget lock); measure each separately
+- [ ] Hot path with the investigators on the same host (ADR-050): about 160 cases a second at this load cost p99 0.3–1.5 s. Options: workers on separate resources or CPU-capped, and a benchmark load with a realistic flag rate and a larger customer pool
 
 ## M10 — Deploy (planned; runs last, ADR-046)
 Acceptance (plan v2): public URL; `docker compose up` on a clean box in < 5 min; all docs consistent.

@@ -412,7 +412,7 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 **Limits, stated plainly.**
 - hit@6 is unchanged at 58 of 60.
 - MRR meets its target by less than its own interval width; it should be read as "about 0.93".
-- A judge that passes every claim needs a human check. The 40-claim review sheet is in `backend/evals/human_review/`. It holds all 9 claims the judge rejected during tuning and 31 random accepted ones, with the verdicts hidden. Until it is labelled, faithfulness counts as "judge-reported".
+- A judge that passes every claim needs a human check. The 40-claim review sheet is in `backend/evals/human_review/`. It holds all 9 claims the judge rejected during tuning and 31 random accepted ones, with the verdicts hidden. Until it is labelled, faithfulness counts as "judge-reported". **Labelled 2026-12-09:** agreement 35 of 40 (0.875), no claim accepted by the judge was rejected by the human, all 16 sampled final-run claims agree, and the 5 disagreements are v1-dev claims the judge rejected and the human accepted (BENCHMARK.md). The 1.000 faithfulness is therefore not inflated by a lenient judge on this sample.
 - The frozen M8 pipeline's faithfulness was not re-run on v2 with the mini judge, to stay within the $0.30 budget. The v1 dev comparison above stands in for it.
 - **LLM spend in M8.1: $0.139410** of the $0.30 allowed (cumulative $0.183083 of $2.00). All of it fell on 2026-12-04 and stayed under the $0.25 daily cap ($0.177918 that day), so no second day was needed.
 
@@ -510,4 +510,4 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 - **Rejected: pacing the summariser** (a per-worker summaries-per-second cap). It made no measurable difference, so it was not kept.
 - **The plan target stays defined on the M6 conditions** (API, outbox publisher and feature updater; no investigators). The cost of opening cases at this load's 160 a second on the same host is recorded, not hidden; it is an M15 item (run workers on separate resources or cap their CPU, and make the benchmark load realistic).
 
-**Consequences.** Postgres uses about 1.7 GiB of the VM instead of about 0.25 GiB. Benchmarks report the per-customer history depth next to the result, because it changes per-request cost. The case backlog this investigation created (about 330k cases) was drained by the investigators before the final measurement.
+**Consequences.** Postgres uses about 1.7 GiB of the VM instead of about 0.25 GiB. Benchmarks report the per-customer history depth next to the result, because it changes per-request cost. The investigation created about 525k load-test payments and 472k cases; the investigators drained the case backlog, and the test payments were then deleted with their dependent rows (user's OK, 2026-12-08). The clean final re-measure is still open: the host ran out of memory (BENCHMARK.md).

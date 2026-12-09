@@ -48,7 +48,7 @@ export const LATENCY: LatencyFact[] = [
     p97: 26.8,
     p99: 49.9,
     target: { p99: 100, label: "plan target: p99 < 100 ms at 200 RPS" },
-    note: "Run 1 of 3 in M6 (target met in 3 of 3). Re-measured in M9.1 at 1.40 M transactions: p99 77.4 to 255.9 ms, target met in 1 of 3, the tail in Postgres writes.",
+    note: "Run 1 of 3 in M6 (target met in 3 of 3). In M9.1 the tail regressed until Postgres was sized for the data; after that, p99 60.9 to 89.5 ms, target met in 5 of 5.",
     source: { doc: "docs/BENCHMARK.md", section: "M6, hot path, 200 RPS, 10 % trace sampling" },
   },
   {
