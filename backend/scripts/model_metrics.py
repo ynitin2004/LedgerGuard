@@ -54,7 +54,7 @@ def _pct(x: float | None) -> str:
 def report(run: MetricsRun) -> str:
     cut = run.cut
     lines = [
-        f"run {run.run_id}",
+        f"run {run.run_id}: rules {run.rules_version}, thresholds {run.thresholds_version}",
         f"cut-off {cut.cutoff.isoformat()}, rows up to {cut.row_cutoff.isoformat()} "
         f"(maturity {cut.maturity.days} days)",
         f"rows {len(cut.rows)}: fraud {cut.fraud}, legit {cut.legit}, "
@@ -105,6 +105,8 @@ def as_json(run: MetricsRun) -> dict[str, Any]:
     cut = run.cut
     return {
         "run_id": str(run.run_id),
+        "rules_version": run.rules_version,
+        "thresholds_version": run.thresholds_version,
         "cutoff": cut.cutoff.isoformat(),
         "maturity_days": cut.maturity.days,
         "rows": len(cut.rows),

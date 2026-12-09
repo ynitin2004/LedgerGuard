@@ -44,6 +44,8 @@ class MetricsRun:
     run_id: UUID
     cut: DatasetCut
     models: list[ModelWeeks]
+    rules_version: str
+    thresholds_version: str
 
 
 def score_weeks(
@@ -107,7 +109,7 @@ async def run_model_metrics(
             ]
         )
         await uow.commit()
-    return MetricsRun(run_id, cut, results)
+    return MetricsRun(run_id, cut, results, rules.version, policy.version)
 
 
 async def metrics_history(

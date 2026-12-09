@@ -1,6 +1,6 @@
-run 198caf56-cb32-49a4-9557-bc06a19df987
-cut-off 2026-12-09T12:50:03.382890+00:00, rows up to 2026-11-18T12:50:03.382890+00:00 (maturity 21 days)
-rows 302143: fraud 1403, legit 0, assumed legit (no label) 300740; too young 65390
+run 6ef3a5d2-5134-43f8-ae75-5efc8fb490cb: rules 1.1, thresholds 1.1
+cut-off 2026-12-09T13:00:33.619762+00:00, rows up to 2026-11-18T13:00:33.619762+00:00 (maturity 21 days)
+rows 302165: fraud 1403, legit 0, assumed legit (no label) 300762; too young 65368
 degraded: flag recall more than 10 points below the mean of the previous 4 weeks, with at least 30 frauds
 
 model v2 (active)
@@ -19,8 +19,8 @@ week        payments frauds flagged  P@flag  R@flag  P@decl  R@decl  PR-AUC
 2026-10-26     21080    105     354    9.3%   31.4%   81.5%   21.0%   0.266
 2026-11-02     21452    100     375   11.5%   43.0%   88.9%   24.0%   0.342
 2026-11-09     21348    142     379   16.4%   43.7%   98.0%   34.5%   0.435
-2026-11-16      7352     22     123    0.0%    0.0%    0.0%    0.0%   0.006
-all weeks     302143   1403    5834    7.4%   30.6%   79.5%   21.0%   0.253
+2026-11-16      7374     22     124    0.0%    0.0%    0.0%    0.0%   0.006
+all weeks     302165   1403    5835    7.4%   30.6%   79.5%   21.0%   0.253
 
 model v3 (shadow)
 week        payments frauds flagged  P@flag  R@flag  P@decl  R@decl  PR-AUC
@@ -38,8 +38,8 @@ week        payments frauds flagged  P@flag  R@flag  P@decl  R@decl  PR-AUC
 2026-10-26     21080    105     339   10.9%   35.2%   86.5%   30.5%   0.353
 2026-11-02     21452    100     362   13.5%   49.0%   86.8%   46.0%   0.489
 2026-11-09     21348    142     366   17.8%   45.8%   91.3%   44.4%   0.479
-2026-11-16      7352     22     114    0.0%    0.0%    0.0%    0.0%   0.003
-all weeks     302143   1403    5534    8.7%   34.1%   77.8%   31.4%   0.323
+2026-11-16      7374     22     115    0.0%    0.0%    0.0%    0.0%   0.003
+all weeks     302165   1403    5535    8.7%   34.1%   77.8%   31.4%   0.323
 
 against ground truth (not stored): 540 frauds
 
@@ -59,8 +59,8 @@ week        payments frauds flagged  P@flag  R@flag  P@decl  R@decl  PR-AUC
 2026-10-26     21080     42     354    9.6%   81.0%   88.9%   57.1%   0.717
 2026-11-02     21452     51     375   11.5%   84.3%   88.9%   47.1%   0.662
 2026-11-09     21348     71     379   16.4%   87.3%   98.0%   69.0%   0.868
-2026-11-16      7352      0     123    0.0%     -      0.0%     -       -  
-all weeks     302143    540    5834    7.6%   82.6%   84.6%   58.1%   0.733
+2026-11-16      7374      0     124    0.0%     -      0.0%     -       -  
+all weeks     302165    540    5835    7.6%   82.6%   84.6%   58.1%   0.733
 
 model v3 (shadow), ground truth
 week        payments frauds flagged  P@flag  R@flag  P@decl  R@decl  PR-AUC
@@ -78,5 +78,5 @@ week        payments frauds flagged  P@flag  R@flag  P@decl  R@decl  PR-AUC
 2026-10-26     21080     42     339   11.2%   90.5%   91.9%   81.0%   0.976
 2026-11-02     21452     51     362   13.5%   96.1%   88.7%   92.2%   0.981
 2026-11-09     21348     71     366   17.8%   91.5%   92.8%   90.1%   0.974
-2026-11-16      7352      0     114    0.0%     -      0.0%     -       -  
-all weeks     302143    540    5534    9.0%   92.2%   83.4%   87.6%   0.940
+2026-11-16      7374      0     115    0.0%     -      0.0%     -       -  
+all weeks     302165    540    5535    9.0%   92.2%   83.4%   87.6%   0.940
