@@ -18,6 +18,7 @@ Numbers below come from the `llm_usage` table (`python -m apps.worker llm-spend`
 | M9 (analyst dashboard; mock LLM) | $0.000000 | $0.183083 | $1.816917 |
 | M9.1, M11 (mock LLM) | $0.000000 | $0.183083 | $1.816917 |
 | **M12 (evaluation, shadow scoring, benchmarks; 256,459 mock summaries)** | **$0.000000** | **$0.183083** | **$1.816917** |
+| **M13 (outcomes, labels, dataset builder, model metrics; no LLM calls)** | **$0.000000** | **$0.183083** | **$1.816917** |
 
 The milestones planned after M9 ([ROADMAP.md](ROADMAP.md)) expect $0 of LLM spend. Any paid run is announced with an estimate first, as before.
 

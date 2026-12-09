@@ -8,7 +8,7 @@ from ipaddress import ip_address
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Interval, case, delete, func, literal, select, text, tuple_, update
+from sqlalchemy import Interval, case, delete, func, insert, literal, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -25,6 +25,7 @@ from ledgerguard.application.ports import (
     EvidenceFacts,
     IdempotencyRecord,
     LeasedCase,
+    MetricSnapshot,
     ModelNotServableError,
     ModelRoleError,
     ModelSummary,
@@ -59,6 +60,7 @@ from ledgerguard.infrastructure.db.models import (
     InvestigationCaseRow,
     LabelRow,
     LlmUsageRow,
+    ModelMetricSnapshotRow,
     ModelRegistryRow,
     OutboxEventRow,
     RiskDecisionRow,
@@ -82,6 +84,7 @@ from ledgerguard.risk.dataset import PaymentRecord
 from ledgerguard.risk.engine import RiskOutcome
 from ledgerguard.risk.features import HISTORY_WINDOW, DeviceHistoryItem, HistoryItem
 from ledgerguard.risk.model import LogisticModel
+from ledgerguard.risk.monitoring import WeekMetrics
 from ledgerguard.risk.tree_model import ScoringModel, parse_model
 
 
@@ -541,6 +544,85 @@ def _stored_label(row: LabelRow) -> StoredLabel:
         recorded_at=row.recorded_at,
         actor=row.actor,
     )
+
+
+class SqlMetricSnapshotRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add_many(self, snapshots: list[MetricSnapshot]) -> None:
+        if not snapshots:
+            return
+        await self._session.execute(
+            insert(ModelMetricSnapshotRow),
+            [
+                {
+                    "run_id": s.run_id,
+                    "client_id": s.client_id,
+                    "model_version": s.model_version,
+                    "role": s.role,
+                    "rules_version": s.rules_version,
+                    "thresholds_version": s.thresholds_version,
+                    "cutoff": s.cutoff,
+                    "maturity_days": s.maturity_days,
+                    "week_start": s.week.week_start,
+                    "payments": s.week.payments,
+                    "frauds": s.week.frauds,
+                    "flagged": s.week.flagged,
+                    "declined": s.week.declined,
+                    "precision_flag": s.week.precision_flag,
+                    "recall_flag": s.week.recall_flag,
+                    "precision_decline": s.week.precision_decline,
+                    "recall_decline": s.week.recall_decline,
+                    "pr_auc": s.week.pr_auc,
+                    "degraded": s.week.degraded,
+                }
+                for s in snapshots
+            ],
+        )
+
+    async def latest_runs(self, client_id: UUID, *, runs: int) -> list[MetricSnapshot]:
+        m = ModelMetricSnapshotRow
+        newest = (
+            select(m.run_id, func.max(m.computed_at).label("at"))
+            .where(m.client_id == client_id)
+            .group_by(m.run_id)
+            .order_by(func.max(m.computed_at).desc(), m.run_id)
+            .limit(runs)
+            .subquery()
+        )
+        rows = await self._session.scalars(
+            select(m)
+            .join(newest, newest.c.run_id == m.run_id)
+            .order_by(newest.c.at.desc(), m.run_id, m.role, m.model_version, m.week_start)
+        )
+        return [
+            MetricSnapshot(
+                run_id=r.run_id,
+                client_id=r.client_id,
+                model_version=r.model_version,
+                role=r.role,
+                rules_version=r.rules_version,
+                thresholds_version=r.thresholds_version,
+                cutoff=r.cutoff,
+                maturity_days=r.maturity_days,
+                week=WeekMetrics(
+                    week_start=r.week_start,
+                    payments=r.payments,
+                    frauds=r.frauds,
+                    flagged=r.flagged,
+                    declined=r.declined,
+                    precision_flag=r.precision_flag,
+                    recall_flag=r.recall_flag,
+                    precision_decline=r.precision_decline,
+                    recall_decline=r.recall_decline,
+                    pr_auc=r.pr_auc,
+                    degraded=r.degraded,
+                ),
+                computed_at=r.computed_at,
+            )
+            for r in rows
+        ]
 
 
 # Advisory lock key for model role changes (arbitrary, fixed; "LGMODEL" as bytes).

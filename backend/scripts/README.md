@@ -8,6 +8,8 @@ Admin tools, run from `backend/` (or via `./scripts/dev.ps1` / `make` targets at
 - `train_challenger.py`: train the LightGBM challenger and export it as `models/lgbm-v3.json`, a pure-Python tree artifact for shadow scoring (M12).
 - `activate_model.py`: activate a version or `--rollback` to the previous one, audited as `operator:<name>`; API processes switch within 5 s (M12).
 - `drive_shadow_traffic.py`: labelled synthetic traffic (unseen seed 12) through the real API, for the shadow comparison; labels go to a local file, the API key is never printed (M12).
+- `simulate_outcomes.py`: simulated chargebacks, confirmed frauds and refunds with realistic delays; `history` backfills a new client (120 days) with the outcomes arrived by now, `--truth` writes ground truth to a local file; `live` posts outcomes for live payments through `POST /v1/outcomes` on a scaled clock (M13).
+- `model_metrics.py`: weekly precision/recall at the flag and decline thresholds and PR-AUC of the active and shadow model, from labels known at a cut-off; appends to `model_metric_snapshots`; `--truth` compares with ground truth (M13).
 - `compare_shadow.py`: active vs shadow model on the labelled live decisions: PR-AUC, ROC-AUC, Brier, what-if decisions, agreement by pattern, shadow lag p50/p93/p97/p99 (M12).
 - `register_model.py`: register a model artifact in `model_registry`, optionally activating it (M2).
 - `seed_history.py`: new client + 30 days of synthetic history, for demos and load tests (M2).

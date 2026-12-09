@@ -1,0 +1,5 @@
+$ uv run python scripts/simulate_outcomes.py history --name m13 --truth evals/results/m13-history-labels.jsonl
+client_id: 349b6a57-424b-489c-ac78-fb0157a4b4c1
+payments: 367533 over 120 days (939 fraud), seed 13
+outcomes arrived: 8452 {'chargeback': 1527, 'confirmed_fraud': 113, 'refund': 6812}; wrong fraud labels (friendly fraud): 995
+outcomes not arrived yet (after now, not inserted): 816

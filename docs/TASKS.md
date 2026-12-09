@@ -266,16 +266,16 @@ Provisional targets: every number below is produced by a repository script and r
 - [x] Benchmarks (2026-12-09, BENCHMARK.md): shadow-scorer and model watcher cost nothing measurable on the hot path (p99 71.8/45.9/37.9 ms on, 76.1/41.1/37.4 off); a v1 activation and rollback in the middle of a 200 RPS run: 0 errors, p99 70.8 ms, every API worker switched within about 6 s
 - [x] ADR-021 updated: numpy, scikit-learn, LightGBM and confluent-kafka load natively on the primary PC since 2026-12-09
 
-## M13 — Outcomes feedback (in progress, ADR-051; design agreed 2026-12-09: merchant endpoint plus simulator, analyst labels kept out of training by default, matured unlabelled payments counted as legitimate)
+## M13 — Outcomes feedback (done 2026-12-09, ADR-051; design agreed 2026-12-09: merchant endpoint plus simulator, analyst labels kept out of training by default, matured unlabelled payments counted as legitimate)
 Provisional targets: a training set built at time T contains no label that became available after T (test); model metrics over time come only from arrived labels. The design and its ADR are agreed first.
 
 - [x] ADR-051; `domain/labels.py`: implied labels, analyst labels, the label as of a time (unit and Hypothesis tests: later labels never change the label as of a cut-off)
 - [x] `labels` table (migration 0014), append-only for the app role, CHECKs tie the label to the kind; `POST /v1/outcomes` (idempotent, server-set `available_at`, reference unique per merchant; `test_outcomes.py`)
 
-- [ ] Outcome events: simulated dispute, chargeback, refund, confirmed fraud, confirmed legitimate, arriving with a realistic delay
+- [x] Outcome events: simulated chargebacks (true and friendly fraud), confirmed frauds and refunds with realistic delays (`synthetic_outcomes.py`; `scripts/simulate_outcomes.py`: `history` backfills a new client, `live` posts through `POST /v1/outcomes` on a scaled clock). The simulator emits no `dispute_opened` or `confirmed_legit`; both are accepted from merchants (`test_model_monitoring.py`, `test_model_metrics.py`)
 - [x] Analyst dispositions recorded as one label source (they are not ground truth): approve and decline append an `analyst_disposition` label in the override's transaction (`test_analyst_api.py`)
 - [x] Dataset builder that takes a cut-off time; leakage test: `risk/dataset.py` `build_dataset` (21-day maturity, unlabelled matured rows counted as assumed legit) shares one feature walk with the synthetic `build_rows`; `application/datasets.py` `load_dataset` reads one client's payments and labels (`test_dataset_cut.py`, `test_outcomes.py`)
-- [ ] Metrics over time (precision, recall at the decline threshold) with a fixed rule for "degraded"
+- [x] Metrics over time (precision, recall at the decline threshold) with a fixed rule for "degraded": `scripts/model_metrics.py` per week for the active and shadow model, appended to `model_metric_snapshots` (migration 0015), `GET /v1/admin/model-metrics`; run on 120 days of simulated history (MODEL_CARD): friendly-fraud labels make label-based recall far lower than the truth, and the rule flags one week only against the truth
 
 ## M14 — Analyst console v2 (planned)
 Provisional targets: the four reference layouts in [DESIGN.md](DESIGN.md) with the dark palette kept; no screen shows a value the backend does not produce; Playwright flows and screenshots at 1440 / 834 / 390 px. Built by the frontend agent.

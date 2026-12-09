@@ -7,7 +7,7 @@ Schema rules (docs/DATA_MODEL.md): UUID keys from ``gen_random_uuid()``,
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from ipaddress import IPv4Address, IPv6Address
 from typing import Any
@@ -16,9 +16,12 @@ from uuid import UUID
 from sqlalchemy import (
     REAL,
     BigInteger,
+    Boolean,
     CheckConstraint,
     Computed,
+    Date,
     DateTime,
+    Double,
     ForeignKey,
     Index,
     Integer,
@@ -467,6 +470,60 @@ class LabelRow(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     recorded_at: Mapped[datetime] = _created_at()
+
+
+_METRICS = ("precision_flag", "recall_flag", "precision_decline", "recall_decline", "pr_auc")
+
+
+class ModelMetricSnapshotRow(Base):
+    """One model's metrics for one week of payments, as computed in one run (M13, ADR-051).
+
+    Append-only: a week's numbers change as labels arrive, so every run adds rows and the
+    history of what was known when is kept. ``run_id`` groups one run's rows.
+    """
+
+    __tablename__ = "model_metric_snapshots"
+    __table_args__ = (
+        CheckConstraint("role IN ('active', 'shadow')", name="role"),
+        CheckConstraint(
+            "frauds >= 0 AND declined >= 0 AND frauds <= payments "
+            "AND declined <= flagged AND flagged <= payments",
+            name="counts",
+        ),
+        CheckConstraint(
+            " AND ".join(f"({m} IS NULL OR ({m} >= 0 AND {m} <= 1))" for m in _METRICS),
+            name="metric_range",
+        ),
+        CheckConstraint("maturity_days >= 0", name="maturity_days"),
+        UniqueConstraint("run_id", "model_version", "week_start"),
+        Index("ix_model_metric_snapshots_client_id_computed_at", "client_id", "computed_at"),
+    )
+
+    id: Mapped[UUID] = _uuid_pk()
+    run_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    client_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("api_clients.id"), nullable=False
+    )
+    model_version: Mapped[str] = mapped_column(
+        Text, ForeignKey("model_registry.model_version"), nullable=False
+    )
+    role: Mapped[str] = mapped_column(Text, nullable=False)
+    rules_version: Mapped[str] = mapped_column(Text, nullable=False)
+    thresholds_version: Mapped[str] = mapped_column(Text, nullable=False)
+    cutoff: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    maturity_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    week_start: Mapped[date] = mapped_column(Date, nullable=False)
+    payments: Mapped[int] = mapped_column(Integer, nullable=False)
+    frauds: Mapped[int] = mapped_column(Integer, nullable=False)
+    flagged: Mapped[int] = mapped_column(Integer, nullable=False)
+    declined: Mapped[int] = mapped_column(Integer, nullable=False)
+    precision_flag: Mapped[float | None] = mapped_column(Double)
+    recall_flag: Mapped[float | None] = mapped_column(Double)
+    precision_decline: Mapped[float | None] = mapped_column(Double)
+    recall_decline: Mapped[float | None] = mapped_column(Double)
+    pr_auc: Mapped[float | None] = mapped_column(Double)
+    degraded: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    computed_at: Mapped[datetime] = _created_at()
 
 
 class WebhookEndpointRow(Base):

@@ -18,6 +18,7 @@ from ledgerguard.infrastructure.db.repositories import (
     SqlInboxRepository,
     SqlLabelRepository,
     SqlLlmUsageRepository,
+    SqlMetricSnapshotRepository,
     SqlModelRegistryRepository,
     SqlOutboxRepository,
     SqlOverviewRepository,
@@ -42,6 +43,7 @@ class SqlAlchemyUnitOfWork:
         self.models = SqlModelRegistryRepository(self._session)
         self.shadow_scores = SqlShadowScoreRepository(self._session)
         self.labels = SqlLabelRepository(self._session)
+        self.metric_snapshots = SqlMetricSnapshotRepository(self._session)
         self.outbox = SqlOutboxRepository(self._session)
         self.inbox = SqlInboxRepository(self._session)
         self.cases = SqlCaseRepository(self._session)

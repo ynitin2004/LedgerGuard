@@ -34,6 +34,7 @@ from ledgerguard.risk.features import (
     VelocityCounts,
 )
 from ledgerguard.risk.model import LogisticModel
+from ledgerguard.risk.monitoring import WeekMetrics
 from ledgerguard.risk.tree_model import ScoringModel
 
 
@@ -218,6 +219,33 @@ class LabelRepository(Protocol):
         self, client_id: UUID, *, available_by: datetime
     ) -> dict[str, list[LabelEvent]]:
         """Labels known by ``available_by``, per transaction id, in the order recorded."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class MetricSnapshot:
+    """One model's metrics for one week, from one run (M13, ADR-051)."""
+
+    run_id: UUID
+    client_id: UUID
+    model_version: str
+    role: str  # active | shadow
+    rules_version: str
+    thresholds_version: str
+    cutoff: datetime
+    maturity_days: int
+    week: WeekMetrics
+    computed_at: datetime | None = None  # set by the database
+
+
+class MetricSnapshotRepository(Protocol):
+    """Append-only metric history."""
+
+    async def add_many(self, snapshots: list[MetricSnapshot]) -> None: ...
+
+    async def latest_runs(self, client_id: UUID, *, runs: int) -> list[MetricSnapshot]:
+        """Every row of the client's newest ``runs`` runs, newest run first, then by model
+        and week."""
         ...
 
 
@@ -799,6 +827,9 @@ class UnitOfWork(Protocol):
 
     @property
     def labels(self) -> LabelRepository: ...
+
+    @property
+    def metric_snapshots(self) -> MetricSnapshotRepository: ...
 
     @property
     def outbox(self) -> OutboxRepository: ...

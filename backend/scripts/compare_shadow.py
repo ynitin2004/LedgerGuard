@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from ledgerguard.config import get_settings
 from ledgerguard.infrastructure.risk_assets import load_policy, load_rules
+from ledgerguard.risk.monitoring import average_precision
 
 ROOT = Path(__file__).resolve().parents[1]
 QUERY = text(
@@ -41,25 +42,6 @@ QUERY = text(
     "FROM risk_decisions d JOIN shadow_scores s ON s.risk_decision_id = d.id "
     "WHERE d.transaction_id = ANY(CAST(:ids AS uuid[]))"
 )
-
-
-def average_precision(y: Sequence[bool], p: Sequence[float]) -> float:
-    """sklearn's average_precision_score (ties broken as one threshold)."""
-    pairs = sorted(zip(p, y, strict=True), key=lambda t: -t[0])
-    positives = sum(y)
-    tp = fp = 0
-    ap = prev_recall = 0.0
-    i = 0
-    while i < len(pairs):
-        j = i
-        while j < len(pairs) and pairs[j][0] == pairs[i][0]:
-            tp += pairs[j][1]
-            fp += not pairs[j][1]
-            j += 1
-        recall = tp / positives
-        ap += (recall - prev_recall) * tp / (tp + fp)
-        prev_recall, i = recall, j
-    return ap
 
 
 def roc_auc(y: Sequence[bool], p: Sequence[float]) -> float:

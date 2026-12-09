@@ -8,7 +8,7 @@
 param(
     [Parameter(Position = 0)]
     [ValidateSet('help', 'env', 'install', 'up', 'down', 'down-volumes', 'ps', 'logs', 'db-role',
-                 'migrate', 'api', 'worker-janitor', 'api-client', 'train', 'train-v2', 'evaluate-models', 'train-challenger', 'register-model', 'seed',
+                 'migrate', 'api', 'worker-janitor', 'api-client', 'train', 'train-v2', 'evaluate-models', 'train-challenger', 'register-model', 'seed', 'simulate-outcomes', 'model-metrics',
                  'verify-decisions', 'ingest-corpus', 'eval-retrieval', 'eval-rag', 'eval-rag-matrix', 'rag-up', 'rag-bench', 'rag-cold-start', 'image', 'bench-up', 'workers-up', 'reconcile', 'replay-dlq', 'webhook-redeliver', 'activate-model', 'rollback-model', 'load', 'chaos',
                  'test', 'test-linux', 'test-unit', 'lint', 'fmt',
                  'typecheck', 'check')]
@@ -25,6 +25,8 @@ param(
     [string]$Operator = 'cli',
     # Used by activate-model: ./scripts/dev.ps1 activate-model -Version v2 -Operator <name>
     [string]$Version = '',
+    # Used by model-metrics: ./scripts/dev.ps1 model-metrics -ClientId <uuid printed by simulate-outcomes>
+    [string]$ClientId = '',
     # Used by load: hot (200 RPS, 60 s), mixed (reads + writes), soak (100 RPS, 10 min)
     [ValidateSet('hot', 'mixed', 'soak')]
     [string]$Scenario = 'hot'
@@ -49,7 +51,7 @@ function Initialize-Env {
 
 switch ($Target) {
     'help' {
-        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train train-v2 evaluate-models train-challenger register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver activate-model rollback-model load chaos test test-linux test-unit lint fmt typecheck check'
+        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train train-v2 evaluate-models train-challenger register-model seed simulate-outcomes model-metrics verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver activate-model rollback-model load chaos test test-linux test-unit lint fmt typecheck check'
     }
     'env' { Initialize-Env }
     'install' { Invoke-Step uv @('sync', '--frozen', '--directory', 'backend') }
@@ -100,6 +102,11 @@ switch ($Target) {
         Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/register_model.py', 'models/lgbm-v3.json', '--shadow')
     }
     'seed' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/seed_history.py', '--name', $Name) }
+    'simulate-outcomes' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/simulate_outcomes.py', 'history', '--name', $Name, '--truth', "evals/results/$Name-history-labels.jsonl") }
+    'model-metrics' {
+        if (-not $ClientId) { throw 'Pass -ClientId <uuid printed by ./scripts/dev.ps1 simulate-outcomes>' }
+        Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/model_metrics.py', '--client-id', $ClientId)
+    }
     'verify-decisions' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/verify_decisions.py') }
     'ingest-corpus' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/ingest_corpus.py') }
     'eval-retrieval' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/eval_retrieval.py') }

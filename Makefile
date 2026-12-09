@@ -2,7 +2,7 @@
 # Windows equivalent with identical targets: ./scripts/dev.ps1 <target>
 # Python code lives in backend/; uv commands run there (uv --directory backend).
 .DEFAULT_GOAL := help
-.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train train-v2 evaluate-models train-challenger register-model seed verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver activate-model rollback-model load load-soak load-mixed chaos test test-linux test-unit lint fmt typecheck check
+.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train train-v2 evaluate-models train-challenger register-model seed simulate-outcomes model-metrics verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver activate-model rollback-model load load-soak load-mixed chaos test test-linux test-unit lint fmt typecheck check
 
 help:  ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -62,6 +62,12 @@ register-model: env  ## Register lr-v1 (replay), lr-v2 (active) and lgbm-v3 (sha
 
 seed: env  ## Seed 30 days of synthetic history for a new client: make seed NAME=demo
 	uv run --directory backend python scripts/seed_history.py --name $(or $(NAME),demo)
+
+simulate-outcomes: env  ## M13: new client, 120 days of history + outcomes arrived by now: make simulate-outcomes NAME=m13
+	uv run --directory backend python scripts/simulate_outcomes.py history --name $(or $(NAME),m13) --truth evals/results/$(or $(NAME),m13)-history-labels.jsonl
+
+model-metrics: env  ## M13: weekly metrics of the active and shadow models, appended to model_metric_snapshots: make model-metrics CLIENT_ID=<uuid>
+	uv run --directory backend python scripts/model_metrics.py --client-id $(CLIENT_ID)
 
 verify-decisions: env  ## Replay every stored decision; fails on any mismatch
 	uv run --directory backend python scripts/verify_decisions.py

@@ -83,6 +83,24 @@ Mean score by pattern (active → shadow): device ring 0.646 → 0.828 (225 frau
 
 **Reproduce:** run the stack with `workers-up` and the API, then `uv run --directory backend python scripts/drive_shadow_traffic.py --labels evals/results/m12-shadow-labels.jsonl`, then `uv run --directory backend python scripts/compare_shadow.py --labels evals/results/m12-shadow-labels.jsonl --out evals/results/m12-shadow-live.json`. The data is deterministic for a seed. Transaction IDs and lags differ on every run.
 
+## Metrics over time on platform labels (M13, ADR-051)
+**Setup.** `scripts/simulate_outcomes.py history` created a new client with 120 days of device-enabled synthetic payments ending now (seed 13, which no model was trained or evaluated on): **367,533 payments, 939 fraud**. Outcomes whose time had come were inserted as labels: 1,527 chargebacks, 113 fraud confirmations and 6,812 refunds; **995 of the fraud labels are friendly-fraud chargebacks on legitimate payments** (the simulation's 0.3 % rate). 816 outcomes were still in the future and were not inserted. `scripts/model_metrics.py --truth` then cut the data at the run time with the 21-day maturity: **302,143 rows, 1,403 labelled fraud, 300,740 unlabelled and assumed legitimate**, 65,390 payments too young. Each row was decided again with rules 1.1, thresholds 1.1 and each model. Raw output: [`m13-model-metrics.txt`](../backend/evals/results/m13-model-metrics.txt) and `.json`, [`m13-simulate-outcomes.txt`](../backend/evals/results/m13-simulate-outcomes.txt). The ground-truth file stays local (its transaction IDs exist only in that database).
+
+**All weeks together, on the labels the platform has and against the ground truth** (flag = review or decline):
+| Model | Measured on | Frauds | Flagged | Precision at flag | Recall at flag | Precision at decline | Recall at decline | PR-AUC |
+|---|---|---|---|---|---|---|---|---|
+| v2 (active) | labels | 1,403 | 5,834 | 7.4% | 30.6% | 79.5% | 21.0% | 0.253 |
+| v2 (active) | ground truth | 540 | 5,834 | 7.6% | 82.6% | 84.6% | 58.1% | 0.733 |
+| v3 (shadow) | labels | 1,403 | 5,534 | 8.7% | 34.1% | 77.8% | 31.4% | 0.323 |
+| v3 (shadow) | ground truth | 540 | 5,534 | 9.0% | 92.2% | 83.4% | 87.6% | 0.940 |
+
+**Reading these numbers.**
+- **Friendly fraud dominates the labels.** The generator's fraud starts in the week of 2026-09-14; the five weeks before have 41–73 fraud labels each and no true fraud. Those labels fall on payments the models rightly approve, so they count as misses: label-based recall is less than half the true recall, while precision barely moves (a wrong label rarely lands on a flagged payment). PR-AUC on labels understates the same way.
+- **The ranking of the two models survives the noise:** v3 is ahead of v2 on every all-weeks metric except precision at decline, on labels and on the truth, as in the M12 shadow comparison.
+- **"Degraded" (fixed in ADR-051 before this run) did not fire on labels.** Against the truth it fires once, for v2 in the week of 2026-10-12 (recall at flag 75.0 % against a 4-week mean of 87.2 %, 68 frauds). An earlier run on another client seeded the same way flagged a different week (2026-10-19) on labels. With 50–160 fraud labels a week, of which a large share are wrong, the rule can miss a real drop and report a false one. It stays as fixed; a reader of it needs this caveat, and a version that discounts friendly fraud would be a new decision.
+- The last week (2026-11-16) is partial: rows stop at the cut-off minus 21 days.
+- Simulated data with simulated label noise: no claim about real chargeback mixes.
+
 ## Model `v2`: `v1`'s features plus device features (M11)
 > **Status: implemented (M11).** Numbers from `scripts/train_model.py --model-version v2 --rules-version 1.1` (stored in `backend/models/lr-v2.json`, `metrics`) and `scripts/compare_device_policy.py`. A CI test retrains it and fails if the coefficients, the intercept or any stored metric differ.
 
@@ -154,10 +172,10 @@ Rule hits on the test set: AMOUNT_ZSCORE 248, NEW_MERCHANT 202, CATEGORY_SHIFT 1
 - **Calibration** was measured in M12 (above): the LR is under-confident at the top, and isotonic calibration improves the Brier score but not the decisions, so it is not used.
 - Amount features are per currency but thresholds assume 2-decimal currencies (no FX; out of MVP scope).
 - **The `v1`/`v2` artifacts were judged on a time split only.** M12 adds a customer-disjoint split (above); on this data it changes little.
-- **Labels are perfect and immediate.** Every incident payment is labelled by the generator at once. Real labels arrive weeks later through chargebacks and are incomplete; that is not modelled until M13.
+- **Training labels are perfect and immediate.** Every incident payment is labelled by the generator at once. M13 simulates delayed, incomplete and partly wrong labels for monitoring (below); the models were not trained on them.
 - **The features were designed alongside the fraud patterns** they detect, which also makes these metrics optimistic.
 - PR curves, cohorts and the threshold search are in the M12 section; thresholds 1.0 were set by hand, 1.1 by that search.
-- Retraining and the chargeback feedback loop were out of MVP scope; they are planned as M12 and M13 ([ROADMAP.md](ROADMAP.md)). A challenger model is adopted only under ADR-005 and runs in shadow first (ADR-048).
+- Retraining was out of MVP scope and is still not done: M13 brought delayed, noisy labels into the platform and measures the models on them, but no model has been trained on them ([ROADMAP.md](ROADMAP.md)). A challenger model is adopted only under ADR-005 and runs in shadow first (ADR-048).
 
 ## Reproduce
 ```bash

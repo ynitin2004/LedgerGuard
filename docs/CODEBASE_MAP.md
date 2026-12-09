@@ -25,7 +25,7 @@ LedgerGuard/
 │   │   └── worker/               worker entry + loops (publisher, consumers, janitor), rag.py (rag-ingest, retriever wiring)
 │   ├── packages/ledgerguard/src/ledgerguard/   the shared LIBRARY (all business logic)
 │   │   ├── domain/               pure rules about money, transactions, idempotency, outcome labels (M13)
-│   │   ├── risk/                 features, rules engine, ML scoring, policy, training sets cut at a time (M13) (pure)
+│   │   ├── risk/                 features, rules engine, ML scoring, policy, training sets cut at a time and weekly model metrics (M13) (pure)
 │   │   ├── events/               event schemas, retry/DLQ routing (pure)
 │   │   ├── investigation/        AI case evidence, prompt, output schema + validator (pure)
 │   │   ├── rag/                  corpus, chunkers, dense index + RRF, eval + faithfulness metrics, routing.py (soft routing by document kind, M8.1) (pure)
@@ -41,7 +41,8 @@ LedgerGuard/
 │   ├── scripts/                  admin tools: create client, seed data, train/register model, replay check,
 │   │                             ingest_corpus.py + eval_retrieval.py (M7), eval_rag.py + eval_faithfulness.py (M8),
 │   │                             bench_rag_service.py, bootstrap_intervals.py, sample_claims_for_review.py (M8.1), import_llm_ledger.py (carry the LLM ledger to a new machine),
-│   │                             seed_dashboard_users.py, demo_payments.py, show_case_trail.py (M9)
+│   │                             seed_dashboard_users.py, demo_payments.py, show_case_trail.py (M9),
+│   │                             simulate_outcomes.py + model_metrics.py (M13)
 │   └── tests/                    unit/, integration/ (real Postgres/Redis/Redpanda), concurrency/
 ├── infra/                        Dockerfiles + config: Postgres, OTel, Prometheus (+ alert rules),
 │                                 Grafana (+ dashboard), bench/scale.yml (API replicas)
