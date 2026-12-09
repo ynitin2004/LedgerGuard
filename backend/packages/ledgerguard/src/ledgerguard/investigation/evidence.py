@@ -77,7 +77,8 @@ class MerchantStats:
     customer_payments_30d: int
 
 
-# Other customers listed on a device_link item; the count is always the full number.
+# Other customers listed on a device_link item. The counts come from the device's newest
+# 500 earlier payments (DEVICE_EVIDENCE_ROWS), so a busier device is undercounted.
 MAX_LINKED_CUSTOMERS = 10
 
 

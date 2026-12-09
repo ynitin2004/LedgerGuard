@@ -119,7 +119,8 @@ class GetCase:
         return view
 
 
-# Bounds for the related-entities graph; truncated=true says when they were hit.
+# Bounds for the related-entities graph; truncated=true says when they were hit. The
+# payer's own edges are always kept, so each device stays explained.
 RELATED_MAX_DEVICES = 10
 RELATED_MAX_CUSTOMERS = 25
 

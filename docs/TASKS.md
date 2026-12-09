@@ -17,7 +17,7 @@ Status: ✅ done · 🟡 in progress / partially verified · ⬜ not started
 | 8.1 | — | Retrieval optimisation against targets fixed in advance (not in plan v2, ADR-044) | ✅ done; judge checked by hand (0.875 agreement, no false passes) |
 | 9 | 14–15 | Next.js analyst dashboard | ✅ done — Playwright flow recorded (3 passed); Vercel deferred |
 | 9.1 | — | Evidence hygiene and fixes (ADR-046, ADR-049, ADR-050) | 🟡 done except Supabase key rotation (user) and the clean final re-measure (needs host memory); tail regression cause found and fixed |
-| 11 | — | Fraud signals: device / IP / email / card identifiers, entity links (ADR-047) | ✅ (benchmark pending) |
+| 11 | — | Fraud signals: device / IP / email / card identifiers, entity links (ADR-047) | 🟡 (done except the benchmark) |
 | 12 | — | ML evaluation and governance: calibration, cohorts, challenger, shadow scoring (ADR-048) | ⬜ |
 | 13 | — | Outcomes feedback: disputes, chargebacks, delayed labels | ⬜ |
 | 14 | — | Analyst console v2 ([DESIGN.md](DESIGN.md)) | ⬜ |
@@ -237,7 +237,8 @@ Provisional targets: one shared-device scenario works end to end (payment → fe
 - [x] API: optional synthetic identifiers on `POST /v1/transactions` (`device_id`, `ip_address`, `email_sha256`, `card_fingerprint`); old clients keep working, their request hash and response unchanged (`test_payment_identifiers.py`, unit and integration)
 - [x] Migration 0012: four nullable identifier columns on `transactions`, CHECK on `email_sha256` (instant: the column is new and all NULL), partial covering device index built CONCURRENTLY; no new grant needed (table-level)
 - [x] Synthetic generator: `device_ring` scenario behind `SyntheticConfig(devices=True)` with household sharing as noise and 20% of customers without a device; the default output is unchanged, so `lr-v1` still reproduces (`test_device_features.py`)
-- [x] Shared-IP scenario: **not built** (it was conditional on the device scenario); IP, email and card columns stay stored and unused (ADR-047)
+- [ ] Shared-IP scenario: **not built in M11.** It was conditional on the device scenario landing, and M11 was closed on the user's request (2026-12-09) before it; IP, email and card columns stay stored and unused (ADR-047)
+- [ ] Dashboard (M14, frontend agent): `device_link` evidence renders under "Other" with `other_customers` as raw JSON; give it its own group, and use `/related` for the connection graph
 - [x] Features in the one shared function: 5 device features, one tenant-scoped indexed query on the hot path only when a device is sent (`test_device_signals.py`: plan uses the partial device index)
 - [x] Rules 1.1 (`SHARED_DEVICE >= 4`, `DEVICE_FAIL_BURST >= 5`) shipped as the default; thresholds stay 1.0
 - [x] `lr-v2` trained with and without the device family on the same split: PR-AUC 0.8658 against 0.6713, adopted under ADR-005 (MODEL_CARD.md); `register-model` activates it

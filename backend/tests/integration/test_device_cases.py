@@ -74,14 +74,15 @@ def test_a_ring_case_carries_device_evidence_and_a_tenant_scoped_graph(db: Datab
     async def scenario() -> None:
         a, b = await new_client(db, "ring-a"), await new_client(db, "ring-b")
         async with api_client(db, **SETTINGS) as http:
+            # Tenant B first: same device string, other customers, inside A's time window,
+            # so only the API-client filter keeps them out of A's evidence and graph.
+            for i in range(2):
+                await pay(http, b, f"cus_b{i}", f"b{i}", device_id=DEVICE)
             for i in range(3):
                 await pay(http, a, f"cus_r{i}", f"a{i}", device_id=DEVICE)
             # The payer also used a second device: two devices in the graph.
             await pay(http, a, "cus_r3", "a-own", device_id="dev_own_phone_3")
             ring = await pay(http, a, "cus_r3", "a3", device_id=DEVICE)
-            # Tenant B: same device string, other customers. Must never appear for A.
-            for i in range(2):
-                await pay(http, b, f"cus_b{i}", f"b{i}", device_id=DEVICE)
             assert ring["decision"] in {"review", "decline"}
             assert "SHARED_DEVICE" in ring["reason_codes"]
 
@@ -128,6 +129,20 @@ def test_a_ring_case_carries_device_evidence_and_a_tenant_scoped_graph(db: Datab
         assert ("customer:cus_r3", "device:dev_own_phone_3") in edges
         assert ("customer:cus_r0", f"device:{DEVICE}") in edges
         assert body["truncated"] is False
+
+        # Caps: with one customer per device allowed, the payer's own edges survive (they
+        # explain why each device is in the graph) and the result says it was cut.
+        engine = create_async_engine(db.app_url)
+        try:
+            factory = SqlAlchemyUnitOfWorkFactory(create_session_factory(engine))
+            async with factory() as uow:
+                capped = await uow.cases.related(UUID(ring["id"]), max_devices=10, max_customers=1)
+        finally:
+            await engine.dispose()
+        assert capped is not None
+        assert capped.truncated is True
+        payer_edges = {link.device_id for link in capped.links if link.customer_token == "cus_r3"}
+        assert payer_edges == {DEVICE, "dev_own_phone_3"}
 
         assert other_tenant.status_code == 404  # another tenant's case does not exist for it
         assert as_merchant.status_code == 401

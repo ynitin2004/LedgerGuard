@@ -786,10 +786,12 @@ class SqlCaseRepository:
             per_device: dict[str, int] = {}
             for r in rows:
                 assert r.device_id is not None  # noqa: S101 - filtered by IN
-                per_device[r.device_id] = per_device.get(r.device_id, 0) + 1
-                if per_device[r.device_id] > max_customers:
-                    truncated = True
-                    continue
+                # The payer's own edge is always kept: it is why the device is in the graph.
+                if r.customer_token != txn.customer_token:
+                    per_device[r.device_id] = per_device.get(r.device_id, 0) + 1
+                    if per_device[r.device_id] > max_customers:
+                        truncated = True
+                        continue
                 links.append(
                     RelatedLink(
                         r.device_id, r.customer_token, int(r.payments), int(r.failed), r.last_seen
