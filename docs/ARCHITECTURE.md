@@ -27,6 +27,7 @@ flowchart LR
   pg -->|outbox rows| pub[worker: outbox-publisher M3]
   pub --> rp[[Redpanda txn.events]]
   rp --> fu[worker: feature-updater M3] --> redis
+  rp --> ss[worker: shadow-scorer M12<br/>challenger scores, never decides] --> pg
   rp --> inv[worker: investigator M4] --> llm[(OpenAI LLM, budget-capped)]
   rp --> wh[worker: webhook-sender M5] --> ext[client webhooks]
   inv --> pg

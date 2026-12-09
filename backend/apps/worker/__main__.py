@@ -2,7 +2,7 @@
 
 Roles: ``janitor`` (M1); ``outbox-publisher``, ``feature-updater``, ``replay-dlq``,
 ``reconcile`` (M3); ``investigator``, ``investigate-once``, ``case``, ``llm-spend`` (M4);
-``webhook-sender`` (M5); ``rag-ingest`` (M8).
+``webhook-sender`` (M5); ``rag-ingest`` (M8); ``shadow-scorer`` (M12).
 
 Kafka roles need confluent-kafka, which only loads on Linux on the primary dev PC:
 run them with ``docker compose --profile workers up`` (ADR-022).
@@ -77,6 +77,29 @@ async def _feature_updater(settings: Settings, stop: asyncio.Event) -> None:
         await runner.run(stop)
     finally:
         await redis.aclose()
+        await engine.dispose()
+
+
+async def _shadow_scorer(settings: Settings, stop: asyncio.Event) -> None:
+    from apps.worker.events import ConsumerRunner
+    from ledgerguard.application.shadow import CachedShadowModel, ShadowScorer
+    from ledgerguard.infrastructure.kafka import KafkaPublisher, ensure_topics
+
+    ensure_topics(settings.kafka_bootstrap_servers)
+    engine = create_engine(settings)
+    try:
+        uow_factory = SqlAlchemyUnitOfWorkFactory(create_session_factory(engine))
+        handler = ShadowScorer(CachedShadowModel(uow_factory))
+        runner = ConsumerRunner(
+            handler.name,
+            handler,
+            uow_factory,
+            settings.kafka_bootstrap_servers,
+            KafkaPublisher(settings.kafka_bootstrap_servers, handler.name),
+        )
+        log.info("worker.started", role=handler.name)
+        await runner.run(stop)
+    finally:
         await engine.dispose()
 
 
@@ -163,6 +186,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     ingest.add_argument("--no-embed", action="store_true", help="lexical chunks only")
     roles.add_parser("outbox-publisher", help="publish the transactional outbox to Kafka")
     roles.add_parser("feature-updater", help="consume txn.events into Redis velocity windows")
+    roles.add_parser("shadow-scorer", help="score each decision with the shadow model (M12)")
     reconcile = roles.add_parser("reconcile", help="compare outbox, topic and inbox counts")
     reconcile.add_argument("--strict", action="store_true", help="exit 1 if not reconciled")
     replay = roles.add_parser("replay-dlq", help="send dead-lettered events back for retry")
@@ -194,6 +218,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     elif args.role == "feature-updater":
         configure_process_telemetry(settings, "ledgerguard-feature-updater")
         asyncio.run(_until_signalled(lambda stop: _feature_updater(settings, stop)))
+    elif args.role == "shadow-scorer":
+        configure_process_telemetry(settings, "ledgerguard-shadow-scorer")
+        asyncio.run(_until_signalled(lambda stop: _shadow_scorer(settings, stop)))
     elif args.role == "replay-dlq":
         asyncio.run(_replay(settings, None if args.all else args.event_id))
     elif args.role == "webhook-redeliver":

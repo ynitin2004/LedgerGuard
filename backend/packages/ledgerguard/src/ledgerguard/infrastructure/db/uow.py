@@ -21,6 +21,7 @@ from ledgerguard.infrastructure.db.repositories import (
     SqlOutboxRepository,
     SqlOverviewRepository,
     SqlRiskDecisionRepository,
+    SqlShadowScoreRepository,
     SqlTransactionRepository,
     SqlWebhookRepository,
 )
@@ -38,6 +39,7 @@ class SqlAlchemyUnitOfWork:
         self.audit = SqlAuditRepository(self._session)
         self.risk_decisions = SqlRiskDecisionRepository(self._session)
         self.models = SqlModelRegistryRepository(self._session)
+        self.shadow_scores = SqlShadowScoreRepository(self._session)
         self.outbox = SqlOutboxRepository(self._session)
         self.inbox = SqlInboxRepository(self._session)
         self.cases = SqlCaseRepository(self._session)

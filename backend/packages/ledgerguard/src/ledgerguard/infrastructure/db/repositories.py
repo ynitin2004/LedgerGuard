@@ -58,6 +58,7 @@ from ledgerguard.infrastructure.db.models import (
     ModelRegistryRow,
     OutboxEventRow,
     RiskDecisionRow,
+    ShadowScoreRow,
     TransactionRow,
     WebhookDeliveryRow,
     WebhookEndpointRow,
@@ -337,6 +338,12 @@ class SqlRiskDecisionRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    async def feature_snapshot(self, risk_decision_id: UUID) -> dict[str, Any] | None:
+        snapshot: dict[str, Any] | None = await self._session.scalar(
+            select(RiskDecisionRow.feature_snapshot).where(RiskDecisionRow.id == risk_decision_id)
+        )
+        return snapshot
+
     async def add(self, record: RiskDecisionRecord) -> None:
         o = record.outcome
         await self._session.execute(
@@ -414,6 +421,24 @@ class SqlRiskDecisionRepository:
         assert new_id is not None  # noqa: S101 - INSERT ... RETURNING
         decision_id: UUID = new_id
         return decision_id
+
+
+class SqlShadowScoreRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, risk_decision_id: UUID, model_version: str, score: float) -> bool:
+        inserted = await self._session.scalar(
+            pg_insert(ShadowScoreRow)
+            .values(
+                risk_decision_id=risk_decision_id,
+                model_version=model_version,
+                score=Decimal(str(score)),
+            )
+            .on_conflict_do_nothing()
+            .returning(ShadowScoreRow.risk_decision_id)
+        )
+        return inserted is not None
 
 
 class SqlModelRegistryRepository:

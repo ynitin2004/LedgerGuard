@@ -310,6 +310,21 @@ services:
       redpanda:
         condition: service_healthy
 
+  shadow-scorer:
+    # M12 (ADR-048): scores each decision with the shadow model; never decides.
+    profiles: ["workers", "bench"]
+    image: ledgerguard-app:local
+    command: ["/opt/venv/bin/python", "-m", "apps.worker", "shadow-scorer"]
+    environment: *app-env
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+
   investigator:
     profiles: ["workers", "bench"]
     image: ledgerguard-app:local

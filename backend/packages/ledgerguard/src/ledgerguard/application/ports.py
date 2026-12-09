@@ -152,10 +152,20 @@ class RiskDecisionRepository(Protocol):
 
     async def transaction_ids(self, limit: int | None) -> list[UUID]: ...
 
+    async def feature_snapshot(self, risk_decision_id: UUID) -> dict[str, Any] | None:
+        """The stored features of one decision (shadow scoring, M12)."""
+        ...
+
     async def add_override(
         self, original: StoredRiskDecision, decision: str, actor_id: str
     ) -> UUID:
         """New decision row copying the original's versions and snapshot (never an update)."""
+        ...
+
+
+class ShadowScoreRepository(Protocol):
+    async def add(self, risk_decision_id: UUID, model_version: str, score: float) -> bool:
+        """Append a shadow score; False if this decision already has one from this model."""
         ...
 
 
@@ -720,6 +730,9 @@ class UnitOfWork(Protocol):
 
     @property
     def models(self) -> ModelRegistryRepository: ...
+
+    @property
+    def shadow_scores(self) -> ShadowScoreRepository: ...
 
     @property
     def outbox(self) -> OutboxRepository: ...
