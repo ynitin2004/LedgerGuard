@@ -50,7 +50,7 @@ Test counts on this page and in TASKS.md are the counts on the dates shown (210 
 - `backend/tests/concurrency/test_idempotency_race.py`: 50 concurrent identical requests → 50×201 with identical bodies, 49 `Idempotent-Replayed`, 1 transaction row, 1 audit event; 20 concurrent different bodies on one key → 1×201 + 19×409, 1 row.
 - `backend/tests/integration/test_db_readiness.py` now round-trips `0002` too (downgrade to base, upgrade head).
 
-## M12 test inventory (in progress)
+## M12 test inventory (done)
 - `backend/tests/unit/test_model_evaluation.py` (Linux/CI and the ML container): device rings and customers never straddle the customer-disjoint split; the threshold search's vectorised policy gives exactly `Policy.decide`'s decision on every row, at thresholds 1.0, 1.1 and an extreme pair.
 - `backend/tests/unit/test_risk_engine.py`: `policy/v1.1.yaml` pinned by SHA-256, and its thresholds are exactly the ones the evaluation's ship rule chose (`thresholds.decision` in `m12-model-eval.json`, raw scores, `ship` true).
 - `backend/tests/integration/test_model_registry.py`: the shadow model loads as a tree; activating it raises (repository) and is a 409 on the admin endpoint, with nothing audited; the serving/replay `get` refuses a tree; an unknown version (activate, shadow) and shadowing the active model raise and keep the current shadow; at most one shadow and never active and shadow at once (index, CHECK); activating a shadow LR ends its shadowing and `previously_active` follows activation order (on its own database); the app role cannot UPDATE, DELETE or TRUNCATE shadow scores.
