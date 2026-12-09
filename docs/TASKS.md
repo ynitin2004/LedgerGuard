@@ -16,9 +16,9 @@ Status: ✅ done · 🟡 in progress / partially verified · ⬜ not started
 | 8 | 12–13 | Chunkers, embeddings, pgvector (if justified), hybrid + rerank, evals CI | ✅ done — 251 tests, faithfulness measured, CI green (ci run 47302777654, evals run 47302777577) |
 | 8.1 | — | Retrieval optimisation against targets fixed in advance (not in plan v2, ADR-044) | ✅ done; judge checked by hand (0.875 agreement, no false passes) |
 | 9 | 14–15 | Next.js analyst dashboard | ✅ done — Playwright flow recorded (3 passed); Vercel deferred |
-| 9.1 | — | Evidence hygiene and fixes (ADR-046, ADR-049, ADR-050) | 🟡 done except Supabase key rotation (user) and the clean final re-measure (needs host memory); tail regression cause found and fixed |
-| 11 | — | Fraud signals: device / IP / email / card identifiers, entity links (ADR-047) | 🟡 (done except the benchmark) |
-| 12 | — | ML evaluation and governance: calibration, cohorts, challenger, shadow scoring (ADR-048) | 🟡 |
+| 9.1 | — | Evidence hygiene and fixes (ADR-046, ADR-049, ADR-050) | 🟡 done except Supabase key rotation (user); clean re-measure done 2026-12-09 (5 of 5 isolated) |
+| 11 | — | Fraud signals: device / IP / email / card identifiers, entity links (ADR-047) | ✅ done — benchmark 2026-12-09 (4 of 5 with device IDs); shared-IP scenario not built |
+| 12 | — | ML evaluation and governance: calibration, cohorts, challenger, shadow scoring (ADR-048) | ✅ done — LightGBM in shadow (live PR-AUC 0.8963 vs 0.6388), hot activation, benchmarks recorded |
 | 13 | — | Outcomes feedback: disputes, chargebacks, delayed labels | ⬜ |
 | 14 | — | Analyst console v2 ([DESIGN.md](DESIGN.md)) | ⬜ |
 | 15 | — | Reliability: contract tests, webhook delivery log and redelivery endpoint, drills | ⬜ |
@@ -248,7 +248,7 @@ Provisional targets: one shared-device scenario works end to end (payment → fe
 - [x] `verify-decisions` on the stack: 1,109,912 decisions, 0 mismatches, 180 of them made by the API with `rules@1.1+model@v2` (MODEL_CARD.md, Versioning)
 - [x] Benchmarks (2026-12-09, BENCHMARK.md): hot path at 200 RPS with device IDs (`LOAD_DEVICES`) **4 of 5 runs met** (p99 66.6–124.3 ms; the miss overlapped an auto-ANALYZE), device query p50 0.8–0.9 ms; related graph (`load/related.js`) at 200 requests/s p99 8.7–12.0 ms
 
-## M12 — ML evaluation and governance (in progress, ADR-048; design agreed 2026-12-09: review capacity 2%, LightGBM in the ML container only, shadow scoring in a worker, hot activation and rollback)
+## M12 — ML evaluation and governance (done 2026-12-09, ADR-048; design agreed 2026-12-09: review capacity 2%, LightGBM in the ML container only, shadow scoring in a worker, hot activation and rollback)
 Provisional targets: every number below is produced by a repository script and recorded in MODEL_CARD.md; a challenger is adopted only under ADR-005 (PR-AUC gain ≥ 0.05) and otherwise the result is recorded as "not adopted"; shadow scoring changes no decision (test).
 
 - [x] Evaluation protocol fixed in ADR-048 before any challenger ran; `scripts/evaluate_models.py` (`make`/`dev.ps1 evaluate-models`), deterministic (two runs byte-identical)
