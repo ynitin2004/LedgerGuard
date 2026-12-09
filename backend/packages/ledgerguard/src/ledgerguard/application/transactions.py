@@ -34,6 +34,7 @@ from ledgerguard.observability.metrics import decisions_total, redis_fallback_to
 from ledgerguard.risk.engine import RiskOutcome
 from ledgerguard.risk.features import (
     VELOCITY_1H,
+    DeviceHistoryItem,
     FeatureSnapshot,
     PaymentAttempt,
     VelocityCounts,
@@ -46,6 +47,8 @@ log = get_logger(__name__)
 # Upper bound on history rows read per evaluation (30-day window). Keeps the hot path
 # bounded for extreme customers; features are computed over at most this many rows.
 HISTORY_LIMIT = 1000
+# Enough to count a ring's customers; a device past this in 30 days is capped, not slow.
+DEVICE_HISTORY_LIMIT = 500
 
 
 class IdempotencyKeyReusedError(Exception):
@@ -197,13 +200,29 @@ class CreateTransaction:
                     now=claim.now,
                     limit=HISTORY_LIMIT,
                 )
+            device_history: list[DeviceHistoryItem] = []
+            if new.device_id is not None:
+                with stage("device_history"):
+                    device_history = await uow.transactions.device_history(
+                        client_id=client.id,
+                        device_id=new.device_id,
+                        now=claim.now,
+                        limit=DEVICE_HISTORY_LIMIT,
+                    )
             with stage("velocity"):
                 velocity = await self._velocity_counts(client.id, new.customer_token, history)
             with stage("evaluate"):
                 attempt = PaymentAttempt(
-                    new.amount_minor, new.currency, new.merchant_id, new.merchant_category
+                    new.amount_minor,
+                    new.currency,
+                    new.merchant_id,
+                    new.merchant_category,
+                    customer_token=new.customer_token,
+                    device_id=new.device_id,
                 )
-                features = compute_features(attempt, history.items, history.now, velocity)
+                features = compute_features(
+                    attempt, history.items, history.now, velocity, device_history
+                )
                 outcome = engine.evaluate(features)
 
             with stage("persist"):

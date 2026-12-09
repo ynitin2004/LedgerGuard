@@ -32,7 +32,7 @@ git clone <repo> ledgerguard; cd ledgerguard
 uv sync --directory backend
 ./scripts/dev.ps1 up        # starts the stack; copies .env.example -> .env if missing
 ./scripts/dev.ps1 migrate
-./scripts/dev.ps1 register-model   # activates the risk model (backend/models/lr-v1.json)
+./scripts/dev.ps1 register-model   # activates the risk model (backend/models/lr-v2.json, M11)
 ./scripts/dev.ps1 test
 ./scripts/dev.ps1 api       # http://127.0.0.1:8000/docs
 ./scripts/dev.ps1 api-client -Name demo   # prints an API key once

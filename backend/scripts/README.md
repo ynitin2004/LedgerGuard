@@ -3,7 +3,7 @@
 Admin tools, run from `backend/` (or via `./scripts/dev.ps1` / `make` targets at the repo root). The Windows task runner itself is `scripts/dev.ps1` at the repo root.
 
 - `create_api_client.py`: create an API client and print its key once (owner connection, M1).
-- `train_model.py`: train the LR model on synthetic data and write `models/lr-v1.json` (M2; needs numpy).
+- `train_model.py`: train the LR model on synthetic data and write `models/lr-v1.json` (M2; needs numpy). `--model-version v2 --rules-version 1.1` writes `models/lr-v2.json` with the with/without-device comparison (M11).
 - `register_model.py`: register a model artifact in `model_registry`, optionally activating it (M2).
 - `seed_history.py`: new client + 30 days of synthetic history, for demos and load tests (M2).
 - `verify_decisions.py`: replay every stored decision and fail on any mismatch (M2).

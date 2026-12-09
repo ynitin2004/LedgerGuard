@@ -469,6 +469,11 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 - **Scope of M11.** All four identifiers are accepted and stored; only `device_id` feeds features in the first scenario (shared device). A shared-IP scenario follows only if the first lands cleanly.
 - **Risk assets.** New features go into the one shared feature function; a new rules version (`v1.1`) uses them; a model trained with them (`lr-v2`) is adopted only under ADR-005. Released assets stay unchanged, and earlier decisions replay with their own versions.
 
+**Implemented (M11, 2026-12-09).**
+- **Features:** `has_device`, `device_customers_30d` (distinct customers on the device in 30 days, the payer included), `customer_devices_30d`, `device_new_for_customer`, `device_failed_24h` (failures on the device in 24 hours, any customer). All 0 without a `device_id`. The hot path reads them with one extra query (`device_history`, tenant first, capped at 500 rows), only when the payment carries a device.
+- **Rules 1.1** = 1.0 + `SHARED_DEVICE` (`device_customers_30d >= 4`, soft 0.25) + `DEVICE_FAIL_BURST` (`device_failed_24h >= 5`, soft 0.20). The design said `>= 3`; on the synthetic data a household of 3 already reaches 3 on about 4% of legitimate payments, so `>= 3` would send them all to review. Without a device, 1.1 decides exactly like 1.0 (test).
+- **`lr-v2` adopted:** PR-AUC 0.8658 against 0.6713 for the same features without the device family, same rows and split (MODEL_CARD.md, with the caveats there). Gradient boosting passed plan §7's margin on this data (0.9577); not adopted because serving is JSON logistic regression; open for M12 (ADR-048).
+
 **Consequences.** One system of record, one tenant-isolation mechanism, one migration history (ADR-004). Deep traversals (beyond two or three hops) will be slow or unavailable; the console's graph is limited to the depth the queries support.
 
 ## ADR-048 Challenger models: offline and shadow only until ADR-005 is met

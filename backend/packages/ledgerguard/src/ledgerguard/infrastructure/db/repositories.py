@@ -67,7 +67,7 @@ from ledgerguard.rag.chunking import Chunk
 from ledgerguard.rag.corpus import SourceDocument
 from ledgerguard.rag.search import ChunkHit, IndexedChunk, SearchHit, SearchMode
 from ledgerguard.risk.engine import RiskOutcome
-from ledgerguard.risk.features import HISTORY_WINDOW, HistoryItem
+from ledgerguard.risk.features import HISTORY_WINDOW, DeviceHistoryItem, HistoryItem
 from ledgerguard.risk.model import LogisticModel
 
 
@@ -187,6 +187,7 @@ class SqlTransactionRepository:
                 t.merchant_id,
                 t.merchant_category,
                 t.status,
+                t.device_id,
             )
             .where(
                 t.client_id == client_id,
@@ -206,11 +207,31 @@ class SqlTransactionRepository:
                 merchant_category=r.merchant_category,
                 status=r.status,
                 transaction_id=str(r.id),
+                device_id=r.device_id,
             )
             for r in rows
         ]
         items.reverse()  # chronological
         return CustomerHistory(now=now, items=items)
+
+    async def device_history(
+        self, *, client_id: UUID, device_id: str, now: datetime, limit: int
+    ) -> list[DeviceHistoryItem]:
+        # Index-only scan of ix_transactions_client_device_created_at (M11); the tenant
+        # filter comes first, so one tenant's device never links to another's.
+        t = TransactionRow
+        rows = await self._session.execute(
+            select(t.created_at, t.customer_token, t.status)
+            .where(
+                t.client_id == client_id,
+                t.device_id == device_id,
+                t.created_at > now - HISTORY_WINDOW,
+                t.created_at <= now,
+            )
+            .order_by(t.created_at.desc())
+            .limit(limit)
+        )
+        return [DeviceHistoryItem(r.created_at, r.customer_token, r.status) for r in rows]
 
     async def get_for_client(self, transaction_id: UUID, client_id: UUID) -> Transaction | None:
         row = await self._session.scalar(

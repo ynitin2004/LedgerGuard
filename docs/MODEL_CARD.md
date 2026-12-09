@@ -1,4 +1,29 @@
-# Model Card: LedgerGuard risk model `v1`
+# Model Card: LedgerGuard risk models `v1` and `v2`
+
+> **`v2` (M11, ADR-047) is the active model**; `v1` stays registered so earlier decisions replay with their own versions. The `v2` section comes first; everything from **Intended use** on describes `v1` and still applies to `v2` unless the `v2` section says otherwise.
+
+## Model `v2`: `v1`'s features plus device features (M11)
+> **Status: implemented (M11).** Numbers from `scripts/train_model.py --model-version v2 --rules-version 1.1` (stored in `backend/models/lr-v2.json`, `metrics`) and `scripts/compare_device_policy.py`. The same CI test retrains it and fails on any difference.
+
+- **Data:** `SyntheticConfig(seed=7, devices=True)`: the `v1` data unchanged, plus a `device_id` on payments from 80% of customers (the other 20% never send one, as an old client would), households of 2–3 customers sharing a device (legitimate noise), and 30 `device_ring` incidents: one device, 5–15 never-seen customer tokens within hours, mostly risky merchants, 40% failures. 94,959 payments, 1.11% fraud. Train 65,638 rows (0.876% fraud), test 29,321 rows (1.63% fraud), same 21/9-day time split.
+- **Features:** the 8 `v1` features plus `has_device`, `device_customers_30d`, `customer_devices_30d`, `device_new_for_customer`, `device_failed_24h`, from the same `compute_features` (all 0 when a payment has no device).
+- **Adoption (ADR-005), same rows and split:** PR-AUC **0.8658** with the device features against **0.6713** without: gain **0.1945** ≥ 0.05, adopted. ROC-AUC 0.9826. Parity with scikit-learn: 6.1e-16. sha256 `c9abb4d8…ec33`.
+- **By slice (PR-AUC without → with):** device rings 0.6111 → 0.8853; card testing 0.5571 → 0.7714; account takeover 0.0511 → 0.1350; fail-then-success 0.2720 → 0.4155; payments **without** a device 0.5535 → 0.5077 (21 fraud rows: within noise, but not a gain).
+- **Full policy, old (`rules@1.0+model@v1`) against new (`rules@1.1+model@v2`), thresholds 1.0, test rows:**
+
+| Slice | Fraud caught (review or decline), old → new | Fraud declined | Legitimate flagged |
+|---|---|---|---|
+| All (478 fraud, 28,843 legitimate) | 134 → **351** | 86 → 278 | 507 → 500 |
+| With a device (457 / 22,374) | 121 → 340 | 77 → 270 | 415 → 409 |
+| Without a device (21 / 6,469) | 13 → 11 | 9 → 8 | 92 → 91 |
+
+  Rule hits (new policy): SHARED_DEVICE 194, DEVICE_FAIL_BURST 105, the `v1` rules as before.
+- **Caveats, read these first.**
+  - The gain is largely **by construction**: the ring generator and the device features were designed together. The account-takeover and card-testing gains come from the generator giving each fraudster a device the customer never used, which `device_new_for_customer` sees. Real fraud shares devices less tidily.
+  - `has_device` has a coefficient of −1.85: on this data a payment *without* a device is scored a little riskier. On the no-device slice that changed no legitimate outcome (92 → 91 flagged) and caught 2 fewer of 21 frauds. This is a training-data artefact (the share of customers without a device is a generator parameter), to be revisited in M12.
+  - **Gradient boosting** reaches PR-AUC 0.9577 on this data, 0.09 above `v2`, which passes plan §7's 0.05 bar. It is not adopted in M11: the API scores JSON logistic regression in pure Python (ADR-020/021). It is an open item for the M12 challenger (ADR-048), not decided here.
+
+## Model `v1` (M2)
 
 > **Status: implemented (M2).** Every number below is copied from the output of `backend/scripts/train_model.py`, which also stores it in `backend/models/lr-v1.json` (`metrics`). A CI test retrains the model and fails if the coefficients or these metrics differ from the committed artifact (`backend/tests/unit/test_model_training.py`).
 
@@ -56,7 +81,8 @@ Rule hits on the test set: AMOUNT_ZSCORE 248, NEW_MERCHANT 202, CATEGORY_SHIFT 1
 ```bash
 make train                    # Linux/macOS/CI (needs numpy)
 ./scripts/dev.ps1 train       # Windows: runs in a Linux container (numpy is blocked on the dev PC, ADR-021)
-make register-model           # register backend/models/lr-v1.json and activate it
+make register-model           # register backend/models/lr-v2.json and activate it (M11)
+uv run --directory backend python scripts/compare_device_policy.py   # the v1/v2 policy table above
 ```
 Training is deterministic: the same seed and locked dependency versions give the same coefficients and metrics. Only `training.trained_at` changes. A changed artifact must ship as a new version (`v2`): versions are immutable in the registry.
 

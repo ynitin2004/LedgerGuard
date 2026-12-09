@@ -58,3 +58,22 @@ def test_retraining_reproduces_the_committed_artifact() -> None:
     assert fresh["metrics"]["model"] == committed["metrics"]["model"]
     assert fresh["metrics"]["policy"] == committed["metrics"]["policy"]
     assert fresh["metrics"]["parity_max_abs_diff"] < 1e-12
+
+
+def test_retraining_reproduces_lr_v2_and_its_comparison() -> None:
+    # M11: lr-v2 = lr-v1's features + the device family, on device-enabled synthetic
+    # data; adopted only because the paired comparison clears ADR-005's 0.05 margin.
+    committed = json.loads((ROOT / "models" / "lr-v2.json").read_text(encoding="utf-8"))
+    fresh = _train_module().train(
+        seed=committed["training"]["seed"],
+        rules_version="1.1",
+        policy_version="1.0",
+        model_version="v2",
+    )
+    assert fresh["features"] == committed["features"]
+    for key in ("means", "scales", "coefficients"):
+        for a, b in zip(fresh[key], committed[key], strict=True):
+            assert math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-9), key
+    for key in ("model", "policy", "comparison"):
+        assert fresh["metrics"][key] == committed["metrics"][key], key
+    assert committed["metrics"]["comparison"]["device_features_adopted"] is True

@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     # Risk assets (M2): rules/v<rules_version>.yaml and policy/v<policy_version>.yaml under
     # risk_assets_dir; the model is the active row in model_registry.
     risk_assets_dir: Path = Path(".")
-    rules_version: str = "1.0"
+    rules_version: str = "1.1"  # M11: 1.0 plus the device rules (ADR-047)
     policy_version: str = "1.0"
 
     # Hot-path Redis (velocity windows, rate limit): tight timeout, no retries; any

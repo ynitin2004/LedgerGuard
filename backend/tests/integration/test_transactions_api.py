@@ -67,7 +67,7 @@ def test_create_then_get(db: Database) -> None:
             assert created["currency"] == "USD"  # normalised
             assert created["amount_minor"] == 1250
             assert created["decision"] == "approve"  # first payment, ordinary amount
-            assert created["policy_version"] == "rules@1.0+model@v1+thresholds@1.0"
+            assert created["policy_version"] == "rules@1.1+model@v1+thresholds@1.0"
             assert created["reason_codes"] == []
 
             fetched = await http.get(

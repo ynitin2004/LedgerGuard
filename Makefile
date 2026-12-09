@@ -46,8 +46,8 @@ api-client: env  ## Create an API client: make api-client NAME=demo
 train:  ## Train the risk model on synthetic data -> models/lr-v1.json (needs numpy)
 	uv run --directory backend python scripts/train_model.py
 
-register-model: env  ## Register models/lr-v1.json and make it active (schema owner)
-	uv run --directory backend python scripts/register_model.py models/lr-v1.json --activate
+register-model: env  ## Register models/lr-v2.json (M11) and make it active (schema owner)
+	uv run --directory backend python scripts/register_model.py models/lr-v2.json --activate
 
 seed: env  ## Seed 30 days of synthetic history for a new client: make seed NAME=demo
 	uv run --directory backend python scripts/seed_history.py --name $(or $(NAME),demo)

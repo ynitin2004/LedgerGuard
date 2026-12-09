@@ -1,0 +1,180 @@
+{
+  "algo": "logistic_regression",
+  "coefficients": [
+    0.5695840517588612,
+    0.6105763671356869,
+    0.060303308516820836,
+    -0.25061814072486316,
+    -0.5524507266399685,
+    -0.27887345664226526,
+    -2.3552525397210125,
+    0.20847554850557048,
+    -1.84926913467456,
+    1.0465296985153534,
+    1.255060014870066,
+    0.1923890534077418,
+    0.5795770442946628
+  ],
+  "features": [
+    "log_amount",
+    "velocity_5m",
+    "velocity_1h",
+    "history_count_30d",
+    "amount_zscore",
+    "is_new_merchant",
+    "category_share_30d",
+    "failed_24h",
+    "has_device",
+    "device_customers_30d",
+    "customer_devices_30d",
+    "device_new_for_customer",
+    "device_failed_24h"
+  ],
+  "intercept": -8.581705555857454,
+  "means": [
+    8.201707726088575,
+    0.214890764496176,
+    0.37236052286785093,
+    21.481001858679424,
+    0.018158472744446878,
+    0.312425728998446,
+    0.40084475078460957,
+    0.07360065815533685,
+    0.776745178098053,
+    0.8953045491940644,
+    0.9930680398549621,
+    0.006779609372619519,
+    0.07337213199670922
+  ],
+  "metrics": {
+    "comparison": {
+      "device_features_adopted": true,
+      "gain": 0.1945,
+      "margin": 0.05,
+      "pr_auc_by_slice": {
+        "account_takeover_vs_legit": {
+          "fraud_rows": 40,
+          "with": 0.135,
+          "without": 0.0511
+        },
+        "card_testing_vs_legit": {
+          "fraud_rows": 129,
+          "with": 0.7714,
+          "without": 0.5571
+        },
+        "device_ring_vs_legit": {
+          "fraud_rows": 269,
+          "with": 0.8853,
+          "without": 0.6111
+        },
+        "device_rows": {
+          "fraud_rows": 457,
+          "with": 0.8805,
+          "without": 0.6852
+        },
+        "fail_then_success_vs_legit": {
+          "fraud_rows": 40,
+          "with": 0.4155,
+          "without": 0.272
+        },
+        "no_device_rows": {
+          "fraud_rows": 21,
+          "with": 0.5077,
+          "without": 0.5535
+        }
+      },
+      "pr_auc_with_device_features": 0.8658,
+      "pr_auc_without_device_features": 0.6713
+    },
+    "dataset": "synthetic",
+    "gradient_boosting_adopted": true,
+    "gradient_boosting_pr_auc": 0.9577,
+    "model": {
+      "at_0_5": {
+        "flagged": 288,
+        "fpr": 0.00028,
+        "precision": 0.9722,
+        "recall": 0.5858
+      },
+      "pr_auc": 0.8658,
+      "roc_auc": 0.9826
+    },
+    "parity_max_abs_diff": 6.106226635438361e-16,
+    "policy": {
+      "decisions": {
+        "approve": 28470,
+        "decline": 311,
+        "review": 540
+      },
+      "decline": {
+        "flagged": 311,
+        "fpr": 0.00114,
+        "precision": 0.8939,
+        "recall": 0.5816
+      },
+      "review_or_decline": {
+        "flagged": 851,
+        "fpr": 0.01734,
+        "precision": 0.4125,
+        "recall": 0.7343
+      },
+      "rule_hits": {
+        "AMOUNT_ZSCORE": 248,
+        "CATEGORY_SHIFT": 101,
+        "DEVICE_FAIL_BURST": 105,
+        "NEW_MERCHANT": 202,
+        "REPEAT_FAIL_24H": 87,
+        "SHARED_DEVICE": 194,
+        "VELOCITY_1H": 30,
+        "VELOCITY_5M": 82
+      },
+      "version": "rules@1.1+model@v2+thresholds@1.0"
+    },
+    "test_fraud_by_pattern": {
+      "account_takeover": 40,
+      "card_testing": 129,
+      "device_ring": 269,
+      "fail_then_success": 40
+    },
+    "test_fraud_rate": 0.0163,
+    "test_rows": 29321,
+    "test_window_days": 9,
+    "train_fraud_rate": 0.00876,
+    "train_rows": 65638
+  },
+  "scales": [
+    0.7954214088835441,
+    0.6123688999982153,
+    0.9083520200071242,
+    15.702551517364832,
+    1.1272956483765988,
+    0.4634823544196963,
+    0.2469049054701567,
+    0.3262263710240009,
+    0.41642779253947376,
+    0.7531941677763102,
+    0.6657222019171574,
+    0.08205879763530437,
+    0.42318181138898736
+  ],
+  "training": {
+    "estimator": "StandardScaler + LogisticRegression(C=1.0, lbfgs, max_iter=2000)",
+    "numpy": "2.5.5",
+    "python": "3.12.10",
+    "scikit_learn": "1.9.1",
+    "seed": 7,
+    "split": "time-based; test = last 9 days",
+    "synthetic_config": {
+      "customers": 2000,
+      "days": 30,
+      "device_rings": 30,
+      "device_share": 0.8,
+      "devices": true,
+      "end": "2026-01-31T00:00:00+00:00",
+      "household_share": 0.05,
+      "merchants": 400
+    },
+    "trained_at": "2026-12-09T05:12:45+00:00"
+  },
+  "version": "v2"
+}

@@ -1,7 +1,8 @@
 """Turn a chronological transaction stream into (features, label) rows.
 
 Each row's features come from ``compute_features`` with only the customer's strictly
-earlier transactions as history, and velocity from ``velocity_from_history``: exactly
+earlier transactions as history, the device's strictly earlier transactions (any
+customer) as device history, and velocity from ``velocity_from_history``: exactly
 what the hot path computes, so training and serving see the same feature definitions.
 """
 
@@ -13,6 +14,7 @@ from datetime import datetime
 
 from ledgerguard.risk.features import (
     HISTORY_WINDOW,
+    DeviceHistoryItem,
     FeatureSnapshot,
     HistoryItem,
     PaymentAttempt,
@@ -28,10 +30,12 @@ class LabelledRow:
     is_fraud: bool
     created_at: datetime
     customer_token: str
+    pattern: str | None = None
 
 
 def build_rows(txns: Iterable[SyntheticTxn]) -> list[LabelledRow]:
     histories: dict[str, list[HistoryItem]] = {}
+    device_histories: dict[str, list[DeviceHistoryItem]] = {}
     rows: list[LabelledRow] = []
     for t in sorted(txns, key=lambda x: x.created_at):
         history = histories.setdefault(t.customer_token, [])
@@ -39,11 +43,24 @@ def build_rows(txns: Iterable[SyntheticTxn]) -> list[LabelledRow]:
         while history and history[0].created_at <= t.created_at - HISTORY_WINDOW:
             history.pop(0)
         prior = [h for h in history if h.created_at < t.created_at]
-        attempt = PaymentAttempt(t.amount_minor, t.currency, t.merchant_id, t.merchant_category)
-        features = compute_features(
-            attempt, prior, t.created_at, velocity_from_history(prior, t.created_at)
+        device_prior: list[DeviceHistoryItem] = []
+        if t.device_id is not None:
+            on_device = device_histories.setdefault(t.device_id, [])
+            while on_device and on_device[0].created_at <= t.created_at - HISTORY_WINDOW:
+                on_device.pop(0)
+            device_prior = [d for d in on_device if d.created_at < t.created_at]
+        attempt = PaymentAttempt(
+            t.amount_minor,
+            t.currency,
+            t.merchant_id,
+            t.merchant_category,
+            customer_token=t.customer_token,
+            device_id=t.device_id,
         )
-        rows.append(LabelledRow(features, t.is_fraud, t.created_at, t.customer_token))
+        features = compute_features(
+            attempt, prior, t.created_at, velocity_from_history(prior, t.created_at), device_prior
+        )
+        rows.append(LabelledRow(features, t.is_fraud, t.created_at, t.customer_token, t.pattern))
         history.append(
             HistoryItem(
                 t.created_at,
@@ -52,6 +69,11 @@ def build_rows(txns: Iterable[SyntheticTxn]) -> list[LabelledRow]:
                 t.merchant_id,
                 t.merchant_category,
                 t.status,
+                device_id=t.device_id,
             )
         )
+        if t.device_id is not None:
+            device_histories[t.device_id].append(
+                DeviceHistoryItem(t.created_at, t.customer_token, t.status)
+            )
     return rows

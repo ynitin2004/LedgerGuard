@@ -6,6 +6,11 @@
 Deterministic: the same seed and locked dependency versions give the same artifact.
 Writes ``models/lr-v1.json`` (coefficients + held-out metrics) and prints the metrics
 that docs/MODEL_CARD.md quotes. Nothing here runs in the API.
+
+``--model-version v2`` (M11, ADR-047) trains on the device-enabled synthetic data and
+compares, on the same rows and split, the v1 feature set with and without the device
+features. ``device_features_adopted`` is true only if PR-AUC improves by >= 0.05
+(ADR-005); otherwise lr-v2 is not registered.
 """
 
 from __future__ import annotations
@@ -43,12 +48,23 @@ MODEL_FEATURES = (
     "category_share_30d",
     "failed_24h",
 )
+DEVICE_FEATURES = (
+    "has_device",
+    "device_customers_30d",
+    "customer_devices_30d",
+    "device_new_for_customer",
+    "device_failed_24h",
+)
+FEATURE_SETS = {"v1": MODEL_FEATURES, "v2": MODEL_FEATURES + DEVICE_FEATURES}
 TEST_DAYS = 9  # time-based split: the last 9 days are held out
 GB_ADOPTION_MARGIN = 0.05  # plan s.7: gradient boosting only if PR-AUC improves by >= 0.05
+FEATURE_ADOPTION_MARGIN = 0.05  # ADR-005: a new feature family only if PR-AUC gains >= 0.05
 
 
-def _matrix(rows: list[LabelledRow]) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-    x = np.array([[r.features[f] for f in MODEL_FEATURES] for r in rows], dtype=np.float64)
+def _matrix(
+    rows: list[LabelledRow], features: tuple[str, ...] = MODEL_FEATURES
+) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+    x = np.array([[r.features[f] for f in features] for r in rows], dtype=np.float64)
     y = np.array([1 if r.is_fraud else 0 for r in rows], dtype=np.int64)
     return x, y
 
@@ -66,14 +82,49 @@ def _rates(pred: np.ndarray[Any, Any], y: np.ndarray[Any, Any]) -> dict[str, flo
     }
 
 
-def train(seed: int, rules_version: str, policy_version: str) -> dict[str, Any]:
-    config = SyntheticConfig(seed=seed)
+def _lr_scores(
+    train_rows: list[LabelledRow], test_rows: list[LabelledRow], f: tuple[str, ...]
+) -> np.ndarray[Any, Any]:
+    x_train, y_train = _matrix(train_rows, f)
+    x_test, _ = _matrix(test_rows, f)
+    scaler = StandardScaler().fit(x_train)
+    lr = LogisticRegression(C=1.0, max_iter=2000).fit(scaler.transform(x_train), y_train)
+    return np.asarray(lr.predict_proba(scaler.transform(x_test))[:, 1])
+
+
+def _slices(
+    test_rows: list[LabelledRow], without: np.ndarray[Any, Any], with_: np.ndarray[Any, Any]
+) -> dict[str, dict[str, float]]:
+    """PR-AUC of both models on slices of the held-out rows, legitimate rows included."""
+    y = np.array([1 if r.is_fraud else 0 for r in test_rows])
+    has_device = np.array([r.features["has_device"] == 1 for r in test_rows])
+    pattern = np.array([r.pattern or "none" for r in test_rows])
+    masks = {"no_device_rows": ~has_device, "device_rows": has_device}
+    for p in sorted(set(pattern.tolist()) - {"none"}):
+        masks[f"{p}_vs_legit"] = (pattern == p) | (y == 0)
+    out: dict[str, dict[str, float]] = {}
+    for name, m in masks.items():
+        if y[m].sum() == 0:
+            continue
+        out[name] = {
+            "fraud_rows": int(y[m].sum()),
+            "without": round(float(average_precision_score(y[m], without[m])), 4),
+            "with": round(float(average_precision_score(y[m], with_[m])), 4),
+        }
+    return out
+
+
+def train(
+    seed: int, rules_version: str, policy_version: str, model_version: str = "v1"
+) -> dict[str, Any]:
+    features = FEATURE_SETS[model_version]
+    config = SyntheticConfig(seed=seed, devices=model_version != "v1")
     rows = build_rows(generate(config))
     cutoff = config.end - timedelta(days=TEST_DAYS)
     train_rows = [r for r in rows if r.created_at < cutoff]
     test_rows = [r for r in rows if r.created_at >= cutoff]
-    x_train, y_train = _matrix(train_rows)
-    x_test, y_test = _matrix(test_rows)
+    x_train, y_train = _matrix(train_rows, features)
+    x_test, y_test = _matrix(test_rows, features)
 
     scaler = StandardScaler().fit(x_train)
     lr = LogisticRegression(C=1.0, max_iter=2000).fit(scaler.transform(x_train), y_train)
@@ -84,9 +135,9 @@ def train(seed: int, rules_version: str, policy_version: str) -> dict[str, Any]:
     gb_pr_auc = float(average_precision_score(y_test, gb.predict_proba(x_test)[:, 1]))
 
     model = LogisticModel(
-        version="v1",
+        version=model_version,
         algo="logistic_regression",
-        features=MODEL_FEATURES,
+        features=features,
         means=tuple(float(v) for v in scaler.mean_),
         scales=tuple(float(v) for v in scaler.scale_),
         coefficients=tuple(float(v) for v in lr.coef_[0]),
@@ -127,6 +178,22 @@ def train(seed: int, rules_version: str, policy_version: str) -> dict[str, Any]:
         },
         "parity_max_abs_diff": parity,
     }
+    if model_version != "v1":
+        # Same rows, same split, v1 feature set: the only difference is the device family.
+        p_without = _lr_scores(train_rows, test_rows, MODEL_FEATURES)
+        without = float(average_precision_score(y_test, p_without))
+        metrics["comparison"] = {
+            "pr_auc_without_device_features": round(without, 4),
+            "pr_auc_with_device_features": round(lr_pr_auc, 4),
+            "gain": round(lr_pr_auc - without, 4),
+            "margin": FEATURE_ADOPTION_MARGIN,
+            "device_features_adopted": lr_pr_auc - without >= FEATURE_ADOPTION_MARGIN,
+            "pr_auc_by_slice": _slices(test_rows, p_without, p_test),
+        }
+        fraud = [r for r in test_rows if r.is_fraud]
+        metrics["test_fraud_by_pattern"] = dict(
+            sorted(Counter(r.pattern or "none" for r in fraud).items())
+        )
     training = {
         "seed": seed,
         "synthetic_config": {
@@ -134,6 +201,16 @@ def train(seed: int, rules_version: str, policy_version: str) -> dict[str, Any]:
             "merchants": config.merchants,
             "days": config.days,
             "end": config.end.isoformat(),
+            **(
+                {
+                    "devices": True,
+                    "device_rings": config.device_rings,
+                    "household_share": config.household_share,
+                    "device_share": config.device_share,
+                }
+                if config.devices
+                else {}
+            ),
         },
         "split": f"time-based; test = last {TEST_DAYS} days",
         "trained_at": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -151,10 +228,13 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--rules-version", default="1.0")
     parser.add_argument("--policy-version", default="1.0")
-    parser.add_argument("--out", type=Path, default=ROOT / "models" / "lr-v1.json")
+    parser.add_argument("--model-version", choices=sorted(FEATURE_SETS), default="v1")
+    parser.add_argument("--out", type=Path, default=None, help="default models/lr-<version>.json")
     args = parser.parse_args()
+    if args.out is None:
+        args.out = ROOT / "models" / f"lr-{args.model_version}.json"
 
-    artifact = train(args.seed, args.rules_version, args.policy_version)
+    artifact = train(args.seed, args.rules_version, args.policy_version, args.model_version)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     sys.stdout.write(json.dumps(artifact["metrics"], indent=2, sort_keys=True) + "\n")

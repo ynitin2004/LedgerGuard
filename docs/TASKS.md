@@ -236,11 +236,15 @@ Provisional targets: one shared-device scenario works end to end (payment → fe
 
 - [x] API: optional synthetic identifiers on `POST /v1/transactions` (`device_id`, `ip_address`, `email_sha256`, `card_fingerprint`); old clients keep working, their request hash and response unchanged (`test_payment_identifiers.py`, unit and integration)
 - [x] Migration 0012: four nullable identifier columns on `transactions`, CHECK on `email_sha256` (instant: the column is new and all NULL), partial covering device index built CONCURRENTLY; no new grant needed (table-level)
-- [ ] Synthetic generator: shared-device and shared-IP scenarios, with legitimate sharing as noise (a family, an office)
-- [ ] Features in the one shared function (`risk/features.py`): for example customers per device, devices per customer, declines on the same device or IP. New rules, model and thresholds versions (ADR-020)
+- [x] Synthetic generator: `device_ring` scenario behind `SyntheticConfig(devices=True)` with household sharing as noise and 20% of customers without a device; the default output is unchanged, so `lr-v1` still reproduces (`test_device_features.py`)
+- [ ] Shared-IP scenario: only after the device scenario lands end to end (case evidence, related endpoint, benchmark)
+- [x] Features in the one shared function: 5 device features, one tenant-scoped indexed query on the hot path only when a device is sent (`test_device_signals.py`: plan uses the partial device index)
+- [x] Rules 1.1 (`SHARED_DEVICE >= 4`, `DEVICE_FAIL_BURST >= 5`) shipped as the default; thresholds stay 1.0
+- [x] `lr-v2` trained with and without the device family on the same split: PR-AUC 0.8658 against 0.6713, adopted under ADR-005 (MODEL_CARD.md); `register-model` activates it
 - [ ] Tenant-scoped link queries in Postgres (indexed, recursive to a fixed depth) and a related-entities endpoint for analysts
 - [ ] Case evidence carries the linked entities with stable IDs the investigator can cite
-- [ ] Tests: features, replay of new-version decisions, cross-tenant links, link-query latency in BENCHMARK.md
+- [x] Tests: device features, generator, rules 1.1, a pre-M11 snapshot replaying under 1.0, the same device in two tenants never linking
+- [ ] Still to do: `verify-decisions` on a stack with rules 1.1 + `lr-v2` decisions; link-query latency and the hot path at 200 RPS with device IDs in BENCHMARK.md
 
 ## M12 — ML evaluation and governance (planned, ADR-048)
 Provisional targets: every number below is produced by a repository script and recorded in MODEL_CARD.md; a challenger is adopted only under ADR-005 (PR-AUC gain ≥ 0.05) and otherwise the result is recorded as "not adopted"; shadow scoring changes no decision (test).

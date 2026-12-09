@@ -1,7 +1,9 @@
 """Feature computation, shared by the hot path, training and replay.
 
-Inputs are the customer's recent history (from Postgres) and velocity counts (from
-Redis windows, or derived from the same history when Redis is unavailable). The
+Inputs are the customer's recent history (from Postgres), velocity counts (from
+Redis windows, or derived from the same history when Redis is unavailable) and, when
+the payment carries a ``device_id`` (M11), the device's recent history in the same
+tenant. The
 output is a flat ``FeatureSnapshot`` that is stored with every decision, so any
 decision can be recomputed from its snapshot alone.
 """
@@ -25,6 +27,13 @@ FEATURE_NAMES: tuple[str, ...] = (
     "is_new_merchant",
     "category_share_30d",
     "failed_24h",
+    # M11 (ADR-047): device features. 0 when the payment has no device_id, so payments
+    # from clients that never send one score exactly as before.
+    "has_device",
+    "device_customers_30d",
+    "customer_devices_30d",
+    "device_new_for_customer",
+    "device_failed_24h",
 )
 
 HISTORY_WINDOW = timedelta(days=30)
@@ -50,6 +59,16 @@ class HistoryItem:
     status: str
     # Identity only (rebuilding Redis windows); never used as a feature.
     transaction_id: str | None = None
+    device_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DeviceHistoryItem:
+    """One earlier transaction on the same device in the same tenant (any customer)."""
+
+    created_at: datetime
+    customer_token: str
+    status: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +79,8 @@ class PaymentAttempt:
     currency: str
     merchant_id: str
     merchant_category: str
+    customer_token: str | None = None
+    device_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,11 +110,46 @@ def _zscore(value: float, sample: Sequence[float]) -> float:
     return (value - mean) / std
 
 
+def _device_features(
+    attempt: PaymentAttempt,
+    recent: Sequence[HistoryItem],
+    device_history: Sequence[DeviceHistoryItem],
+    now: datetime,
+) -> dict[str, float]:
+    device = attempt.device_id
+    if device is None:
+        return {
+            "has_device": 0,
+            "device_customers_30d": 0,
+            "customer_devices_30d": 0,
+            "device_new_for_customer": 0,
+            "device_failed_24h": 0,
+        }
+    on_device = [d for d in device_history if now - HISTORY_WINDOW < d.created_at <= now]
+    customers = {d.customer_token for d in on_device}
+    if attempt.customer_token is not None:
+        customers.add(attempt.customer_token)
+    known_devices = {h.device_id for h in recent if h.device_id is not None}
+    return {
+        "has_device": 1,
+        # Distinct customers on this device in 30 days, this payment's customer included.
+        "device_customers_30d": len(customers),
+        # Distinct devices this customer used in 30 days, this one included.
+        "customer_devices_30d": len(known_devices | {device}),
+        # Like is_new_merchant: only meaningful once the customer has some history.
+        "device_new_for_customer": 1 if recent and device not in known_devices else 0,
+        "device_failed_24h": sum(
+            1 for d in on_device if d.status == "failed_sim" and now - FAILURE_WINDOW < d.created_at
+        ),
+    }
+
+
 def compute_features(
     attempt: PaymentAttempt,
     history: Sequence[HistoryItem],
     now: datetime,
     velocity: VelocityCounts,
+    device_history: Sequence[DeviceHistoryItem] = (),
 ) -> FeatureSnapshot:
     recent = [h for h in history if now - HISTORY_WINDOW < h.created_at <= now]
     log_amount = math.log1p(attempt.amount_minor)
@@ -113,5 +169,6 @@ def compute_features(
         "is_new_merchant": 1 if recent and attempt.merchant_id not in known_merchants else 0,
         "category_share_30d": in_category / len(recent) if recent else 0.0,
         "failed_24h": failed_24h,
+        **_device_features(attempt, recent, device_history, now),
     }
     return {k: round(v, PRECISION) if isinstance(v, float) else v for k, v in snapshot.items()}

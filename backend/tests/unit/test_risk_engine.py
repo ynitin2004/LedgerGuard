@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # Released assets are immutable: change the file => bump its version (new file).
 RELEASED = {
     "rules/v1.0.yaml": "f7c703e02e47babe3f06775579e71eae9e43c4a8844b5180eb763ca4c217eb92",
+    "rules/v1.1.yaml": "27cba1230d556ff1c0a1e6655c62c40448368d498bb283304eda7f891df123e3",
     "policy/v1.0.yaml": "bab22e0208faca0a17b214a3833fd1153698bcfaa3f23ab9e1cc00b0b83370c3",
 }
 

@@ -24,7 +24,12 @@ from ledgerguard.rag.chunking import Chunk
 from ledgerguard.rag.corpus import SourceDocument
 from ledgerguard.rag.search import ChunkHit, IndexedChunk, SearchHit, SearchMode
 from ledgerguard.risk.engine import RiskEngine, RiskOutcome
-from ledgerguard.risk.features import FeatureSnapshot, HistoryItem, VelocityCounts
+from ledgerguard.risk.features import (
+    DeviceHistoryItem,
+    FeatureSnapshot,
+    HistoryItem,
+    VelocityCounts,
+)
 from ledgerguard.risk.model import LogisticModel
 
 
@@ -130,6 +135,12 @@ class TransactionRepository(Protocol):
     async def recent_history(
         self, *, client_id: UUID, customer_token: str, now: datetime, limit: int
     ) -> CustomerHistory: ...
+
+    async def device_history(
+        self, *, client_id: UUID, device_id: str, now: datetime, limit: int
+    ) -> list[DeviceHistoryItem]:
+        """The device's transactions in this tenant (any customer), newest window only."""
+        ...
 
 
 class RiskDecisionRepository(Protocol):

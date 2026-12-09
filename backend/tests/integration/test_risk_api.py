@@ -30,7 +30,7 @@ from tests.pg import (
 
 pytestmark = pytest.mark.integration
 
-POLICY = "rules@1.0+model@v1+thresholds@1.0"
+POLICY = "rules@1.1+model@v1+thresholds@1.0"
 
 
 @pytest.fixture(scope="module")
@@ -99,7 +99,7 @@ def test_burst_is_reviewed_with_redis_windows_and_decisions_are_stored(
             assert d["feature_snapshot"]["velocity_5m"] == 4
             assert d["evidence_refs"] == [f"{d['id']}:VELOCITY_5M"]
             assert (d["rules_version"], d["model_version"], d["thresholds_version"]) == (
-                "1.0",
+                "1.1",
                 "v1",
                 "1.0",
             )
@@ -178,7 +178,7 @@ def test_every_stored_decision_replays_exactly(db: Database) -> None:
                 model = await uow.models.get("v1")
                 assert model is not None
                 risk = RiskEngine(
-                    rules=load_rules(REPO_ROOT, "1.0"),
+                    rules=load_rules(REPO_ROOT, "1.1"),
                     model=model,
                     policy=load_policy(REPO_ROOT, "1.0"),
                 )
