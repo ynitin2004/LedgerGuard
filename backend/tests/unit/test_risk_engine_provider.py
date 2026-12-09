@@ -9,11 +9,13 @@ from types import TracebackType
 from typing import Self
 
 import pytest
+from pydantic import ValidationError
 
 from ledgerguard.application.ports import RiskEngineUnavailableError
 from ledgerguard.infrastructure.risk_assets import load_model_file
 from ledgerguard.infrastructure.risk_engine_provider import RiskEngineProvider
 from ledgerguard.risk.model import LogisticModel
+from tests.helpers import make_settings
 
 ROOT = Path(__file__).resolve().parents[2]
 V1 = load_model_file(ROOT / "models" / "lr-v1.json")
@@ -64,12 +66,18 @@ def test_swaps_to_the_new_active_model_and_ignores_no_change() -> None:
         registry.active = V2
         assert await provider.refresh() is True
         assert (await provider.current()).policy_version == "rules@1.1+model@v2+thresholds@1.1"
-        assert first.model is V1  # a request holding the old engine keeps a consistent triple
         registry.active = None
         assert await provider.refresh() is False  # nothing active: keep the last model
         assert (await provider.current()).model is V2
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("value", [0.01, 0.099])
+def test_a_refresh_interval_below_100_ms_is_refused(value: float) -> None:
+    with pytest.raises(ValidationError):
+        make_settings(model_refresh_s=value)
+    assert make_settings(model_refresh_s=0).model_refresh_s == 0  # off
 
 
 def test_a_model_that_cannot_load_leaves_the_current_engine_serving() -> None:

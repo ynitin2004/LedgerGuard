@@ -4,13 +4,18 @@ switch model without a restart; every switch is audited."""
 from __future__ import annotations
 
 import asyncio
+import itertools
 import time
 from collections.abc import Iterator
 
 import httpx
 import jwt
 import pytest
+from sqlalchemy.ext.asyncio import create_async_engine
 
+from ledgerguard.application.analyst import activate_model
+from ledgerguard.infrastructure.db.engine import create_session_factory
+from ledgerguard.infrastructure.db.uow import SqlAlchemyUnitOfWorkFactory
 from tests.pg import REPO_ROOT, Database, api_client, migrated_database, new_client, owner_query
 from tests.pg import register_model as register
 
@@ -121,4 +126,37 @@ def test_rollback_without_an_earlier_version_is_a_404() -> None:
             assert resp.status_code == 404
 
     with migrated_database() as fresh:  # v1 registered and active, never switched
+        asyncio.run(scenario(fresh))
+
+
+def test_concurrent_activations_run_one_after_the_other() -> None:
+    # Without the role lock the second UPDATE hit the single-active index (a 500).
+    async def scenario(database: Database) -> None:
+        engine = create_async_engine(database.app_url)
+        try:
+            factory = SqlAlchemyUnitOfWorkFactory(create_session_factory(engine))
+            results = await asyncio.gather(
+                *(activate_model(factory, f"user:{v}", v, None) for v in ("v2", "v1", "v2"))
+            )
+            assert results == [True, True, True]
+        finally:
+            await engine.dispose()
+        audit = await owner_query(
+            database,
+            "SELECT resource_id, metadata->>'previous' FROM audit_events "
+            "WHERE action = 'model.activate'",
+        )
+        (active,) = await owner_query(
+            database, "SELECT model_version FROM model_registry WHERE active"
+        )
+        # created_at is the transaction start, not the commit order, so look for a serial
+        # order: each change replaced the previous one's target, starting from v1.
+        assert any(
+            [prev for _, prev in order] == ["v1", *[target for target, _ in order][:-1]]
+            and order[-1][0] == active[0]
+            for order in itertools.permutations(audit)
+        ), audit
+
+    with migrated_database() as fresh:
+        asyncio.run(register(fresh, REPO_ROOT / "models" / "lr-v2.json", activate=False))
         asyncio.run(scenario(fresh))

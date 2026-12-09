@@ -154,7 +154,11 @@ def create_app(settings: Settings | None = None, probes: list[Probe] | None = No
         finally:
             stop_watching.set()
             if watcher is not None:
-                await watcher
+                # A refresh stuck on a hung database must not hold shutdown.
+                try:
+                    await asyncio.wait_for(watcher, timeout=2)
+                except TimeoutError:
+                    log.warning("risk_engine.watch_cancelled")
             await hot_redis.aclose()
             await probe_redis.aclose()
             await engine.dispose()

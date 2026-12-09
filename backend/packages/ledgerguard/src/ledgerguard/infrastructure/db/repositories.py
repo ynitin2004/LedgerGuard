@@ -441,6 +441,10 @@ class SqlShadowScoreRepository:
         return inserted is not None
 
 
+# Advisory lock key for model role changes (arbitrary, fixed; "LGMODEL" as bytes).
+MODEL_ROLE_LOCK = 0x4C474D4F44454C
+
+
 class SqlModelRegistryRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -450,6 +454,16 @@ class SqlModelRegistryRepository:
             select(ModelRegistryRow).where(ModelRegistryRow.active.is_(True))
         )
         return _to_logistic(row) if row else None
+
+    async def shadow_version(self) -> str | None:
+        version: str | None = await self._session.scalar(
+            select(ModelRegistryRow.model_version).where(ModelRegistryRow.shadow.is_(True))
+        )
+        return version
+
+    async def lock_roles(self) -> None:
+        # Transaction-scoped and re-entrant: released at commit or rollback.
+        await self._session.execute(select(func.pg_advisory_xact_lock(MODEL_ROLE_LOCK)))
 
     async def active_version(self) -> str | None:
         version: str | None = await self._session.scalar(
@@ -485,6 +499,8 @@ class SqlModelRegistryRepository:
             raise ModelNotServableError(f"model {model.version} ({model.algo}) cannot decide")
         if activate and shadow:
             raise ValueError("a model is either active or shadow")
+        if activate or shadow:
+            await self.lock_roles()
         if activate:
             await self._clear("active")
         if shadow:
@@ -505,6 +521,7 @@ class SqlModelRegistryRepository:
         )
 
     async def activate(self, model_version: str) -> None:
+        await self.lock_roles()
         row = await self._row(model_version)
         if row.algo != "logistic_regression":
             raise ModelNotServableError(f"model {model_version} ({row.algo}) cannot decide")
@@ -518,6 +535,7 @@ class SqlModelRegistryRepository:
         )
 
     async def set_shadow(self, model_version: str | None) -> None:
+        await self.lock_roles()
         if model_version is not None and (await self._row(model_version)).active:
             raise ModelRoleError(f"model {model_version} is active; it cannot also be shadow")
         await self._clear("shadow")

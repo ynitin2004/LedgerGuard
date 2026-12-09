@@ -517,7 +517,7 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
   - A request uses the engine it fetched, so each decision still records one consistent `policy_version`, and replay is unchanged.
   - During the ≤ 5 s window, processes can still differ. Each decision is recorded with the model that made it.
   - A model that fails to load leaves the current one serving.
-- **Rollback** reactivates the most recently activated other version (`activated_at`): `POST /v1/admin/models/rollback`, or `scripts/activate_model.py --rollback --operator <name>`. Activations and rollbacks are audited with the replaced version.
+- **Rollback** reactivates the most recently activated other version (`activated_at`), so it is a toggle between the last two, not a history stack: `POST /v1/admin/models/rollback`, or `scripts/activate_model.py --rollback --operator <name>`. Activations and rollbacks take a transaction-level advisory lock, so concurrent changes run one after the other. They are audited with the replaced version and whether the target stopped being the shadow.
 
 **Consequences.** "LightGBM did not beat the baseline" is an acceptable, publishable outcome. On data this simple the linear model may well stay; M11's link features are the more likely source of a real difference.
 

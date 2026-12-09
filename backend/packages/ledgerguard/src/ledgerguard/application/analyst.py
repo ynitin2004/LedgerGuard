@@ -21,6 +21,7 @@ from ledgerguard.application.ports import (
     CaseRecord,
     ModelSummary,
     Principal,
+    UnitOfWork,
     UnitOfWorkFactory,
 )
 from ledgerguard.domain.cases import next_status, override_decision
@@ -298,33 +299,49 @@ async def activate_model(
     ``model_refresh_s`` (M12). False if not registered; ModelNotServableError for a tree.
     """
     async with uow_factory() as uow:
+        await uow.models.lock_roles()  # concurrent changes wait; `previous` stays true
         if await uow.models.get(version) is None:
             return False
-        previous = await uow.models.active_version()
-        await uow.models.activate(version)
         await uow.audit.add(
             AuditEvent(
-                actor, "model.activate", "model", version, correlation_id, {"previous": previous}
+                actor,
+                "model.activate",
+                "model",
+                version,
+                correlation_id,
+                await _roles(uow, version),
             )
         )
+        await uow.models.activate(version)
         await uow.commit()
     return True
+
+
+async def _roles(uow: UnitOfWork, target: str) -> dict[str, Any]:
+    """Audit metadata: the version replaced, and whether the target stops being shadow."""
+    return {
+        "previous": await uow.models.active_version(),
+        "shadow_ended": await uow.models.shadow_version() == target,
+    }
 
 
 async def rollback_model(
     uow_factory: UnitOfWorkFactory, actor: str, correlation_id: str | None
 ) -> str | None:
-    """Reactivate the most recently active other version; None if there is none (M12)."""
+    """Reactivate the most recently activated other version; None if there is none (M12).
+
+    A toggle, not a history stack: rolling back twice returns to where it started.
+    """
     async with uow_factory() as uow:
+        await uow.models.lock_roles()
         target = await uow.models.previously_active()
         if target is None:
             return None
-        previous = await uow.models.active_version()
-        await uow.models.activate(target)
         await uow.audit.add(
             AuditEvent(
-                actor, "model.rollback", "model", target, correlation_id, {"previous": previous}
+                actor, "model.rollback", "model", target, correlation_id, await _roles(uow, target)
             )
         )
+        await uow.models.activate(target)
         await uow.commit()
     return target

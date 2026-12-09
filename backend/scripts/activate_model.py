@@ -46,7 +46,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Activate or roll back the risk model.")
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--version", help="the version to activate, e.g. v2")
-    target.add_argument("--rollback", action="store_true", help="reactivate the previous one")
+    target.add_argument(
+        "--rollback",
+        action="store_true",
+        help="reactivate the most recently active other version (twice = back again)",
+    )
     parser.add_argument("--operator", required=True, help="your name, for the audit log")
     args = parser.parse_args()
     settings = get_settings()

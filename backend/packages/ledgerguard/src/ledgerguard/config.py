@@ -115,6 +115,13 @@ class Settings(BaseSettings):
     jwt_audience: str = "authenticated"
     jwt_secret: SecretStr | None = None
 
+    @field_validator("model_refresh_s")
+    @classmethod
+    def _refresh_not_a_tight_loop(cls, value: float) -> float:
+        if 0 < value < 0.1:
+            raise ValueError("model_refresh_s must be 0 (off) or at least 0.1 s")
+        return value
+
     @field_validator("jwt_secret", mode="before")
     @classmethod
     def _blank_secret_is_unset(cls, value: object) -> object:
