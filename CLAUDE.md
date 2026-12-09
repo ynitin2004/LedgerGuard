@@ -119,7 +119,7 @@ uv run --directory backend python scripts/import_llm_ledger.py      # import doc
 uv run --directory backend python scripts/demo_investigation.py      # M4 demo; --real uses OpenAI (costs money)
 uv run --directory backend python scripts/mint_dev_jwt.py --role analyst --tenant-id <uuid>   # dev analyst token
 uv run --directory backend python scripts/webhook_receiver.py --secret <whsec_...>         # webhook stub :9009
-./scripts/dev.ps1 test-linux               # FULL suite in Linux (Kafka + sklearn tests skip on this PC)
+./scripts/dev.ps1 test-linux               # FULL suite in Linux (pinned; the Kafka + sklearn tests also run natively on this PC since 2026-12-09, ADR-021)
 ./scripts/dev.ps1 worker-janitor           # purge expired idempotency keys (loop; --once via python -m)
 ./scripts/dev.ps1 test                     # pytest (unit + Testcontainers integration; needs Docker)
 ./scripts/dev.ps1 test-unit                # pytest -m "not integration"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: LOAD_API_KEY=<key> [LOAD_DEVICES=N] [LOAD_ANALYST_TOKEN=<jwt>] ./run.sh <label> [script.js]
+# usage: LOAD_API_KEY=<key> [LOAD_DEVICES=N] [LOAD_ANALYST_TOKEN=<jwt>] [LOAD_CASES=N] ./run.sh <label> [script.js]
 # One k6 run against the bench API (default load/transactions.js, 200 RPS / 60 s), then:
 # Postgres counter deltas during the run, and per-stage p50/p99 of decision_stage_duration
 # from Prometheus over the run window. Everything goes to <label>.txt next to this script.
@@ -24,13 +24,13 @@ T1=$(date +%s)
 S1=$(snap)
 sleep 20  # one more Prometheus scrape after the last request
 {
-  echo "== $LBL $(date -u +%Y-%m-%dT%H:%M:%SZ) commit $(git rev-parse --short HEAD) script $JS devices ${LOAD_DEVICES:-0}"
+  echo "== $LBL $(date -u +%Y-%m-%dT%H:%M:%SZ) commit $(git rev-parse --short HEAD) script $JS devices ${LOAD_DEVICES:-0} cases ${LOAD_CASES:-1000}"
   python - "$S0" "$S1" "$T0" "$T1" <<'PY'
 import json, sys, urllib.parse, urllib.request
 a = [int(x) for x in sys.argv[1].split()]; b = [int(x) for x in sys.argv[2].split()]
 d = [y - x for x, y in zip(a, b)]
 print(f"pg during run: backend_writes={d[0]} bgwriter_clean={d[1]} checkpoint_writes={d[2]} "
-      f"checkpoints={d[3]} disk_reads={d[4]} wal_fpi={d[5]} wal_MB={d[6]/1e6:.0f}")
+      f"checkpoints={d[3]} reads_outside_shared_buffers={d[4]} wal_fpi={d[5]} wal_MB={d[6]/1e6:.0f}")
 t0, t1 = int(sys.argv[3]), int(sys.argv[4])
 window = max(t1 - t0, 30)
 for q in (0.5, 0.99):

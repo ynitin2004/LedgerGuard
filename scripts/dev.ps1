@@ -67,7 +67,7 @@ switch ($Target) {
     'worker-janitor' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'apps.worker', 'janitor') }
     'api-client' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/create_api_client.py', '--name', $Name) }
     'train' {
-        # numpy cannot load on this PC (Application Control), so train in a Linux container (ADR-021).
+        # Train in the pinned Linux container (ADR-021); numpy was blocked on this PC until 2026-12-09.
         Invoke-Step docker @('build', '-q', '-t', 'ledgerguard-ml:local', 'infra/ml')
         Invoke-Step docker @('run', '--rm', '-v', "${PWD}:/repo", '-v', 'ledgerguard-uv-cache:/root/.cache/uv',
             '-w', '/repo/backend', 'ledgerguard-ml:local', 'uv', 'run', '--frozen', '--no-dev', '--group', 'ml', 'python', 'scripts/train_model.py')
@@ -168,7 +168,7 @@ switch ($Target) {
     }
     'test' { Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'pytest') }
     'test-linux' {
-        # Kafka and numpy cannot load on this PC: run the whole suite in Linux (ADR-033).
+        # The whole suite in the pinned Linux image (ADR-033); Kafka and numpy were blocked on this PC until 2026-12-09.
         Invoke-Step docker @('build', '-q', '-t', 'ledgerguard-ml:local', 'infra/ml')
         Invoke-Step docker @('run', '--rm', '-v', "${PWD}:/repo", '-v', 'ledgerguard-uv-cache:/root/.cache/uv',
             '-v', '/var/run/docker.sock:/var/run/docker.sock', '-e', 'TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal',

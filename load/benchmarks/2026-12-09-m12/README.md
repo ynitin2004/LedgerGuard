@@ -2,7 +2,7 @@
 
 Each `<label>.txt` is the ANSI-stripped k6 summary of one run against the bench API (`./scripts/dev.ps1 bench-up`), followed by
 the Postgres counter deltas during the run and the per-stage p50/p99 of `decision_stage_duration` from Prometheus over the
-run window. `run.sh` produced them: `LOAD_API_KEY=<key> [LOAD_DEVICES=N] ./run.sh <label> [script.js]`.
+run window. `run.sh` produced them: `LOAD_API_KEY=<key> [LOAD_DEVICES=N] [LOAD_ANALYST_TOKEN=<jwt>] [LOAD_CASES=N] ./run.sh <label> [script.js]` (`related.js` needs the token, and `LOAD_CASES` at least the tenant's case count to sample every case). The `disk_reads` value in the run files counts blocks read from outside shared buffers (`heap_blks_read + idx_blks_read`); some may have come from the OS cache.
 `switch1.activation.log` is the output of the two `activate_model.py` commands run during `switch1`.
 
 | Runs (in time order) | Script | Condition |
