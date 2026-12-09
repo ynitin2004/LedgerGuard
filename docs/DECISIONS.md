@@ -495,16 +495,16 @@ The investigator cites handbook chunks as evidence items `kb:<chunk_id>` (prompt
 - **Models,** each with hyperparameters fixed here and not tuned:
   - logistic regression on the `v2` features (the incumbent recipe) and on the `v1` features;
   - `HistGradientBoostingClassifier(random_state=seed)`;
-  - `LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=31, deterministic=True, n_jobs=1, random_state=seed)`.
+  - `LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=31, deterministic=True, force_row_wise=True, n_jobs=1, random_state=seed, verbose=-1)`. `force_row_wise` is what LightGBM's documentation asks for with `deterministic` (otherwise it picks the histogram layout at run time); `verbose` only silences logging.
 - **Adoption** of a challenger over logistic regression, on the customer-disjoint split: mean PR-AUC gain over the 5 seeds ≥ 0.05 (ADR-005), and the 2.5th percentile of a 1,000-resample bootstrap of that mean gain > 0. Otherwise "not adopted". Adoption means shadow scoring first; serving a tree for real decisions still needs its own ADR.
 - **Reported, not gating:**
   - Brier score and a 10-bin (quantile) reliability table;
   - PR-curve points;
   - cohort PR-AUC by fraud pattern, amount band (< 20.00, < 100.00, < 500.00, ≥ 500.00 in minor units of mixed currencies), new vs returning customer, and with vs without a device.
 - **Threshold search** on the active engine (`rules@1.1`, `lr-v2`):
-  - Data: an isotonic calibration is fitted on the last 9 days of seeds 8–9; thresholds are searched on seeds 10–11; the result is judged on seed 7's last 9 days (the MODEL_CARD window). `lr-v2` was trained on seed 7's first 21 days only, so every one of these windows is out of sample.
+  - Data: an isotonic calibration is fitted on the last 9 days of seeds 8–9; thresholds are searched on seeds 10–11; the result is judged on seed 7's last 9 days (the MODEL_CARD window). `lr-v2` was trained on seed 7's first 21 days only, so every one of these windows is out of sample for the model. Seed 7's last 9 days is not untouched, though: M11 reported `lr-v2` and compared rules 1.0 and 1.1 on it, and M12 uses it for two choices (raw vs calibrated scores, 1.0 vs 1.1).
   - Constraints: at most **2%** of legitimate payments flagged (review or decline), and a legitimate decline rate no higher than thresholds 1.0 give on the same rows.
-  - Objective: the fraud amount flagged.
+  - Objective: the fraud amount flagged. Ties (added after the first run, which it did not change): fewer legitimate payments flagged, then more fraud amount declined, then fewer legitimate payments declined. The decline threshold never changes what is flagged, so it is chosen by the last two keys.
   - Outcome: a new `policy/v1.1.yaml` ships only if, on seed 7, it flags more fraud amount than 1.0 within both constraints. Calibrated scores are used only if they beat the raw scores on that same test; they would need a new model version.
 
 **M12 outcome (2026-12-09, `evals/results/m12-model-eval.json`).** Both challengers passed. LightGBM had a mean gain of +0.1317 (CI 0.1092–0.1559) and HistGradientBoosting +0.1267 (CI 0.1028–0.1513). LightGBM is the shadow challenger. The threshold search produced `policy/v1.1.yaml` (review 0.125, decline 0.80), which flags 372 instead of 351 of 478 frauds on the judging window, with 1.803% of legitimate payments flagged and the same declines. Calibrated scores lost and are not used. Details: MODEL_CARD.md.

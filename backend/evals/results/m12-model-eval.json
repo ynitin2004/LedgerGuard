@@ -1073,6 +1073,12 @@
       "legit_declined_share": 0.00114,
       "legit_flagged_share": 0.01734
     },
+    "decision": {
+      "decline_threshold": 0.8,
+      "review_threshold": 0.125,
+      "scores": "raw",
+      "ship": true
+    },
     "raw": {
       "decline_threshold": 0.8,
       "on_judge": {

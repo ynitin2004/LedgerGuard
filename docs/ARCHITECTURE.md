@@ -74,7 +74,7 @@ flowchart LR
   feat --> snap[feature_snapshot]
   snap --> rules[rules v1.1<br/>YAML]
   snap --> model[LR model v2<br/>JSON, pure Python]
-  rules --> pol[policy v1.0<br/>thresholds]
+  rules --> pol[policy v1.1<br/>thresholds]
   model --> pol
   pol --> dec[decision + score + reason codes]
   snap & dec --> rd[(risk_decisions<br/>append-only)]

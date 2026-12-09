@@ -27,8 +27,8 @@
 - **By amount** (minor units, mixed currencies): < 2,000: 0.8466 → 0.9862; 2,000–10,000: 0.7975 → 0.9454; 10,000–50,000: 0.9462 → 0.9845; ≥ 50,000: 0.9268 → 0.9833.
 
 **Calibration.**
-- **Reliability:** 10 quantile bins, plotted on log axes in [docs/m12/reliability.svg](m12/reliability.svg). Logistic regression is **under-confident at the top**: the highest bin predicts 0.131 on average and observes 0.170, and the two bins below it observe about 2–3× their prediction.
-- **Isotonic calibration test:** fitted on seeds 8–9, it lowers the Brier score on seed 7 from 0.005749 to 0.004850. It **lost** the threshold test, though: after its own threshold search it flagged 82.9% of the fraud amount, against 83.2% for raw scores. So calibrated scores are not used (ADR-048: only if they change a threshold for the better).
+- **Reliability:** 10 quantile bins, plotted on log axes in [docs/m12/reliability.svg](m12/reliability.svg). Bins with no observed fraud, or a mean prediction below 1e-5, cannot sit on a log axis and are left out (the legend counts them): that is 9 of 10 bins for LightGBM and 8 for HistGradientBoosting, whose scores for most rows are near 0 with no fraud observed, so the plot mostly describes logistic regression. Logistic regression is **under-confident at the top**: the highest bin predicts 0.131 on average and observes 0.170, and the two bins below it observe about 2–3× their prediction.
+- **Isotonic calibration test:** fitted on seeds 8–9, it lowers the Brier score on seed 7 from 0.005749 to 0.004850. It **lost** the threshold test, though: after its own threshold search it flagged 82.9% of the fraud amount, against 83.2% for raw scores. So calibrated scores are not used (ADR-048: only if they beat the raw scores on the judging window).
 
 **Threshold search → thresholds 1.1.** Active engine (rules 1.1 + `lr-v2`), searched on seeds 10–11, judged on seed 7's last 9 days. Constraints: at most 2% of legitimate payments flagged, and legitimate declines no higher than under 1.0 (0.169% on the search set).
 
@@ -40,7 +40,13 @@
 | Legitimate flagged | 1.734% | 1.803% |
 | Legitimate declined | 0.114% | 0.114% |
 
-`policy/v1.1.yaml` is now the default (`thresholds@1.1`). The decline threshold did not move: the search found no lower one that kept declines of legitimate payments at 1.0's level.
+**Caveats.**
+- The judging window (seed 7, last 9 days) was already used in M11 to report `lr-v2` and compare rules 1.0 and 1.1; here it decides raw vs calibrated and 1.0 vs 1.1. It is out of sample for the model, not an untouched holdout.
+- The bootstrap resamples rows, not customers or rings. Ring rows are correlated, so the intervals are probably somewhat narrow.
+- 1.1 flags 1.960% of legitimate payments on the search set, close to the 2% cap.
+- 1.1 was tuned for `lr-v2`. It is the default for whatever model is active, so a deployment still running `v1` (some integration tests do) uses a pairing the search never evaluated.
+
+`policy/v1.1.yaml` is now the default (`thresholds@1.1`). The decline threshold did not move. A decline is also a flag, so the decline threshold never changes what is flagged: every value from 0.80 to 0.975 tied on the objective. The search breaks that tie explicitly (ADR-048, `_search`): first more fraud amount declined automatically, then fewer legitimate declines. 0.80 is the lowest decline threshold within the legitimate-decline limit, so it declines the most fraud without an analyst. The script applies the ship rule itself (`thresholds.decision` in the JSON: raw scores, ship = true), and a unit test checks that `policy/v1.1.yaml` holds exactly those thresholds.
 
 ## Model `v2`: `v1`'s features plus device features (M11)
 > **Status: implemented (M11).** Numbers from `scripts/train_model.py --model-version v2 --rules-version 1.1` (stored in `backend/models/lr-v2.json`, `metrics`) and `scripts/compare_device_policy.py`. A CI test retrains it and fails if the coefficients, the intercept or any stored metric differ.
@@ -125,6 +131,8 @@ make train                    # Linux/macOS/CI (needs numpy)
 make train-v2                 # lr-v2 and its with/without comparison (Windows: ./scripts/dev.ps1 train-v2)
 make register-model           # register lr-v1 (replay) and lr-v2, and activate lr-v2 (M11)
 uv run --directory backend python scripts/compare_device_policy.py   # the v1/v2 policy table above
+make evaluate-models          # M12 challengers, calibration, cohorts, threshold search (Windows: ./scripts/dev.ps1 evaluate-models)
+make train-challenger         # M12 LightGBM shadow challenger -> models/lgbm-v3.json (Windows: ./scripts/dev.ps1 train-challenger)
 ```
 Training is deterministic: the same seed and locked dependency versions give the same coefficients and metrics. Only `training.trained_at` changes. A changed artifact must ship as a new version (`v2`): versions are immutable in the registry.
 

@@ -197,3 +197,17 @@ def test_replay_from_stored_json_reproduces_the_decision(snapshot: dict[str, flo
     assert again == first
     assert 0.0 <= first.score <= 1.0
     assert first.score >= first.model_score or first.score == 1.0
+
+
+def test_thresholds_1_1_are_what_the_m12_search_chose() -> None:
+    # ADR-048: 1.1 ships only if the search's own ship rule passed; the file must hold
+    # exactly the thresholds it chose (the YAML is written by hand, so check it here).
+    report = json.loads(
+        (ROOT / "evals" / "results" / "m12-model-eval.json").read_text(encoding="utf-8")
+    )
+    decision = report["thresholds"]["decision"]
+    policy = load_policy(ROOT, "1.1")
+    assert decision["ship"] is True
+    assert decision["scores"] == "raw"  # calibrated scores would need a new model version
+    assert policy.review_threshold == decision["review_threshold"]
+    assert policy.decline_threshold == decision["decline_threshold"]

@@ -1,6 +1,6 @@
 # Roadmap after M9
 
-> **Status: M9.1 and M11 implemented (each with a benchmark re-run pending); M12 onward planned.** The "State on 2026-12-07" table below is a snapshot from before M9.1; [TASKS.md](TASKS.md) has the current state of each item. Milestone checklists live in
+> **Status: M9.1 and M11 implemented (each with a benchmark re-run pending); M12 in progress (evaluation and thresholds 1.1 done); M13 onward planned.** The "State on 2026-12-07" table below is a snapshot from before M9.1; [TASKS.md](TASKS.md) has the current state of each item. Milestone checklists live in
 > [TASKS.md](TASKS.md); the decisions behind this roadmap are ADR-046, ADR-047 and ADR-048 in [DECISIONS.md](DECISIONS.md);
 > the console design direction is [DESIGN.md](DESIGN.md).
 
@@ -90,7 +90,7 @@ Recorded in ADR-046. Each needs a measured reason and a new ADR to change.
 |---|---|---|---|
 | Risk scoring (serving) | Logistic regression, trained with scikit-learn 1.9.1, scored in pure Python | BSD-3-Clause (package metadata) | free |
 | Challenger (measured in M2) | scikit-learn `HistGradientBoostingClassifier` | BSD-3-Clause | free |
-| Challenger (M12) | LightGBM | MIT (to be confirmed from the package metadata when it is added) | free |
+| Challenger (M12) | LightGBM 4.7.0, ML container only; served in shadow by a pure-Python tree scorer | MIT (package metadata) | free |
 | Embeddings | `BAAI/bge-small-en-v1.5` through fastembed 0.9.1, local | fastembed: Apache-2.0 (package metadata). Model: MIT per its model card (not re-checked here) | free |
 | Reranker | `Xenova/ms-marco-MiniLM-L-6-v2-int8` (the int8 file of `Xenova/ms-marco-MiniLM-L-6-v2`), local | Apache-2.0 per its model card (not re-checked here) | free |
 | Case summaries, faithfulness judge | OpenAI `gpt-5.4-nano`, `gpt-5.4-mini` | **Proprietary, paid** | inside the $2 cap; mock by default |

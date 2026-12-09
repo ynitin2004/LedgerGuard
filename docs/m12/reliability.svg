@@ -15,10 +15,20 @@
 <text x="42" y="104.79999999999995" text-anchor="end">1e-1</text>
 <text x="312.0" y="326" text-anchor="middle">1e0</text>
 <text x="42" y="52.0" text-anchor="end">1e0</text>
-<polyline points="48.0,214.8 65.0,205.6 81.4,230.7 95.1,312.0 106.8,230.7 118.7,312.0 131.2,230.7 145.8,198.9 164.9,170.2 265.4,88.6" fill="none" stroke="#0f766e" stroke-width="2"/>
-<text x="54" y="62" fill="#0f766e">lr</text>
-<polyline points="48.0,312.0 48.0,312.0 48.0,312.0 48.0,312.0 48.0,312.0 48.0,312.0 48.0,312.0 48.0,312.0 48.0,312.0 269.0,87.4" fill="none" stroke="#b45309" stroke-width="2"/>
-<text x="54" y="76" fill="#b45309">lightgbm</text>
-<polyline points="48.0,312.0 48.0,312.0 48.0,312.0 48.0,312.0 48.0,312.0 50.2,312.0 55.7,312.0 117.7,171.9 160.3,312.0 268.9,88.0" fill="none" stroke="#6d28d9" stroke-width="2"/>
-<text x="54" y="90" fill="#6d28d9">hist_gradient_boosting</text>
+<polyline points="65.0,205.6 81.4,230.7 106.8,230.7 131.2,230.7 145.8,198.9 164.9,170.2 265.4,88.6" fill="none" stroke="#0f766e" stroke-width="2"/>
+<circle cx="65.0" cy="205.6" r="2.5" fill="#0f766e"/>
+<circle cx="81.4" cy="230.7" r="2.5" fill="#0f766e"/>
+<circle cx="106.8" cy="230.7" r="2.5" fill="#0f766e"/>
+<circle cx="131.2" cy="230.7" r="2.5" fill="#0f766e"/>
+<circle cx="145.8" cy="198.9" r="2.5" fill="#0f766e"/>
+<circle cx="164.9" cy="170.2" r="2.5" fill="#0f766e"/>
+<circle cx="265.4" cy="88.6" r="2.5" fill="#0f766e"/>
+<text x="54" y="62" fill="#0f766e">lr (3 of 10 bins not plottable)</text>
+<polyline points="269.0,87.4" fill="none" stroke="#b45309" stroke-width="2"/>
+<circle cx="269.0" cy="87.4" r="2.5" fill="#b45309"/>
+<text x="54" y="76" fill="#b45309">lightgbm (9 of 10 bins not plottable)</text>
+<polyline points="117.7,171.9 268.9,88.0" fill="none" stroke="#6d28d9" stroke-width="2"/>
+<circle cx="117.7" cy="171.9" r="2.5" fill="#6d28d9"/>
+<circle cx="268.9" cy="88.0" r="2.5" fill="#6d28d9"/>
+<text x="54" y="90" fill="#6d28d9">hist_gradient_boosting (8 of 10 bins not plottable)</text>
 </svg>

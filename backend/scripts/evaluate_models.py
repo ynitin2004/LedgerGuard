@@ -333,8 +333,18 @@ def _outcome(parts: dict[str, Array], decisions: Array) -> dict[str, Any]:
 
 
 def _search(parts: dict[str, Array], model: Array, max_decline_share: float) -> tuple[float, float]:
+    """Best (review, decline) within both constraints, ranked by, in order (ADR-048):
+
+    1. fraud amount flagged (the objective);
+    2. fewer legitimate payments flagged;
+    3. more fraud amount declined automatically. The decline threshold never changes
+       which payments are flagged (a decline is also a flag), so 1 and 2 tie across
+       decline thresholds; this key prefers declining fraud without an analyst, which the
+       legit-declined constraint bounds;
+    4. fewer legitimate payments declined.
+    """
     legit, fraud = ~parts["fraud"], parts["fraud"]
-    best: tuple[float, float, float, float] | None = None  # (amount, -legit_flagged, r, d)
+    best: tuple[float, ...] | None = None  # (*key, review, decline)
     grid = np.round(np.arange(0.05, 1.0, 0.025), 3)
     for review in grid:
         for decline in grid[grid > review]:
@@ -344,11 +354,17 @@ def _search(parts: dict[str, Array], model: Array, max_decline_share: float) -> 
                 continue
             if (d == 2)[legit].mean() > max_decline_share:
                 continue
-            key = (float(parts["amount"][flagged & fraud].sum()), -float(flagged[legit].mean()))
-            if best is None or key > best[:2]:
+            declined = d == 2
+            key = (
+                float(parts["amount"][flagged & fraud].sum()),
+                -float(flagged[legit].mean()),
+                float(parts["amount"][declined & fraud].sum()),
+                -float(declined[legit].mean()),
+            )
+            if best is None or key > best[:4]:
                 best = (*key, float(review), float(decline))
     assert best is not None, "no thresholds satisfy the constraints"  # noqa: S101
-    return best[2], best[3]
+    return best[4], best[5]
 
 
 def threshold_search(rows_by_seed: dict[int, list[LabelledRow]]) -> dict[str, Any]:
@@ -392,12 +408,39 @@ def threshold_search(rows_by_seed: dict[int, list[LabelledRow]]) -> dict[str, An
             "on_tune": _outcome(tune, _decide(tune, scorer(tune), review, decline)),
             "on_judge": _outcome(judge, _decide(judge, scorer(judge), review, decline)),
         }
+    # ADR-048's ship rule, applied here rather than by hand: calibrated scores only if
+    # they beat raw on the judging window; the new thresholds only if they beat 1.0 there
+    # while meeting both constraints on that window too.
+    choice = "calibrated" if _beats(result["calibrated"], result["raw"]) else "raw"
+    on_judge = result[choice]["on_judge"]
+    max_declined = result["constraints"]["legit_declined_share_max"]
+    result["decision"] = {
+        "scores": choice,
+        "review_threshold": result[choice]["review_threshold"],
+        "decline_threshold": result[choice]["decline_threshold"],
+        "ship": (
+            on_judge["fraud_amount_flagged_share"]
+            > result["current_1_0_on_judge"]["fraud_amount_flagged_share"]
+            and on_judge["legit_flagged_share"] <= REVIEW_CAPACITY
+            and on_judge["legit_declined_share"] <= max_declined
+        ),
+    }
     return result
+
+
+def _beats(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    return bool(
+        a["on_judge"]["fraud_amount_flagged_share"] > b["on_judge"]["fraud_amount_flagged_share"]
+    )
 
 
 # ---------------------------------------------------------------- reliability plot
 def _svg(reliability: dict[str, list[dict[str, Any]]], models: Sequence[str]) -> str:
-    """Log-log reliability plot without a plotting library (numpy is all we import)."""
+    """Log-log reliability plot without a plotting library (numpy is all we import).
+
+    A bin with no observed fraud, or a mean prediction below 1e-5, has no place on a log
+    axis: it is left out and counted in the legend rather than pinned to the floor.
+    """
     size, pad, lo = 360, 48, -5.0
     colours = {"lr": "#0f766e", "lightgbm": "#b45309", "hist_gradient_boosting": "#6d28d9"}
 
@@ -419,13 +462,20 @@ def _svg(reliability: dict[str, list[dict[str, Any]]], models: Sequence[str]) ->
         parts.append(f'<text x="{t}" y="{size - pad + 14}" text-anchor="middle">1e{exp}</text>')
         parts.append(f'<text x="{pad - 6}" y="{size - t + 4}" text-anchor="end">1e{exp}</text>')
     for i, m in enumerate(models):
+        shown = [
+            b for b in reliability[m] if b["observed_rate"] > 0 and b["mean_predicted"] >= 10.0**lo
+        ]
         pts = " ".join(
-            f"{xy(b['mean_predicted']):.1f},{size - xy(b['observed_rate']):.1f}"
-            for b in reliability[m]
+            f"{xy(b['mean_predicted']):.1f},{size - xy(b['observed_rate']):.1f}" for b in shown
         )
         c = colours.get(m, "#333")
         parts.append(f'<polyline points="{pts}" fill="none" stroke="{c}" stroke-width="2"/>')
-        parts.append(f'<text x="{pad + 6}" y="{pad + 14 * (i + 1)}" fill="{c}">{m}</text>')
+        for b in shown:
+            x, y = xy(b["mean_predicted"]), size - xy(b["observed_rate"])
+            parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.5" fill="{c}"/>')
+        hidden = len(reliability[m]) - len(shown)
+        label = f"{m} ({hidden} of {len(reliability[m])} bins not plottable)" if hidden else m
+        parts.append(f'<text x="{pad + 6}" y="{pad + 14 * (i + 1)}" fill="{c}">{label}</text>')
     parts.append("</svg>")
     return "\n".join(parts) + "\n"
 

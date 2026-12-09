@@ -52,7 +52,9 @@ Test counts on this page and in TASKS.md are the counts on the dates shown (210 
 
 ## M12 test inventory (in progress)
 - `backend/tests/unit/test_model_evaluation.py` (Linux/CI and the ML container): device rings and customers never straddle the customer-disjoint split; the threshold search's vectorised policy gives exactly `Policy.decide`'s decision on every row, at thresholds 1.0, 1.1 and an extreme pair.
-- `backend/tests/unit/test_risk_engine.py`: `policy/v1.1.yaml` pinned by SHA-256.
+- `backend/tests/unit/test_risk_engine.py`: `policy/v1.1.yaml` pinned by SHA-256, and its thresholds are exactly the ones the evaluation's ship rule chose (`thresholds.decision` in `m12-model-eval.json`, raw scores, `ship` true).
+- `backend/tests/unit/test_tree_model.py`: the tree scorer goes left on `<=`; the probability is the sigmoid of the summed leaves; malformed trees (empty, misaligned, a child before its parent, a child out of range), unknown features and out-of-range splits are refused; LightGBM's nested dump flattens in pre-order; categorical and zero-as-missing splits are refused; `parse_model` picks the class by `algo` and loads the committed `lgbm-v3.json`.
+- `backend/tests/unit/test_challenger_training.py` (Linux/CI and the ML container): retraining reproduces `lgbm-v3.json` tree for tree and metric for metric, and the pure-Python probability matches LightGBM's `predict_proba` within 1e-12 on all 29,321 held-out rows.
 
 ## M11 test inventory
 - `backend/tests/unit/test_payment_identifiers.py`: identifiers are optional; a request without them has exactly the pre-M11 canonical fields (idempotent retries of old requests still match); with them they are part of the request identity; bad tokens, raw emails, upper-case hex, invalid IPs, IPv6 zone IDs and JSON numbers or booleans as IPs are rejected at the edge; the domain rejects the same bad values and, in addition, non-canonical IPs (the edge canonicalises them instead).

@@ -257,6 +257,7 @@ Provisional targets: every number below is produced by a repository script and r
 - [x] PR curves; cohort metrics by fraud pattern, amount band, new and returning customers, with and without a device
 - [x] Threshold search (capacity 2% of legitimate payments flagged, declines no higher than 1.0, maximise fraud amount): `policy/v1.1.yaml` (review 0.125), now the default
 - [x] LightGBM challenger in the ML container; report committed: PR-AUC 0.9729 vs 0.8413, gain CI 0.1092–0.1559, adopted for shadow scoring
+- [x] Challenger as an artifact the API can score without LightGBM: `scripts/train_challenger.py` (`make`/`dev.ps1 train-challenger`) exports `models/lgbm-v3.json` (300 trees, pure-Python scorer `risk/tree_model.py`); parity with `predict_proba` 4.4e-16; PR-AUC 0.9681 vs lr-v2's 0.8658 on lr-v2's own held-out window
 - [ ] Shadow scoring: a second registered model scores live payments, its score is stored beside the decision and never used for it
 - [ ] Activation that every API process picks up without a restart; `rollback` to the previous version; both audited
 

@@ -88,6 +88,8 @@ uv sync --directory backend                # install locked deps into backend/.v
 ./scripts/dev.ps1 seed -Name demo          # new client + 30 days of synthetic history (prints its key)
 ./scripts/dev.ps1 train                    # retrain the model (Linux container on Windows, ADR-021)
 ./scripts/dev.ps1 train-v2                 # M11: lr-v2 (device features) + with/without comparison
+./scripts/dev.ps1 evaluate-models          # M12: challengers, calibration, cohorts, threshold search (ADR-048)
+./scripts/dev.ps1 train-challenger         # M12: LightGBM -> models/lgbm-v3.json (pure-Python trees, shadow only)
 ./scripts/dev.ps1 verify-decisions         # replay every stored decision; fails on any mismatch
 ./scripts/dev.ps1 bench-up                 # API in a Linux container (4 workers) on 127.0.0.1:8001
 ./scripts/dev.ps1 load -ApiKey <key>       # k6 200 RPS / 60 s against the bench API (ADR-022)
