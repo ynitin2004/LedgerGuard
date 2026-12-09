@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 
 
@@ -87,13 +87,23 @@ def analyst_label(decision: str) -> Label:
     raise InvalidOutcomeError(f"no label for decision {decision!r}")
 
 
-def check_occurred_at(occurred_at: datetime, payment_at: datetime, now: datetime) -> None:
+# Merchant and platform clocks disagree a little; within this, a time is clamped, not refused.
+CLOCK_SKEW = timedelta(minutes=5)
+
+
+def check_occurred_at(occurred_at: datetime, payment_at: datetime, now: datetime) -> datetime:
+    """``occurred_at`` must lie between the payment and now, give or take ``CLOCK_SKEW``.
+
+    Returns it clamped into [payment_at, now], so the stored time is never after
+    ``available_at`` (now) or before the payment.
+    """
     if occurred_at.tzinfo is None:
         raise InvalidOutcomeError("occurred_at needs a time zone")
-    if occurred_at > now:
+    if occurred_at > now + CLOCK_SKEW:
         raise InvalidOutcomeError("occurred_at is in the future")
-    if occurred_at < payment_at:
+    if occurred_at < payment_at - CLOCK_SKEW:
         raise InvalidOutcomeError("occurred_at is before the payment")
+    return min(max(occurred_at, payment_at), now)
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,7 +122,9 @@ def effective_label(
     """The payment's label as known at ``as_of`` (ADR-051).
 
     Among labelled rows available by then (analyst rows only if asked), the highest
-    priority wins; within a priority, the latest to arrive. None if nothing qualifies.
+    priority wins; within a priority, the latest to arrive; on an exact tie, the later in
+    the given order (callers pass rows in the order they were recorded). None if nothing
+    qualifies.
     """
     best: LabelEvent | None = None
     for e in events:
@@ -120,7 +132,7 @@ def effective_label(
             continue
         if e.source is LabelSource.ANALYST and not include_analyst:
             continue
-        if best is None or (PRIORITY[e.kind], e.available_at) > (
+        if best is None or (PRIORITY[e.kind], e.available_at) >= (
             PRIORITY[best.kind],
             best.available_at,
         ):

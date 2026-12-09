@@ -9,6 +9,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from ledgerguard.domain.labels import (
+    CLOCK_SKEW,
     InvalidOutcomeError,
     Label,
     LabelEvent,
@@ -53,12 +54,14 @@ def test_only_an_analyst_disposition_brings_its_own_label() -> None:
 
 def test_occurred_at_must_be_between_the_payment_and_now() -> None:
     now = T0 + timedelta(days=5)
-    check_occurred_at(T0, T0, now)  # bounds included
-    check_occurred_at(now, T0, now)
+    assert check_occurred_at(T0 + timedelta(days=1), T0, now) == T0 + timedelta(days=1)
+    # Within the clock skew allowance a time is clamped into [payment, now], not refused.
+    assert check_occurred_at(now + CLOCK_SKEW, T0, now) == now
+    assert check_occurred_at(T0 - CLOCK_SKEW, T0, now) == T0
     with pytest.raises(InvalidOutcomeError, match="future"):
-        check_occurred_at(now + timedelta(seconds=1), T0, now)
+        check_occurred_at(now + CLOCK_SKEW + timedelta(seconds=1), T0, now)
     with pytest.raises(InvalidOutcomeError, match="before the payment"):
-        check_occurred_at(T0 - timedelta(seconds=1), T0, now)
+        check_occurred_at(T0 - CLOCK_SKEW - timedelta(seconds=1), T0, now)
     with pytest.raises(InvalidOutcomeError, match="time zone"):
         check_occurred_at(datetime(2026, 12, 2), T0, now)  # noqa: DTZ001 - the point
 
@@ -79,6 +82,18 @@ def test_priority_beats_recency_and_recency_breaks_ties() -> None:
         ev(OutcomeKind.ANALYST_DISPOSITION, 2, Label.LEGIT),  # the analyst changed their mind
     ]
     assert effective_label(analyst, T0 + timedelta(days=3), include_analyst=True) is Label.LEGIT
+    # An exact tie goes to the row recorded later (callers pass rows in recorded order).
+    tie = [ev(OutcomeKind.CHARGEBACK, 1), ev(OutcomeKind.CONFIRMED_FRAUD, 1)]
+    same = [
+        ev(OutcomeKind.ANALYST_DISPOSITION, 1, Label.FRAUD),
+        ev(OutcomeKind.ANALYST_DISPOSITION, 1, Label.LEGIT),
+    ]
+    assert effective_label(same, T0 + timedelta(days=1), include_analyst=True) is Label.LEGIT
+    assert (
+        effective_label(list(reversed(same)), T0 + timedelta(days=1), include_analyst=True)
+        is Label.FRAUD
+    )
+    assert effective_label(tie, T0 + timedelta(days=1)) is Label.FRAUD
 
 
 def test_analyst_labels_are_left_out_unless_asked_for() -> None:

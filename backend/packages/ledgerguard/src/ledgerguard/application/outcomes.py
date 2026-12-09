@@ -4,11 +4,12 @@
 with its audit event. Idempotent twice over: the ``Idempotency-Key`` replays the stored
 response (namespaced apart from payment keys), and the merchant's own ``reference`` is
 unique per client, so the same chargeback is never recorded twice under two keys.
+``occurred_at`` within ``CLOCK_SKEW`` of the payment or of now is clamped, not refused.
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -35,8 +36,9 @@ from ledgerguard.domain.labels import (
     label_for,
 )
 
-# Payment and outcome keys share the idempotency table; a prefix keeps them apart.
-OUTCOME_KEY_PREFIX = "outcome:"
+# Payment and outcome keys share the idempotency table. The prefix ends in a space, which
+# no client key may contain, so no payment key can equal a prefixed outcome key.
+OUTCOME_KEY_PREFIX = "outcome "
 
 
 class OutcomeReferenceExistsError(Exception):
@@ -77,7 +79,7 @@ class RecordOutcome:
             {
                 "transaction_id": str(transaction_id),
                 "kind": kind.value,
-                "occurred_at": occurred_at.isoformat(),
+                "occurred_at": occurred_at.astimezone(UTC).isoformat(),
                 "reference": reference,
             }
         )
@@ -96,7 +98,7 @@ class RecordOutcome:
             txn = await uow.transactions.get_for_client(transaction_id, client.id)
             if txn is None:
                 raise TransactionNotFoundError(str(transaction_id))
-            check_occurred_at(occurred_at, txn.created_at, claim.now)
+            occurred_at = check_occurred_at(occurred_at, txn.created_at, claim.now)
             stored = await uow.labels.add(
                 NewLabel(
                     client_id=client.id,

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 from uuid import uuid4
 
@@ -64,7 +64,7 @@ def test_a_chargeback_is_recorded_once_with_server_time(db: Database) -> None:
         async with api_client(db) as http:
             txn = await pay(http, issued, "p-1")
             body = {"transaction_id": txn["id"], "kind": "chargeback", "reference": "cb_001"}
-            body["occurred_at"] = now_iso()
+            body["occurred_at"] = txn["created_at"]
             first = await report(http, issued, "o-1", **body)
             assert first.status_code == 201, first.text
             view = first.json()
@@ -115,7 +115,7 @@ def test_kinds_imply_their_labels(db: Database) -> None:
                     f"o-{i}",
                     transaction_id=txn["id"],
                     kind=kind,
-                    occurred_at=now_iso(),
+                    occurred_at=txn["created_at"],
                     reference=f"ref-{i}",
                 )
                 assert resp.status_code == 201, resp.text
@@ -133,7 +133,11 @@ def test_rejected_outcomes_leave_nothing_behind(db: Database) -> None:
             theirs = await pay(http, other, "p-1")
             base = {"transaction_id": txn["id"], "kind": "chargeback", "reference": "cb"}
             cases = [
-                (base | {"occurred_at": now_iso(timedelta(hours=1))}, 422, "invalid-outcome"),
+                (
+                    base | {"occurred_at": now_iso(timedelta(hours=1))},
+                    422,
+                    "invalid-outcome",
+                ),  # > skew
                 (base | {"occurred_at": now_iso(-timedelta(days=1))}, 422, "invalid-outcome"),
                 (base | {"occurred_at": "2026-12-09T10:00:00"}, 422, "validation-error"),
                 (
@@ -141,14 +145,18 @@ def test_rejected_outcomes_leave_nothing_behind(db: Database) -> None:
                     422,
                     "validation-error",
                 ),
-                (base | {"occurred_at": now_iso(), "label": "legit"}, 422, "validation-error"),
                 (
-                    base | {"occurred_at": now_iso(), "transaction_id": theirs["id"]},
+                    base | {"occurred_at": txn["created_at"], "label": "legit"},
+                    422,
+                    "validation-error",
+                ),
+                (
+                    base | {"occurred_at": theirs["created_at"], "transaction_id": theirs["id"]},
                     404,
                     "transaction-not-found",
                 ),
                 (
-                    base | {"occurred_at": now_iso(), "transaction_id": str(uuid4())},
+                    base | {"occurred_at": txn["created_at"], "transaction_id": str(uuid4())},
                     404,
                     "transaction-not-found",
                 ),
@@ -157,13 +165,17 @@ def test_rejected_outcomes_leave_nothing_behind(db: Database) -> None:
                 resp = await report(http, issued, f"bad-{i}", **body)
                 assert resp.status_code == status, (i, resp.text)
                 assert resp.json()["type"] == f"urn:ledgerguard:problem:{problem}", i
-            # The rejected requests did not keep their keys: a valid retry under one works.
-            ok = await report(http, issued, "bad-0", **(base | {"occurred_at": now_iso()}))
+            # The rejected requests did not keep their keys: valid retries under the key of
+            # a refused outcome (422) and of a not-found transaction (404) both work.
+            valid = base | {"occurred_at": txn["created_at"]}
+            ok = await report(http, issued, "bad-0", **valid)
+            assert ok.status_code == 201, ok.text
+            ok = await report(http, issued, "bad-6", **(valid | {"reference": "cb-2"}))
             assert ok.status_code == 201, ok.text
         count = await owner_query(
             db, "SELECT count(*) FROM labels WHERE client_id = :c", c=issued.client.id
         )
-        assert count[0][0] == 1
+        assert count[0][0] == 2
 
     asyncio.run(scenario())
 
@@ -173,16 +185,48 @@ def test_payment_and_outcome_keys_do_not_collide(db: Database) -> None:
         issued = await new_client(db)
         async with api_client(db) as http:
             txn = await pay(http, issued, "shared-key")
-            resp = await report(
-                http,
-                issued,
-                "shared-key",
-                transaction_id=txn["id"],
-                kind="refund",
-                occurred_at=now_iso(),
-                reference="rf-1",
+            # A payment key that looks like a prefixed outcome key cannot collide either:
+            # the prefix ends in a space, which no client key may contain.
+            other = await pay(http, issued, "outcome:shared-key")
+            for key, t in (("shared-key", txn), ("outcome:shared-key", other)):
+                resp = await report(
+                    http,
+                    issued,
+                    key,
+                    transaction_id=t["id"],
+                    kind="refund",
+                    occurred_at=t["created_at"],
+                    reference=f"rf-{key}",
+                )
+                assert resp.status_code == 201, resp.text
+            spaced = await http.post(
+                "/v1/transactions",
+                json={
+                    "merchant_id": "m_1",
+                    "merchant_category": "5411",
+                    "customer_token": "cus_outcome",
+                    "amount_minor": 100,
+                    "currency": "USD",
+                },
+                headers={"X-API-Key": issued.raw_key, "Idempotency-Key": "outcome shared-key"},
             )
-            assert resp.status_code == 201, resp.text
+            assert spaced.status_code == 422  # a space is never part of a client key
+
+    asyncio.run(scenario())
+
+
+def test_the_same_instant_in_another_offset_replays(db: Database) -> None:
+    async def scenario() -> None:
+        issued = await new_client(db)
+        async with api_client(db) as http:
+            txn = await pay(http, issued, "p-1")
+            at = datetime.fromisoformat(txn["created_at"])
+            body = {"transaction_id": txn["id"], "kind": "chargeback", "reference": "cb-tz"}
+            first = await report(http, issued, "tz", **body, occurred_at=at.isoformat())
+            shifted = at.astimezone(timezone(timedelta(hours=5, minutes=30))).isoformat()
+            again = await report(http, issued, "tz", **body, occurred_at=shifted)
+        assert first.status_code == 201, first.text
+        assert (again.status_code, again.headers.get("Idempotent-Replayed")) == (201, "true")
 
     asyncio.run(scenario())
 
@@ -198,7 +242,7 @@ def test_labels_are_append_only_and_consistent(db: Database) -> None:
                 "o-1",
                 transaction_id=txn["id"],
                 kind="chargeback",
-                occurred_at=now_iso(),
+                occurred_at=txn["created_at"],
                 reference="cb-ao",
             )
             assert resp.status_code == 201
