@@ -1,8 +1,8 @@
 """M12 reconcile: set inclusion per consumer, not equal counts.
 
 An event is *missing* when it was published and is not in the consumer's inbox. It is only
-*not checked* when the consumer could never have read it: older than the topic retention
-(7 days) AND older than the first event the consumer processed.
+*not checked* when the consumer could never have read it: published before the topic
+retention (7 days) AND before the first event the consumer processed.
 """
 
 from __future__ import annotations
@@ -27,16 +27,23 @@ def db() -> Iterator[Database]:
         yield database
 
 
-async def event(db: Database, *, age_days: float, published: bool = True) -> UUID:
+async def event(
+    db: Database,
+    *,
+    age_days: float,
+    published: bool = True,
+    published_age_days: float | None = None,
+) -> UUID:
     event_id = uuid4()
     await owner_query(
         db,
         "INSERT INTO outbox_events (event_id, aggregate_type, aggregate_id, event_type, "
         "schema_version, payload, created_at, published_at) VALUES (:id, 'transaction', 'a', "
         "'transaction.evaluated', 1, '{}', now() - make_interval(secs => :s), "
-        "CASE WHEN :p THEN now() END)",
+        "CASE WHEN :p THEN now() - make_interval(secs => :ps) END)",
         id=event_id,
         s=age_days * 86400,
+        ps=(age_days if published_age_days is None else published_age_days) * 86400,
         p=published,
     )
     return event_id
@@ -69,15 +76,18 @@ def test_coverage_counts_missing_events_and_only_unreadable_ones_are_unchecked(
         old = await event(db, age_days=10)  # past retention
         recent = await event(db, age_days=3)  # within retention
         new = await event(db, age_days=1)
+        # Created long ago but published 2 days ago (a publisher backlog): retention counts
+        # from publication, so it is still on the topic and can be missed.
+        backlogged = await event(db, age_days=12, published_age_days=2)
         await event(db, age_days=40, published=False)  # unpublished: not a consumer's concern
-        everything = (ancient, old, recent, new)
+        everything = (ancient, old, recent, new, backlogged)
 
         # Saw everything: complete.
         for e in everything:
             await seen(db, "complete", e)
         # Never ran: every published event is missing, none is excused.
         # Added late (first event seen is 1 day old): the two past retention could not be
-        # read; the 3-day-old one is still on the topic, so it is missing.
+        # read; the 3-day-old one and the backlogged one are still on the topic: missing.
         await seen(db, "late", new)
         # First event seen is 30 days old: the 10-day-old gap is a real miss, not retention.
         await seen(db, "gap", ancient)
@@ -86,9 +96,9 @@ def test_coverage_counts_missing_events_and_only_unreadable_ones_are_unchecked(
         # Inbox rows whose outbox row the janitor purged do not inflate the count.
         await seen(db, "complete", uuid4())
 
-        assert await coverage(db, "complete") == (4, 0, 0)
-        assert await coverage(db, "never-ran") == (0, 4, 0)
-        assert await coverage(db, "late") == (1, 1, 2)
-        assert await coverage(db, "gap") == (3, 1, 0)
+        assert await coverage(db, "complete") == (5, 0, 0)
+        assert await coverage(db, "never-ran") == (0, 5, 0)
+        assert await coverage(db, "late") == (1, 2, 2)
+        assert await coverage(db, "gap") == (3, 2, 0)
 
     asyncio.run(scenario())

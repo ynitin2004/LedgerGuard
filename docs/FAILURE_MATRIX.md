@@ -1,7 +1,7 @@
 # Failure Matrix
 
 Every row ends with a passing automated test or a scripted demo (M6 acceptance: **met**).
-The scripted demo for the infrastructure rows is the chaos drill, `scripts/chaos.py` (`./scripts/dev.ps1 chaos` / `make chaos`): it stops Redis, SIGKILLs the publisher and a consumer, terminates every app DB connection and stalls a table for 2 s, all under 200 RPS, then reconciles outbox = topic = inbox (BENCHMARK.md, 2026-12-04).
+The scripted demo for the infrastructure rows is the chaos drill, `scripts/chaos.py` (`./scripts/dev.ps1 chaos` / `make chaos`): it stops Redis, SIGKILLs the publisher and a consumer, terminates every app DB connection and stalls a table for 2 s, all under 200 RPS, then reconciles: every published outbox event in each consumer's inbox (compared counts until M12; BENCHMARK.md, 2026-12-04).
 **Verified** = proven in this repo with the evidence named. Everything else is the agreed design, **planned**.
 
 | # | Scenario | What happens | Persisted state | Retry safe? | Recovery | Evidence |

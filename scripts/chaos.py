@@ -11,7 +11,7 @@ Timeline (default 200 RPS for 180 s of k6 hot-path load):
   t+130 s app DB connections terminated F12  in-flight requests 503, pool reconnects
   t+150 s a 2 s DB stall (table lock)   F4d  requests behind it wait or fail fast
 Then: wait for the backlog to drain, replay anything dead-lettered, and run
-`apps.worker reconcile --strict` (outbox = topic = inbox). Exit code 0 only if it holds.
+`apps.worker reconcile --strict` (every published outbox event in each consumer's inbox). Exit code 0 only if it holds.
 The k6 summary (p50 / p93 / p97 / p99, error count) lands in load/results/chaos-latest.json.
 """
 

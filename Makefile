@@ -97,7 +97,7 @@ bench-up: env image  ## Containerised API (4 workers) on 127.0.0.1:8001 + event 
 workers-up: env image  ## Start the event workers (outbox-publisher, feature-updater, shadow-scorer)
 	docker compose --profile workers up -d --no-build outbox-publisher feature-updater shadow-scorer
 
-reconcile: env  ## Outbox vs topic vs inbox counts (fails if not reconciled)
+reconcile: env  ## Every published outbox event in each consumer's inbox (fails if not)
 	docker compose --profile workers run --rm --no-deps feature-updater /opt/venv/bin/python -m apps.worker reconcile --strict
 
 webhook-redeliver: env  ## One more attempt for a dead webhook delivery: make webhook-redeliver DELIVERY=<id>  (or DELIVERY=all), OPERATOR=<name>

@@ -119,17 +119,18 @@ async def _replay(settings: Settings, event_id: str | None) -> None:
 RECONCILED_CONSUMERS = ("feature-updater", "shadow-scorer")
 
 # Per consumer: published outbox events it processed, events it is missing, and events it
-# could never read. The last are older than the topic retention (Redpanda default 7 days) AND
-# older than the first event the consumer processed: a consumer added to a long-lived stack
-# (shadow-scorer, M12). On a fresh stack, as in CI, the set is empty and every event is checked.
+# could never read. The last were published before the topic retention (Redpanda default
+# 7 days, counted from the message's publish time) AND before the first event the consumer
+# processed: a consumer added to a long-lived stack (shadow-scorer, M12). On a fresh stack,
+# as in CI, the set is empty and every event is checked.
 COVERAGE_SQL = """
 WITH first_seen AS (
-    SELECT coalesce(min(o.created_at), '-infinity') AS since
+    SELECT coalesce(min(o.published_at), '-infinity') AS since
     FROM consumer_inbox i JOIN outbox_events o ON o.event_id = i.event_id
     WHERE i.consumer_name = :consumer
 ), events AS (
     SELECT i.event_id IS NOT NULL AS seen,
-           o.created_at < f.since AND o.created_at < now() - interval '7 days' AS unreadable
+           o.published_at < f.since AND o.published_at < now() - interval '7 days' AS unreadable
     FROM outbox_events o
     CROSS JOIN first_seen f
     LEFT JOIN consumer_inbox i ON i.consumer_name = :consumer AND i.event_id = o.event_id
@@ -178,7 +179,8 @@ async def _reconcile(settings: Settings, strict: bool) -> int:
     lines = [
         f"outbox events:                {outbox}\n",
         f"  still unpublished:          {unpublished}\n",
-        f"messages on {TOPIC_EVENTS}:      {sent} (re-sent duplicates: {max(0, sent - outbox)})\n",
+        # Not compared with the outbox: offsets only grow, the janitor shrinks the outbox.
+        f"messages on {TOPIC_EVENTS}:      {sent}\n",
     ]
     for name, (processed, missing, unreadable) in coverage.items():
         lines.append(f"{'processed by ' + name + ':':<30}{processed} (missing: {missing})\n")
@@ -188,11 +190,12 @@ async def _reconcile(settings: Settings, strict: bool) -> int:
                 f"{name} first ran)\n"
             )
     lines.append(f"dead-lettered:                {dead}\n")
-    lines.append(
-        "RECONCILED: every event published and processed exactly once\n"
-        if ok
-        else "NOT RECONCILED\n"
-    )
+    unchecked = any(int(row[2]) for row in coverage.values())
+    if not ok:
+        lines.append("NOT RECONCILED\n")
+    else:
+        scope = "every checked event" if unchecked else "every event"
+        lines.append(f"RECONCILED: {scope} published and processed exactly once\n")
     sys.stdout.write("".join(lines))
     return 0 if ok or not strict else 1
 
@@ -223,7 +226,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     roles.add_parser("outbox-publisher", help="publish the transactional outbox to Kafka")
     roles.add_parser("feature-updater", help="consume txn.events into Redis velocity windows")
     roles.add_parser("shadow-scorer", help="score each decision with the shadow model (M12)")
-    reconcile = roles.add_parser("reconcile", help="compare outbox, topic and inbox counts")
+    reconcile = roles.add_parser(
+        "reconcile", help="every published outbox event in each consumer's inbox"
+    )
     reconcile.add_argument("--strict", action="store_true", help="exit 1 if not reconciled")
     replay = roles.add_parser("replay-dlq", help="send dead-lettered events back for retry")
     target = replay.add_mutually_exclusive_group(required=True)
