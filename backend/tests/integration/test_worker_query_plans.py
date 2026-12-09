@@ -98,9 +98,7 @@ def test_the_case_lease_can_use_the_claimable_index(db: Database) -> None:
 
 def test_the_budget_sums_can_use_the_paid_rows_index(db: Database) -> None:
     async def scenario() -> None:
-        sql, params = await captured_sql(
-            db, lambda uow: uow.llm_usage.total_spend(), "llm_usage"
-        )
+        sql, params = await captured_sql(db, lambda uow: uow.llm_usage.total_spend(), "llm_usage")
         assert "ix_llm_usage_paid" in await plan(db, sql, params)
 
     asyncio.run(scenario())
