@@ -416,6 +416,59 @@ class CaseActionRow(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+class LabelRow(Base):
+    """An outcome of a payment, possibly carrying a fraud/legit label (M13, ADR-051).
+
+    Append-only for the app role: a correction is a new row. ``available_at`` is when the
+    platform learned it, set by the server for live outcomes.
+    """
+
+    __tablename__ = "labels"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('chargeback', 'confirmed_fraud', 'confirmed_legit', 'refund', "
+            "'dispute_opened', 'analyst_disposition')",
+            name="kind",
+        ),
+        CheckConstraint("source IN ('merchant', 'analyst', 'generator')", name="source"),
+        # The label follows from the kind; only an analyst disposition carries its own.
+        CheckConstraint(
+            "(kind IN ('chargeback', 'confirmed_fraud') AND label IS NOT DISTINCT FROM 'fraud') "
+            "OR (kind = 'confirmed_legit' AND label IS NOT DISTINCT FROM 'legit') "
+            "OR (kind IN ('refund', 'dispute_opened') AND label IS NULL) "
+            "OR (kind = 'analyst_disposition' AND label IS NOT NULL "
+            "AND label IN ('fraud', 'legit'))",
+            name="label_matches_kind",
+        ),
+        CheckConstraint("available_at >= occurred_at", name="available_after_occurred"),
+        # Analyst rows only from case actions, and case actions only as analyst rows.
+        CheckConstraint(
+            "(source = 'analyst') = (kind = 'analyst_disposition')", name="analyst_source"
+        ),
+        UniqueConstraint("client_id", "source", "external_id"),
+        Index("ix_labels_client_id_available_at", "client_id", "available_at"),
+        Index("ix_labels_transaction_id", "transaction_id"),
+    )
+
+    id: Mapped[UUID] = _uuid_pk()
+    client_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("api_clients.id"), nullable=False
+    )
+    transaction_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("transactions.id"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    label: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    external_id: Mapped[str] = mapped_column(Text, nullable=False)
+    actor: Mapped[str | None] = mapped_column(Text)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    available_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    recorded_at: Mapped[datetime] = _created_at()
+
+
 class WebhookEndpointRow(Base):
     """A merchant's webhook URL. The signing secret is derived, never stored (ADR-037)."""
 

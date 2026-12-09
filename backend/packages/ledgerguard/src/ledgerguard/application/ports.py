@@ -12,6 +12,7 @@ from types import TracebackType
 from typing import Any, Protocol, Self
 from uuid import UUID
 
+from ledgerguard.domain.labels import Label, LabelSource, OutcomeKind
 from ledgerguard.domain.transactions import NewTransaction, Transaction
 from ledgerguard.events.schemas import Envelope
 from ledgerguard.investigation.evidence import (
@@ -166,6 +167,44 @@ class RiskDecisionRepository(Protocol):
 class ShadowScoreRepository(Protocol):
     async def add(self, risk_decision_id: UUID, model_version: str, score: float) -> bool:
         """Append a shadow score; False if this decision already has one from this model."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class NewLabel:
+    """An outcome to append (M13, ADR-051). ``label`` must match ``kind`` (domain rule)."""
+
+    client_id: UUID
+    transaction_id: UUID
+    kind: OutcomeKind
+    label: Label | None
+    source: LabelSource
+    external_id: str
+    # None: now, by the database clock (also what ``available_at`` gets).
+    occurred_at: datetime | None
+    actor: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class StoredLabel:
+    id: UUID
+    client_id: UUID
+    transaction_id: UUID
+    kind: OutcomeKind
+    label: Label | None
+    source: LabelSource
+    external_id: str
+    occurred_at: datetime
+    available_at: datetime
+    recorded_at: datetime
+    actor: str | None
+
+
+class LabelRepository(Protocol):
+    """Append-only outcomes. ``available_at`` is the database time of the insert."""
+
+    async def add(self, new: NewLabel) -> StoredLabel | None:
+        """Append; None if this client already has ``external_id`` from this source."""
         ...
 
 
@@ -744,6 +783,9 @@ class UnitOfWork(Protocol):
 
     @property
     def shadow_scores(self) -> ShadowScoreRepository: ...
+
+    @property
+    def labels(self) -> LabelRepository: ...
 
     @property
     def outbox(self) -> OutboxRepository: ...

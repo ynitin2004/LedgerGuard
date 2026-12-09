@@ -19,10 +19,19 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from apps.api.middleware import BodySizeLimitMiddleware
 from apps.api.problems import install_problem_handlers
-from apps.api.routers import admin, health, investigations, overview, transactions, webhooks
+from apps.api.routers import (
+    admin,
+    health,
+    investigations,
+    outcomes,
+    overview,
+    transactions,
+    webhooks,
+)
 from ledgerguard import __version__
 from ledgerguard.application.analyst import ApplyCaseAction, GetCase, GetRelated, ListCases
 from ledgerguard.application.api_clients import CachingAuthenticator
+from ledgerguard.application.outcomes import RecordOutcome
 from ledgerguard.application.overview import GetOverview, GetRiskConfig
 from ledgerguard.application.transactions import (
     CreateTransaction,
@@ -119,6 +128,10 @@ def create_app(settings: Settings | None = None, probes: list[Probe] | None = No
         )
         app.state.get_transaction = GetTransaction(uow_factory)
         app.state.list_decisions = ListDecisions(uow_factory)
+        # M13: outcomes reported by merchants (ADR-051)
+        app.state.record_outcome = RecordOutcome(
+            uow_factory, timedelta(seconds=settings.idempotency_ttl_s)
+        )
         # M5: analyst API, webhooks, admin
         app.state.list_cases = ListCases(uow_factory)
         app.state.get_overview = GetOverview(uow_factory, settings.llm_budget_usd)
@@ -181,6 +194,7 @@ def create_app(settings: Settings | None = None, probes: list[Probe] | None = No
     install_problem_handlers(app)
     app.include_router(health.router)
     app.include_router(transactions.router)
+    app.include_router(outcomes.router)
     app.include_router(investigations.router)
     app.include_router(webhooks.router)
     app.include_router(admin.router)

@@ -288,3 +288,49 @@ def test_overview_is_tenant_scoped_and_risk_config_shows_the_served_engine(db: D
             assert (await http.get("/v1/risk/config")).status_code == 401
 
     asyncio.run(scenario())
+
+
+def test_approve_and_decline_record_analyst_labels(db: Database) -> None:
+    """M13 (ADR-051): an override also appends an analyst label, in the same transaction;
+    notes and assignments do not."""
+
+    async def scenario() -> None:
+        merchant = await new_client(db, "labels")
+        async with api_client(db, **SETTINGS) as http:
+            first_case, second_case = (await cases_for(db, http, merchant, "cus_labels"))[:2]
+            headers = bearer("analyst", merchant.client.tenant_id, sub="lab")
+            for case_id, body in (
+                (first_case, {"action": "assign"}),
+                (first_case, {"action": "note", "note": "Looks fine."}),
+                (first_case, {"action": "approve"}),
+                (second_case, {"action": "decline"}),
+            ):
+                r = await http.post(
+                    f"/v1/investigations/{case_id}/actions", json=body, headers=headers
+                )
+                assert r.status_code == 200, r.text
+        rows = await owner_query(
+            db,
+            "SELECT c.id, l.kind, l.label, l.source, l.actor, l.external_id = d.id::text, "
+            "l.available_at = l.occurred_at "
+            "FROM labels l JOIN investigation_cases c ON c.transaction_id = l.transaction_id "
+            "JOIN risk_decisions d ON d.transaction_id = l.transaction_id "
+            "AND d.policy_version LIKE '%+analyst_override' "
+            "WHERE l.client_id = :m ORDER BY l.recorded_at",
+            m=merchant.client.id,
+        )
+        assert rows == [
+            (first_case, "analyst_disposition", "legit", "analyst", "lab", True, True),
+            (second_case, "analyst_disposition", "fraud", "analyst", "lab", True, True),
+        ]
+        audited = await owner_query(
+            db,
+            "SELECT a.metadata->>'label_id' = l.id::text FROM audit_events a "
+            "JOIN investigation_cases c ON a.resource_id = c.id::text "
+            "JOIN labels l ON l.transaction_id = c.transaction_id "
+            "WHERE a.action IN ('case.approve', 'case.decline') AND c.client_id = :m",
+            m=merchant.client.id,
+        )
+        assert audited == [(True,), (True,)]
+
+    asyncio.run(scenario())

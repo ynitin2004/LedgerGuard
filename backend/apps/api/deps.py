@@ -15,6 +15,7 @@ from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBea
 
 from apps.api.problems import URN, ProblemError
 from ledgerguard.application.api_clients import CachingAuthenticator
+from ledgerguard.application.outcomes import RecordOutcome
 from ledgerguard.application.ports import ApiClient, Principal, UnitOfWorkFactory
 from ledgerguard.application.transactions import (
     CreateTransaction,
@@ -93,6 +94,11 @@ async def rate_limited_client(
 
 def get_create_transaction(request: Request) -> CreateTransaction:
     use_case: CreateTransaction = request.app.state.create_transaction
+    return use_case
+
+
+def get_record_outcome(request: Request) -> RecordOutcome:
+    use_case: RecordOutcome = request.app.state.record_outcome
     return use_case
 
 

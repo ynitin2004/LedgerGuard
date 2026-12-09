@@ -19,7 +19,7 @@ Status: ✅ done · 🟡 in progress / partially verified · ⬜ not started
 | 9.1 | — | Evidence hygiene and fixes (ADR-046, ADR-049, ADR-050) | 🟡 done except Supabase key rotation (user); clean re-measure done 2026-12-09 (5 of 5 isolated) |
 | 11 | — | Fraud signals: device / IP / email / card identifiers, entity links (ADR-047) | ✅ done — benchmark 2026-12-09 (4 of 5 with device IDs); shared-IP scenario not built |
 | 12 | — | ML evaluation and governance: calibration, cohorts, challenger, shadow scoring (ADR-048) | ✅ done — LightGBM in shadow (live PR-AUC 0.8963 vs 0.6388), hot activation, benchmarks recorded |
-| 13 | — | Outcomes feedback: disputes, chargebacks, delayed labels | ⬜ |
+| 13 | — | Outcomes feedback: disputes, chargebacks, delayed labels (ADR-051) | 🟡 |
 | 14 | — | Analyst console v2 ([DESIGN.md](DESIGN.md)) | ⬜ |
 | 15 | — | Reliability: contract tests, webhook delivery log and redelivery endpoint, drills | ⬜ |
 | 10 | 16 | EC2 + compose.prod + Caddy, Supabase prod, SSM, demo | ⬜ runs last (ADR-046) |
@@ -266,12 +266,14 @@ Provisional targets: every number below is produced by a repository script and r
 - [x] Benchmarks (2026-12-09, BENCHMARK.md): shadow-scorer and model watcher cost nothing measurable on the hot path (p99 71.8/45.9/37.9 ms on, 76.1/41.1/37.4 off); a v1 activation and rollback in the middle of a 200 RPS run: 0 errors, p99 70.8 ms, every API worker switched within about 6 s
 - [x] ADR-021 updated: numpy, scikit-learn, LightGBM and confluent-kafka load natively on the primary PC since 2026-12-09
 
-## M13 — Outcomes feedback (planned)
+## M13 — Outcomes feedback (in progress, ADR-051; design agreed 2026-12-09: merchant endpoint plus simulator, analyst labels kept out of training by default, matured unlabelled payments counted as legitimate)
 Provisional targets: a training set built at time T contains no label that became available after T (test); model metrics over time come only from arrived labels. The design and its ADR are agreed first.
 
+- [x] ADR-051; `domain/labels.py`: implied labels, analyst labels, the label as of a time (unit and Hypothesis tests: later labels never change the label as of a cut-off)
+- [x] `labels` table (migration 0014), append-only for the app role, CHECKs tie the label to the kind; `POST /v1/outcomes` (idempotent, server-set `available_at`, reference unique per merchant; `test_outcomes.py`)
+
 - [ ] Outcome events: simulated dispute, chargeback, refund, confirmed fraud, confirmed legitimate, arriving with a realistic delay
-- [ ] Label table: source (generator, chargeback, analyst), `occurred_at`, `available_at`; append-only
-- [ ] Analyst dispositions recorded as one label source (they are not ground truth)
+- [x] Analyst dispositions recorded as one label source (they are not ground truth): approve and decline append an `analyst_disposition` label in the override's transaction (`test_analyst_api.py`)
 - [ ] Dataset builder that takes a cut-off time; leakage test
 - [ ] Metrics over time (precision, recall at the decline threshold) with a fixed rule for "degraded"
 

@@ -20,6 +20,7 @@ from sqlalchemy import exc as sa_exc
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ledgerguard.application.analyst import CaseNotFoundError
+from ledgerguard.application.outcomes import OutcomeReferenceExistsError
 from ledgerguard.application.ports import RiskEngineUnavailableError
 from ledgerguard.application.transactions import (
     IdempotencyKeyReusedError,
@@ -27,6 +28,7 @@ from ledgerguard.application.transactions import (
 )
 from ledgerguard.application.webhooks import WebhookEndpointNotFoundError
 from ledgerguard.domain.cases import InvalidTransitionError
+from ledgerguard.domain.labels import InvalidOutcomeError
 from ledgerguard.domain.pagination import InvalidCursorError
 from ledgerguard.domain.transactions import InvalidTransactionError
 from ledgerguard.infrastructure.db.errors import DATABASE_UNAVAILABLE, is_database_unavailable
@@ -231,6 +233,13 @@ def install_problem_handlers(app: FastAPI) -> None:
         _simple(409, "case-transition-invalid", "Action not allowed", detail=True),
     )
     app.add_exception_handler(InvalidCursorError, _simple(400, "invalid-cursor", "Invalid cursor"))
+    app.add_exception_handler(
+        InvalidOutcomeError, _simple(422, "invalid-outcome", "Outcome not accepted", detail=True)
+    )
+    app.add_exception_handler(
+        OutcomeReferenceExistsError,
+        _simple(409, "outcome-reference-exists", "This outcome reference was already reported"),
+    )
     app.add_exception_handler(
         UnsafeUrlError, _simple(422, "unsafe-webhook-url", "Webhook URL not allowed", detail=True)
     )

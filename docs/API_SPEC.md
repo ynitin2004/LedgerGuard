@@ -106,6 +106,9 @@ Per API client, fixed one-second window, `LG_RATE_LIMIT_PER_SECOND` (default 100
 ### Admin (M5): admin JWT
 `POST/GET /v1/admin/api-clients`, `POST /v1/admin/api-clients/{id}/revoke`, `GET /v1/admin/models` (each item also has `shadow` and `activated_at` since M12), `POST /v1/admin/models/{version}/activate` (every API process switches within `LG_MODEL_REFRESH_S`, default 5 s, since M12; the response's `takes_effect` says which; `409 model-not-servable` for a tree model, which can only be the shadow, M12), `POST /v1/admin/models/rollback` (M12: reactivates the most recently active other version; `404` if there is none). Activation and rollback audit the replaced version. Every change is audited; a refused request changes nothing and is not.
 
+### `POST /v1/outcomes` (M13, ADR-051): `X-API-Key`, `Idempotency-Key`
+Body `{transaction_id, kind, occurred_at, reference}`, unknown fields rejected. `kind` is one of `chargeback`, `confirmed_fraud`, `confirmed_legit`, `refund`, `dispute_opened`. The label follows from the kind (`fraud`, `legit`, or none for a refund or an open dispute); the client cannot send one. `occurred_at` needs a time zone, may not be in the future or before the payment (422 `invalid-outcome`). `reference` is the merchant's own ID (for example the chargeback ID), 1–128 printable characters, unique per merchant: a second report with the same reference under another key is 409 `outcome-reference-exists`. 201 → `{id, transaction_id, kind, label, reference, occurred_at, available_at}`; `available_at` is server time (when the platform learned it). Retries with the same key and body replay the response (`Idempotent-Replayed: true`); the key may be up to 247 characters, kept apart from payment keys. Another merchant's or an unknown transaction is 404 `transaction-not-found`. Audited as `outcome.recorded`. Analyst approve and decline on a case also append a label (`analyst_disposition`), in the same transaction as the override.
+
 ## Planned
 | Method & path | Auth | Purpose | Milestone |
 |---|---|---|---|
@@ -113,7 +116,6 @@ Per API client, fixed one-second window, `LG_RATE_LIMIT_PER_SECOND` (default 100
 | `GET /v1/investigations`: `score` and current decision in each item; filter on the current decision | JWT | Risk score and band per queue row; "approved after review" tab | M14 |
 | `GET /v1/overview`: previous-window figures | JWT | Change against the previous period on the stat tiles | M14 |
 | `GET /v1/analysts` | JWT | Analysts in the caller's tenant, for an assignee picker; `assignee` is validated against it | M14 |
-| `POST /v1/outcomes` (or an internal event; decided in the M13 design) | to be decided | Simulated dispute, chargeback, refund and confirmed-fraud outcomes | M13 |
 | `GET /v1/models/performance` | JWT | Model metrics over time from arrived labels; shadow challenger against the active model | M12, M13 |
 | `GET /v1/webhook-endpoints/{id}/deliveries`, `POST …/deliveries/{id}/redeliver` | `X-API-Key` | Delivery log and redelivery of a `dead` delivery | M15 |
 

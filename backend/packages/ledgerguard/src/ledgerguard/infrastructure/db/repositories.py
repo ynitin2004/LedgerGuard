@@ -28,16 +28,19 @@ from ledgerguard.application.ports import (
     ModelNotServableError,
     ModelRoleError,
     ModelSummary,
+    NewLabel,
     OutboxBacklog,
     OutboxMessage,
     OverviewStats,
     RelatedGraph,
     RelatedLink,
     RiskDecisionRecord,
+    StoredLabel,
     StoredRiskDecision,
     UnknownModelError,
     WebhookEndpoint,
 )
+from ledgerguard.domain.labels import Label, LabelSource, OutcomeKind
 from ledgerguard.domain.transactions import (
     Decision,
     NewTransaction,
@@ -54,6 +57,7 @@ from ledgerguard.infrastructure.db.models import (
     DocumentRow,
     IdempotencyRecordRow,
     InvestigationCaseRow,
+    LabelRow,
     LlmUsageRow,
     ModelRegistryRow,
     OutboxEventRow,
@@ -439,6 +443,49 @@ class SqlShadowScoreRepository:
             .returning(ShadowScoreRow.risk_decision_id)
         )
         return inserted is not None
+
+
+class SqlLabelRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, new: NewLabel) -> StoredLabel | None:
+        row = (
+            await self._session.execute(
+                pg_insert(LabelRow)
+                .values(
+                    client_id=new.client_id,
+                    transaction_id=new.transaction_id,
+                    kind=new.kind.value,
+                    label=None if new.label is None else new.label.value,
+                    source=new.source.value,
+                    external_id=new.external_id,
+                    actor=new.actor,
+                    occurred_at=func.now() if new.occurred_at is None else new.occurred_at,
+                )
+                .on_conflict_do_nothing(
+                    index_elements=[LabelRow.client_id, LabelRow.source, LabelRow.external_id]
+                )
+                .returning(LabelRow)
+            )
+        ).scalar_one_or_none()
+        return None if row is None else _stored_label(row)
+
+
+def _stored_label(row: LabelRow) -> StoredLabel:
+    return StoredLabel(
+        id=row.id,
+        client_id=row.client_id,
+        transaction_id=row.transaction_id,
+        kind=OutcomeKind(row.kind),
+        label=None if row.label is None else Label(row.label),
+        source=LabelSource(row.source),
+        external_id=row.external_id,
+        occurred_at=row.occurred_at,
+        available_at=row.available_at,
+        recorded_at=row.recorded_at,
+        actor=row.actor,
+    )
 
 
 # Advisory lock key for model role changes (arbitrary, fixed; "LGMODEL" as bytes).

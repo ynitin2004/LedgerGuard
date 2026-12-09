@@ -20,11 +20,13 @@ from ledgerguard.application.ports import (
     CaseFilters,
     CaseRecord,
     ModelSummary,
+    NewLabel,
     Principal,
     UnitOfWork,
     UnitOfWorkFactory,
 )
 from ledgerguard.domain.cases import next_status, override_decision
+from ledgerguard.domain.labels import LabelSource, OutcomeKind, analyst_label
 from ledgerguard.domain.pagination import InvalidCursorError, decode_cursor, encode_cursor
 from ledgerguard.events.schemas import Envelope, TransactionDecisionOverriddenV1
 
@@ -200,10 +202,25 @@ class ApplyCaseAction:
                 decision_id = await uow.risk_decisions.add_override(
                     latest, override, principal.user_id
                 )
+                # M13 (ADR-051): the disposition is also a label, kept out of training
+                # sets by default. The override's decision ID makes it unique.
+                label = await uow.labels.add(
+                    NewLabel(
+                        client_id=case.client_id,
+                        transaction_id=case.transaction_id,
+                        kind=OutcomeKind.ANALYST_DISPOSITION,
+                        label=analyst_label(override),
+                        source=LabelSource.ANALYST,
+                        external_id=str(decision_id),
+                        occurred_at=None,
+                        actor=principal.user_id,
+                    )
+                )
                 metadata |= {
                     "previous_decision": latest.decision,
                     "decision": override,
                     "risk_decision_id": str(decision_id),
+                    "label_id": None if label is None else str(label.id),
                 }
                 event = TransactionDecisionOverriddenV1(
                     transaction_id=case.transaction_id,
