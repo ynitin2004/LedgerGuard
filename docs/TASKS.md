@@ -17,7 +17,7 @@ Status: ✅ done · 🟡 in progress / partially verified · ⬜ not started
 | 8.1 | — | Retrieval optimisation against targets fixed in advance (not in plan v2, ADR-044) | ✅ done; judge checked by hand (0.875 agreement, no false passes) |
 | 9 | 14–15 | Next.js analyst dashboard | ✅ done — Playwright flow recorded (3 passed); Vercel deferred |
 | 9.1 | — | Evidence hygiene and fixes (ADR-046, ADR-049, ADR-050) | 🟡 done except Supabase key rotation (user) and the clean final re-measure (needs host memory); tail regression cause found and fixed |
-| 11 | — | Fraud signals: device / IP / email / card identifiers, entity links (ADR-047) | 🟡 |
+| 11 | — | Fraud signals: device / IP / email / card identifiers, entity links (ADR-047) | ✅ (benchmark pending) |
 | 12 | — | ML evaluation and governance: calibration, cohorts, challenger, shadow scoring (ADR-048) | ⬜ |
 | 13 | — | Outcomes feedback: disputes, chargebacks, delayed labels | ⬜ |
 | 14 | — | Analyst console v2 ([DESIGN.md](DESIGN.md)) | ⬜ |
@@ -231,20 +231,21 @@ The user's tasks:
 - [ ] Rotate the Supabase secret key (it was pasted in chat during M9 setup) and turn off public sign-up in the Supabase dashboard
 - [x] One-time machine setup in CLAUDE.md: confirmed 2026-12-09 that this is still the first PC; the section stays for the next machine
 
-## M11 — Fraud signals (in progress, ADR-047; design agreed 2026-12-09)
+## M11 — Fraud signals (closed 2026-12-09 except the benchmark, ADR-047; design agreed 2026-12-09)
 Provisional targets: one shared-device scenario works end to end (payment → features → rule or model → case evidence) before a second scenario is added; the model is compared with and without the new feature family on the same split; no link crosses a tenant (tests); hot path stays p99 < 100 ms at 200 RPS. The design is agreed in chat before any code.
 
 - [x] API: optional synthetic identifiers on `POST /v1/transactions` (`device_id`, `ip_address`, `email_sha256`, `card_fingerprint`); old clients keep working, their request hash and response unchanged (`test_payment_identifiers.py`, unit and integration)
 - [x] Migration 0012: four nullable identifier columns on `transactions`, CHECK on `email_sha256` (instant: the column is new and all NULL), partial covering device index built CONCURRENTLY; no new grant needed (table-level)
 - [x] Synthetic generator: `device_ring` scenario behind `SyntheticConfig(devices=True)` with household sharing as noise and 20% of customers without a device; the default output is unchanged, so `lr-v1` still reproduces (`test_device_features.py`)
-- [ ] Shared-IP scenario: only after the device scenario lands end to end (case evidence, related endpoint, benchmark)
+- [x] Shared-IP scenario: **not built** (it was conditional on the device scenario); IP, email and card columns stay stored and unused (ADR-047)
 - [x] Features in the one shared function: 5 device features, one tenant-scoped indexed query on the hot path only when a device is sent (`test_device_signals.py`: plan uses the partial device index)
 - [x] Rules 1.1 (`SHARED_DEVICE >= 4`, `DEVICE_FAIL_BURST >= 5`) shipped as the default; thresholds stay 1.0
 - [x] `lr-v2` trained with and without the device family on the same split: PR-AUC 0.8658 against 0.6713, adopted under ADR-005 (MODEL_CARD.md); `register-model` activates it
-- [ ] Tenant-scoped link queries in Postgres (indexed, recursive to a fixed depth) and a related-entities endpoint for analysts
-- [ ] Case evidence carries the linked entities with stable IDs the investigator can cite
+- [x] Tenant-scoped link queries in Postgres (two hops: customer → devices → customers, indexed) and `GET /v1/investigations/{id}/related` for analysts (`test_device_cases.py`, plan test with realistic data)
+- [x] Case evidence carries a `device_link` item, `<risk_decision_id>:DEVICE`, that the investigator can cite
 - [x] Tests: device features, generator, rules 1.1, a pre-M11 snapshot replaying under 1.0, the same device in two tenants never linking
-- [ ] Still to do: `verify-decisions` on a stack with rules 1.1 + `lr-v2` decisions; link-query latency and the hot path at 200 RPS with device IDs in BENCHMARK.md
+- [x] `verify-decisions` on the stack: 1,109,912 decisions, 0 mismatches, 180 of them made by the API with `rules@1.1+model@v2` (MODEL_CARD.md, Versioning)
+- [ ] **Open, blocked on host memory (as the M9.1 re-measure):** the hot path at 200 RPS with device IDs and the related-graph latency, p50/p93/p97/p99, in BENCHMARK.md
 
 ## M12 — ML evaluation and governance (planned, ADR-048)
 Provisional targets: every number below is produced by a repository script and recorded in MODEL_CARD.md; a challenger is adopted only under ADR-005 (PR-AUC gain ≥ 0.05) and otherwise the result is recorded as "not adopted"; shadow scoring changes no decision (test).

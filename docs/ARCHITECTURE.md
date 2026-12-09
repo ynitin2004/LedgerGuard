@@ -154,7 +154,7 @@ One EC2 host with `compose.prod.yml` and Caddy TLS, Supabase Postgres and Auth, 
 
 ## Planned after M9 (ADR-046, [ROADMAP.md](ROADMAP.md))
 Not code yet, except where marked.
-- **M11 fraud signals (in progress):** optional device, IP, email-hash and card-fingerprint identifiers on payments are implemented (columns on `transactions`, migration 0012); five device features in the shared feature function, rules 1.1 and `lr-v2` are implemented (one tenant-scoped indexed device query on the hot path, only when a device is sent); still planned: link queries over those columns with indexed and recursive queries, no graph database (ADR-047).
+- **M11 fraud signals (implemented):** optional device, IP, email-hash and card-fingerprint identifiers on payments (columns on `transactions`, migration 0012); five device features in the shared feature function, rules 1.1 and `lr-v2` (one tenant-scoped indexed device query on the hot path, only when a device is sent); `device_link` case evidence and a two-hop related-entities endpoint over the device index, no graph database (ADR-047). Only devices are linked; the other identifiers are stored.
 - **M12 model governance:** a challenger model may score in shadow, stored beside the decision and never an input to it (ADR-048); activation that every API process picks up without a restart. Today the engine is cached per process and a new active model takes effect on restart.
 - **M13 outcomes:** simulated disputes and chargebacks as events, an append-only label table with source and availability time, training sets cut at a point in time.
 - **M14 console v2:** [DESIGN.md](DESIGN.md).

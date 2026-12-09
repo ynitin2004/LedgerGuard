@@ -81,7 +81,7 @@ class CaseOpener:
             )
             policy = [PolicyExcerpt(h.chunk_id, h.text) for h in hits]
         evidence = build_evidence(
-            facts.payment, facts.decision, facts.prior, facts.merchant, policy
+            facts.payment, facts.decision, facts.prior, facts.merchant, policy, facts.device
         )
         await uow.cases.open_case(
             transaction_id=event.transaction_id,

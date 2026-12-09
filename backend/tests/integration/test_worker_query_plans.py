@@ -137,3 +137,44 @@ def test_the_hot_path_device_lookup_uses_the_partial_device_index(db: Database) 
         assert "ix_transactions_client_device_created_at" in await plan(db, sql, params)
 
     asyncio.run(scenario())
+
+
+def test_the_related_graph_reads_devices_through_the_device_index(db: Database) -> None:
+    # M11: the second hop (every customer on the payer's devices) must use the device index,
+    # not scan the client's whole 30 days through another index.
+    async def scenario() -> None:
+        issued = await new_client(db)
+        async with api_client(db) as http:
+            created = (
+                await http.post(
+                    "/v1/transactions",
+                    json={
+                        "amount_minor": 1250,
+                        "currency": "USD",
+                        "merchant_id": "m_plans",
+                        "merchant_category": "5411",
+                        "customer_token": "cus_graph",
+                        "device_id": "dev_graph_0001",
+                    },
+                    headers={"X-API-Key": issued.raw_key, "Idempotency-Key": "graph-1"},
+                )
+            ).json()
+        # A realistic shape, so the planner's choice means something: the client has many
+        # payments in 30 days (most without a device) and the device only a few.
+        await owner_query(
+            db,
+            "INSERT INTO transactions (client_id, merchant_id, merchant_category, "
+            "customer_token, amount_minor, currency, status, created_at) "
+            "SELECT :c, 'm_bulk', '5411', 'cus_bulk_' || (g % 2000), 1000, 'USD', "
+            "'settled_sim', now() - g * interval '2 minutes' FROM generate_series(1, 20000) g",
+            c=issued.client.id,
+        )
+        await owner_query(db, "ANALYZE transactions")
+        sql, params = await captured_sql(
+            db,
+            lambda uow: uow.cases.related(UUID(created["id"]), max_devices=10, max_customers=25),
+            "GROUP BY transactions.device_id, transactions.customer_token",
+        )
+        assert "ix_transactions_client_device_created_at" in await plan(db, sql, params)
+
+    asyncio.run(scenario())

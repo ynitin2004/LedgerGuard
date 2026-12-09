@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from apps.api.deps import require_roles
 from apps.api.problems import Problem
-from ledgerguard.application.analyst import ApplyCaseAction, GetCase, ListCases
+from ledgerguard.application.analyst import ApplyCaseAction, GetCase, GetRelated, ListCases
 from ledgerguard.application.ports import CaseFilters, Principal
 
 router = APIRouter(prefix="/v1/investigations", tags=["investigations"])
@@ -61,6 +61,15 @@ async def get_case(
     request: Request, case_id: UUID, principal: Annotated[Principal, Depends(analyst_or_admin)]
 ) -> JSONResponse:
     use_case: GetCase = request.app.state.get_case
+    return JSONResponse(await use_case(principal, case_id))
+
+
+@router.get("/{case_id}/related", responses={**_ERRORS, 404: {"model": Problem}})
+async def get_related(
+    request: Request, case_id: UUID, principal: Annotated[Principal, Depends(analyst_or_admin)]
+) -> JSONResponse:
+    """Customers linked to the case through shared devices: two hops, one API client, 30 days."""
+    use_case: GetRelated = request.app.state.get_related
     return JSONResponse(await use_case(principal, case_id))
 
 

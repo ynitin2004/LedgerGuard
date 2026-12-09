@@ -20,7 +20,7 @@ from apps.api.middleware import BodySizeLimitMiddleware
 from apps.api.problems import install_problem_handlers
 from apps.api.routers import admin, health, investigations, overview, transactions, webhooks
 from ledgerguard import __version__
-from ledgerguard.application.analyst import ApplyCaseAction, GetCase, ListCases
+from ledgerguard.application.analyst import ApplyCaseAction, GetCase, GetRelated, ListCases
 from ledgerguard.application.api_clients import CachingAuthenticator
 from ledgerguard.application.overview import GetOverview, GetRiskConfig
 from ledgerguard.application.transactions import (
@@ -123,6 +123,7 @@ def create_app(settings: Settings | None = None, probes: list[Probe] | None = No
         app.state.get_overview = GetOverview(uow_factory, settings.llm_budget_usd)
         app.state.get_risk_config = GetRiskConfig(engines)
         app.state.get_case = GetCase(uow_factory)
+        app.state.get_related = GetRelated(uow_factory)
         app.state.apply_case_action = ApplyCaseAction(uow_factory)
         app.state.register_webhook = (
             RegisterWebhookEndpoint(

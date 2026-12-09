@@ -16,6 +16,7 @@ from ledgerguard.domain.transactions import NewTransaction, Transaction
 from ledgerguard.events.schemas import Envelope
 from ledgerguard.investigation.evidence import (
     DecisionFacts,
+    DeviceLink,
     MerchantStats,
     PaymentFacts,
     PriorPayment,
@@ -284,6 +285,27 @@ class EvidenceFacts:
     decision: DecisionFacts
     prior: list[PriorPayment]
     merchant: MerchantStats
+    device: DeviceLink | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RelatedLink:
+    """One customer seen on one device (an edge of the related-entities graph)."""
+
+    device_id: str
+    customer_token: str
+    payments: int
+    failed: int
+    last_seen: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class RelatedGraph:
+    customer_token: str
+    device_id: str | None
+    as_of: datetime
+    links: list[RelatedLink]
+    truncated: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -297,6 +319,12 @@ class CaseRepository(Protocol):
     async def gather_evidence(
         self, transaction_id: UUID, risk_decision_id: UUID
     ) -> EvidenceFacts | None: ...
+
+    async def related(
+        self, transaction_id: UUID, *, max_devices: int, max_customers: int
+    ) -> RelatedGraph | None:
+        """The payer's devices and every customer on them: one API client, 30 days."""
+        ...
 
     async def open_case(
         self,

@@ -119,6 +119,58 @@ class GetCase:
         return view
 
 
+# Bounds for the related-entities graph; truncated=true says when they were hit.
+RELATED_MAX_DEVICES = 10
+RELATED_MAX_CUSTOMERS = 25
+
+
+class GetRelated:
+    """Customers linked to a case through shared devices (M11, ADR-047).
+
+    Two hops from the case's customer: their devices, then every customer seen on those
+    devices, within the same API client and the 30 days up to the payment. The case is
+    looked up for the caller's tenant first, so another tenant's case is a 404.
+    """
+
+    def __init__(self, uow_factory: UnitOfWorkFactory) -> None:
+        self._uow_factory = uow_factory
+
+    async def __call__(self, principal: Principal, case_id: UUID) -> dict[str, Any]:
+        async with self._uow_factory() as uow:
+            case = await uow.cases.get_for_tenant(case_id, principal.tenant_id)
+            if case is None:
+                raise CaseNotFoundError(str(case_id))
+            graph = await uow.cases.related(
+                case.transaction_id,
+                max_devices=RELATED_MAX_DEVICES,
+                max_customers=RELATED_MAX_CUSTOMERS,
+            )
+        if graph is None:
+            raise CaseNotFoundError(str(case_id))
+        devices = sorted({link.device_id for link in graph.links})
+        customers = sorted({link.customer_token for link in graph.links} | {graph.customer_token})
+        return {
+            "case_id": str(case_id),
+            "transaction_id": str(case.transaction_id),
+            "customer_token": graph.customer_token,
+            "device_id": graph.device_id,
+            "window": {"days": 30, "until": graph.as_of.isoformat()},
+            "nodes": [{"id": f"customer:{c}", "type": "customer"} for c in customers]
+            + [{"id": f"device:{d}", "type": "device"} for d in devices],
+            "edges": [
+                {
+                    "source": f"customer:{link.customer_token}",
+                    "target": f"device:{link.device_id}",
+                    "payments": link.payments,
+                    "failed": link.failed,
+                    "last_seen": link.last_seen.isoformat(),
+                }
+                for link in graph.links
+            ],
+            "truncated": graph.truncated,
+        }
+
+
 class ApplyCaseAction:
     def __init__(self, uow_factory: UnitOfWorkFactory) -> None:
         self._uow_factory = uow_factory

@@ -29,6 +29,8 @@ from ledgerguard.application.ports import (
     OutboxBacklog,
     OutboxMessage,
     OverviewStats,
+    RelatedGraph,
+    RelatedLink,
     RiskDecisionRecord,
     StoredRiskDecision,
     WebhookEndpoint,
@@ -58,7 +60,9 @@ from ledgerguard.infrastructure.db.models import (
     WebhookEndpointRow,
 )
 from ledgerguard.investigation.evidence import (
+    MAX_LINKED_CUSTOMERS,
     DecisionFacts,
+    DeviceLink,
     MerchantStats,
     PaymentFacts,
     PriorPayment,
@@ -97,6 +101,10 @@ def _to_transaction(row: TransactionRow) -> Transaction:
         email_sha256=row.email_sha256,
         card_fingerprint=row.card_fingerprint,
     )
+
+
+# Earlier payments read for a case's device_link evidence (same cap as the hot path).
+DEVICE_EVIDENCE_ROWS = 500
 
 
 class SqlApiClientRepository:
@@ -700,6 +708,99 @@ class SqlCaseRepository:
                 median_amount_minor=int(merchant_row[1]) if merchant_row[1] is not None else None,
                 customer_payments_30d=int(merchant_row[2]),
             ),
+            device=await self._device_link(txn) if txn.device_id is not None else None,
+        )
+
+    async def _device_link(self, txn: TransactionRow) -> DeviceLink:
+        """The device's earlier payments in this API client (M11), from the device index."""
+        assert txn.device_id is not None  # noqa: S101 - caller checks
+        t = TransactionRow
+        rows = (
+            await self._session.execute(
+                select(t.created_at, t.customer_token, t.status)
+                .where(
+                    t.client_id == txn.client_id,
+                    t.device_id == txn.device_id,
+                    t.created_at > txn.created_at - HISTORY_WINDOW,
+                    t.created_at < txn.created_at,
+                )
+                .order_by(t.created_at.desc())
+                .limit(DEVICE_EVIDENCE_ROWS)
+            )
+        ).all()
+        others: list[str] = []
+        for r in rows:  # newest first
+            if r.customer_token != txn.customer_token and r.customer_token not in others:
+                others.append(r.customer_token)
+        day_ago = txn.created_at - timedelta(hours=24)
+        return DeviceLink(
+            device_id=txn.device_id,
+            customers_30d=len(others) + 1,
+            payments_30d=len(rows),
+            failed_24h=sum(1 for r in rows if r.status == "failed_sim" and r.created_at > day_ago),
+            other_customers=others[:MAX_LINKED_CUSTOMERS],
+        )
+
+    async def related(
+        self, transaction_id: UUID, *, max_devices: int, max_customers: int
+    ) -> RelatedGraph | None:
+        """Customer -> devices -> customers, two hops, one API client, 30 days (M11)."""
+        t = TransactionRow
+        txn = await self._session.get(t, transaction_id)
+        if txn is None:
+            return None
+        window = (
+            t.client_id == txn.client_id,
+            t.created_at > txn.created_at - HISTORY_WINDOW,
+            t.created_at <= txn.created_at,
+        )
+        devices = list(
+            (
+                await self._session.execute(
+                    select(t.device_id)
+                    .where(
+                        *window, t.customer_token == txn.customer_token, t.device_id.is_not(None)
+                    )
+                    .group_by(t.device_id)
+                    .order_by(func.max(t.created_at).desc())
+                    .limit(max_devices + 1)
+                )
+            ).scalars()
+        )
+        truncated = len(devices) > max_devices
+        devices = devices[:max_devices]
+        links: list[RelatedLink] = []
+        if devices:
+            rows = await self._session.execute(
+                select(
+                    t.device_id,
+                    t.customer_token,
+                    func.count().label("payments"),
+                    func.count().filter(t.status == "failed_sim").label("failed"),
+                    func.max(t.created_at).label("last_seen"),
+                )
+                .where(*window, t.device_id.in_(devices))
+                .group_by(t.device_id, t.customer_token)
+                .order_by(t.device_id, func.max(t.created_at).desc())
+            )
+            per_device: dict[str, int] = {}
+            for r in rows:
+                assert r.device_id is not None  # noqa: S101 - filtered by IN
+                per_device[r.device_id] = per_device.get(r.device_id, 0) + 1
+                if per_device[r.device_id] > max_customers:
+                    truncated = True
+                    continue
+                links.append(
+                    RelatedLink(
+                        r.device_id, r.customer_token, int(r.payments), int(r.failed), r.last_seen
+                    )
+                )
+        return RelatedGraph(
+            customer_token=txn.customer_token,
+            device_id=txn.device_id,
+            as_of=txn.created_at,
+            links=links,
+            truncated=truncated,
         )
 
     async def open_case(

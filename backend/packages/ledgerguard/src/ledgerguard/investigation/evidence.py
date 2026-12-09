@@ -4,6 +4,7 @@ IDs the model may cite:
 - ``<risk_decision_id>:<RULE>``      a rule that fired (same refs as risk_decisions.evidence_refs)
 - ``<risk_decision_id>:SCORES``      model score, combined score, decision
 - ``<risk_decision_id>:FEATURES``    the feature snapshot the decision used
+- ``<risk_decision_id>:DEVICE``      the payment's device and the other customers on it (M11)
 - ``txn:<uuid>``                     the payment itself, or an earlier one by the customer
 - ``merchant:<merchant_id>:<hash>``  this client's stats for the merchant (hash of the stats)
 - ``kb:<chunk_id>``                  a fraud-handbook excerpt retrieved for the case (M8)
@@ -76,6 +77,21 @@ class MerchantStats:
     customer_payments_30d: int
 
 
+# Other customers listed on a device_link item; the count is always the full number.
+MAX_LINKED_CUSTOMERS = 10
+
+
+@dataclass(frozen=True, slots=True)
+class DeviceLink:
+    """The payment's device in the same API client, over the 30 days before the payment."""
+
+    device_id: str
+    customers_30d: int  # distinct customers, the payer included
+    payments_30d: int  # earlier payments on the device, any customer
+    failed_24h: int  # earlier failed payments on the device in 24 hours, any customer
+    other_customers: list[str]  # most recent first, capped at MAX_LINKED_CUSTOMERS
+
+
 def _round(value: Any) -> Any:
     return round(value, 3) if isinstance(value, float) else value
 
@@ -86,6 +102,7 @@ def build_evidence(
     prior: list[PriorPayment],
     merchant: MerchantStats,
     policy: list[PolicyExcerpt] | None = None,
+    device: DeviceLink | None = None,
 ) -> list[dict[str, Any]]:
     d = decision.risk_decision_id
     items: list[dict[str, Any]] = [
@@ -124,6 +141,18 @@ def build_evidence(
                 "merchant": p.merchant_id,
                 "mcc": p.merchant_category,
                 "status": p.status,
+            }
+        )
+    if device is not None:
+        items.append(
+            {
+                "id": f"{d}:DEVICE",
+                "kind": "device_link",
+                "device_id": device.device_id,
+                "customers_30d": device.customers_30d,
+                "payments_30d": device.payments_30d,
+                "failed_24h": device.failed_24h,
+                "other_customers": device.other_customers[:MAX_LINKED_CUSTOMERS],
             }
         )
     stats = {
