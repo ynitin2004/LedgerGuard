@@ -372,6 +372,14 @@ def test_the_dataset_is_cut_at_a_time_as_the_app_role(db: Database) -> None:
                 factory, issued.client.id, cutoff=now, since=now - timedelta(days=36)
             )
             assert {r.transaction_id for r in recent.rows} == {ids["legit"], ids["analyst"]}
+            # The first row still sees the 40-day-old payments as history (read from
+            # ``since - HISTORY_WINDOW``): same features as in the full cut.
+            first = {r.transaction_id: r.features for r in day_ago.rows}
+            assert (
+                next(r for r in recent.rows if r.transaction_id == ids["legit"]).features
+                == (first[ids["legit"]])
+            )
+            assert first[ids["legit"]] != first[ids["cb"]]
         finally:
             await engine.dispose()
 
