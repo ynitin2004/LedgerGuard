@@ -18,7 +18,7 @@ from ledgerguard.application.analyst import (
     set_client_status,
 )
 from ledgerguard.application.api_clients import register_api_client
-from ledgerguard.application.ports import ApiClient, Principal
+from ledgerguard.application.ports import ApiClient, ModelNotServableError, Principal
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
 admin_only = require_roles("admin")
@@ -84,6 +84,8 @@ async def get_models(
                     "algo": m.algo,
                     "trained_at": m.trained_at.isoformat(),
                     "active": m.active,
+                    "shadow": m.shadow,
+                    "activated_at": m.activated_at.isoformat() if m.activated_at else None,
                     "pr_auc": (m.metrics.get("model") or {}).get("pr_auc"),
                 }
                 for m in models
@@ -92,17 +94,28 @@ async def get_models(
     )
 
 
-@router.post("/models/{version}/activate", responses={404: {"model": Problem}})
+@router.post(
+    "/models/{version}/activate",
+    responses={
+        404: {"model": Problem},
+        409: {"model": Problem, "description": "A tree model cannot decide (shadow only)"},
+    },
+)
 async def activate(
     request: Request, version: str, principal: Annotated[Principal, Depends(admin_only)]
 ) -> JSONResponse:
     """New decisions use it after API processes restart (one policy per process, ADR-020)."""
-    ok = await activate_model(
-        request.app.state.uow_factory,
-        principal,
-        version,
-        getattr(request.state, "correlation_id", None),
-    )
+    try:
+        ok = await activate_model(
+            request.app.state.uow_factory,
+            principal,
+            version,
+            getattr(request.state, "correlation_id", None),
+        )
+    except ModelNotServableError as exc:
+        raise ProblemError(
+            409, URN + "model-not-servable", "Model cannot decide payments", str(exc)
+        ) from exc
     if not ok:
         raise ProblemError(404, URN + "not-found", "Model version not registered")
     return JSONResponse(

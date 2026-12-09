@@ -32,6 +32,7 @@ from ledgerguard.risk.features import (
     VelocityCounts,
 )
 from ledgerguard.risk.model import LogisticModel
+from ledgerguard.risk.tree_model import ScoringModel
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,15 +160,38 @@ class RiskDecisionRepository(Protocol):
 
 
 class ModelRegistryRepository(Protocol):
+    """Only logistic models decide or replay (``get_active``/``get``); any registered
+    algorithm may be the shadow model (M12, ADR-048)."""
+
     async def get_active(self) -> LogisticModel | None: ...
 
     async def get(self, model_version: str) -> LogisticModel | None: ...
 
+    async def get_any(self, model_version: str) -> ScoringModel | None: ...
+
+    async def get_shadow(self) -> ScoringModel | None: ...
+
     async def register(
-        self, model: LogisticModel, *, artifact_path: str, trained_at: datetime, activate: bool
+        self,
+        model: ScoringModel,
+        *,
+        artifact_path: str,
+        trained_at: datetime,
+        activate: bool,
+        shadow: bool = False,
     ) -> None: ...
 
-    async def activate(self, model_version: str) -> None: ...
+    async def activate(self, model_version: str) -> None:
+        """Raises ModelNotServableError for a model that may not decide (a tree model)."""
+        ...
+
+    async def set_shadow(self, model_version: str | None) -> None:
+        """Make ``model_version`` the only shadow model (``None``: no shadow model)."""
+        ...
+
+    async def previously_active(self) -> str | None:
+        """The most recently activated version other than the active one (rollback)."""
+        ...
 
     async def list_models(self) -> list[ModelSummary]: ...
 
@@ -531,6 +555,12 @@ class ModelSummary:
     trained_at: datetime
     active: bool
     metrics: dict[str, Any]
+    shadow: bool = False
+    activated_at: datetime | None = None
+
+
+class ModelNotServableError(Exception):
+    """The model may not decide payments: only logistic models are served (ADR-048)."""
 
 
 class RiskEngineSource(Protocol):

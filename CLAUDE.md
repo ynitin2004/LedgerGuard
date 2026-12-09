@@ -83,7 +83,7 @@ uv sync --directory backend                # install locked deps into backend/.v
 ./scripts/dev.ps1 db-role                  # app-role login for volumes created before M1 (once)
 ./scripts/dev.ps1 migrate                  # alembic upgrade head, as the schema owner
 ./scripts/dev.ps1 api                      # uvicorn --factory apps.api.main:create_app --reload :8000
-./scripts/dev.ps1 register-model           # register backend/models/lr-v2.json and activate it (needed for /readyz; lr-v1 stays registered for replay)
+./scripts/dev.ps1 register-model           # register backend/models/lr-v2.json and activate it (needed for /readyz; lr-v1 stays registered for replay; lgbm-v3 as shadow, M12)
 ./scripts/dev.ps1 api-client -Name demo    # create an API client, prints its key once
 ./scripts/dev.ps1 seed -Name demo          # new client + 30 days of synthetic history (prints its key)
 ./scripts/dev.ps1 train                    # retrain the model (Linux container on Windows, ADR-021)

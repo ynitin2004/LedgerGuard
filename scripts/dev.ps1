@@ -90,10 +90,12 @@ switch ($Target) {
             '-w', '/repo/backend', 'ledgerguard-ml:local', 'uv', 'run', '--frozen', '--no-dev', '--group', 'ml', 'python', 'scripts/train_challenger.py')
     }
     'register-model' {
-        # lr-v1 stays registered so decisions made with it replay; lr-v2 is the active model (M11).
+        # lr-v1 stays registered so decisions made with it replay; lr-v2 is the active model (M11);
+        # lgbm-v3 is the shadow challenger (M12): scored after each decision, never deciding.
         Initialize-Env
         Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/register_model.py', 'models/lr-v1.json')
         Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/register_model.py', 'models/lr-v2.json', '--activate')
+        Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/register_model.py', 'models/lgbm-v3.json', '--shadow')
     }
     'seed' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/seed_history.py', '--name', $Name) }
     'verify-decisions' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/verify_decisions.py') }

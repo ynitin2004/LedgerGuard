@@ -200,7 +200,11 @@ class RiskDecisionRow(Base):
 
 
 class ModelRegistryRow(Base):
-    """Registered model artifacts. Exactly one may be active (partial unique index)."""
+    """Registered model artifacts. One may be active and one shadow (partial unique indexes).
+
+    The shadow model (M12, ADR-048) scores decisions after the fact in the shadow-scorer
+    worker; it is never an input to a decision.
+    """
 
     __tablename__ = "model_registry"
     __table_args__ = (
@@ -210,6 +214,13 @@ class ModelRegistryRow(Base):
             unique=True,
             postgresql_where=text("active"),
         ),
+        Index(
+            "uq_model_registry_single_shadow",
+            "shadow",
+            unique=True,
+            postgresql_where=text("shadow"),
+        ),
+        CheckConstraint("NOT (active AND shadow)", name="not_active_and_shadow"),
     )
 
     model_version: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -222,6 +233,28 @@ class ModelRegistryRow(Base):
     artifact: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     artifact_sha256: Mapped[str] = mapped_column(CHAR(64), nullable=False)
     active: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))
+    shadow: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))
+    # When the row last became active; rollback returns to the latest earlier one.
+    activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created_at()
+
+
+class ShadowScoreRow(Base):
+    """A shadow model's score for one decision (M12). Append-only; never read to decide."""
+
+    __tablename__ = "shadow_scores"
+    __table_args__ = (
+        CheckConstraint("score >= 0 AND score <= 1", name="score_range"),
+        Index("ix_shadow_scores_model_version_created_at", "model_version", "created_at"),
+    )
+
+    risk_decision_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("risk_decisions.id"), primary_key=True
+    )
+    model_version: Mapped[str] = mapped_column(
+        Text, ForeignKey("model_registry.model_version"), primary_key=True
+    )
+    score: Mapped[Decimal] = mapped_column(Numeric(6, 5), nullable=False)
     created_at: Mapped[datetime] = _created_at()
 
 

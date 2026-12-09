@@ -23,7 +23,7 @@ from ledgerguard.application.api_clients import IssuedApiKey, register_api_clien
 from ledgerguard.infrastructure.db.engine import create_session_factory
 from ledgerguard.infrastructure.db.migrations import alembic_config
 from ledgerguard.infrastructure.db.uow import SqlAlchemyUnitOfWorkFactory
-from ledgerguard.infrastructure.risk_assets import load_model_file
+from ledgerguard.infrastructure.risk_assets import load_any_model_file
 from tests.helpers import make_settings
 
 POSTGRES_IMAGE = "pgvector/pgvector:0.8.0-pg16"
@@ -74,16 +74,20 @@ async def new_client(db: Database, name: str = "test") -> IssuedApiKey:
 
 
 async def register_model(
-    db: Database, path: Path = MODEL_ARTIFACT, *, activate: bool = True
+    db: Database, path: Path = MODEL_ARTIFACT, *, activate: bool = True, shadow: bool = False
 ) -> None:
     """Register (and activate) a model artifact, as scripts/register_model.py does."""
-    model = load_model_file(path)
+    model = load_any_model_file(path)
     engine = create_async_engine(db.owner_url)
     try:
         factory = SqlAlchemyUnitOfWorkFactory(create_session_factory(engine))
         async with factory() as uow:
             await uow.models.register(
-                model, artifact_path=path.name, trained_at=datetime.now(UTC), activate=activate
+                model,
+                artifact_path=path.name,
+                trained_at=datetime.now(UTC),
+                activate=activate,
+                shadow=shadow,
             )
             await uow.commit()
     finally:

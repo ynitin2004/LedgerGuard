@@ -16,6 +16,7 @@ import yaml
 from ledgerguard.risk.model import LogisticModel
 from ledgerguard.risk.policy import Policy
 from ledgerguard.risk.rules import RuleSet
+from ledgerguard.risk.tree_model import ScoringModel, parse_model
 
 
 def _read_yaml(path: Path) -> Any:
@@ -44,3 +45,8 @@ def load_policy(assets_dir: Path, version: str) -> Policy:
 
 def load_model_file(path: Path) -> LogisticModel:
     return LogisticModel.model_validate(json.loads(path.read_text(encoding="utf-8")))
+
+
+def load_any_model_file(path: Path) -> ScoringModel:
+    """Any registrable artifact: logistic, or a tree model for shadow scoring (M12)."""
+    return parse_model(json.loads(path.read_text(encoding="utf-8")))

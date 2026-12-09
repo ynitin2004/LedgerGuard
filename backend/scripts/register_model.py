@@ -1,6 +1,10 @@
-"""Register a model artifact in model_registry (and optionally make it the active one).
+"""Register a model artifact in model_registry (and optionally make it active or shadow).
 
     uv run python scripts/register_model.py models/lr-v1.json --activate
+    uv run python scripts/register_model.py models/lgbm-v3.json --shadow   # M12
+
+A tree model (``algo: lightgbm``) can only be the shadow model: it scores decisions
+after the fact and never decides (ADR-048); ``--activate`` refuses it.
 
 Connects as the schema owner. Versions are immutable: registering an existing version
 with different contents fails; re-registering identical contents is a no-op (and can
@@ -18,11 +22,12 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from ledgerguard.application.ports import ModelNotServableError
 from ledgerguard.config import get_settings
 from ledgerguard.infrastructure.db.engine import create_session_factory
 from ledgerguard.infrastructure.db.uow import SqlAlchemyUnitOfWorkFactory
-from ledgerguard.infrastructure.risk_assets import load_model_file
-from ledgerguard.risk.model import LogisticModel
+from ledgerguard.infrastructure.risk_assets import load_any_model_file
+from ledgerguard.risk.tree_model import ScoringModel
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -35,7 +40,11 @@ def _repo_relative(path: Path) -> str:
 
 
 async def register(
-    model: LogisticModel, artifact_path: str, activate: bool, database_url: str
+    model: ScoringModel,
+    artifact_path: str,
+    activate: bool,
+    database_url: str,
+    shadow: bool = False,
 ) -> str:
     trained_raw = model.training.get("trained_at")
     trained_at = datetime.fromisoformat(trained_raw) if trained_raw else datetime.now(UTC)
@@ -44,7 +53,7 @@ async def register(
     try:
         factory = SqlAlchemyUnitOfWorkFactory(create_session_factory(engine))
         async with factory() as uow:
-            existing = await uow.models.get(model.version)
+            existing = await uow.models.get_any(model.version)
             if existing is not None and existing.sha256() != model.sha256():
                 raise SystemExit(
                     f"model {model.version} is already registered with different contents; "
@@ -52,31 +61,46 @@ async def register(
                 )
             if existing is None:
                 await uow.models.register(
-                    model, artifact_path=artifact_path, trained_at=trained_at, activate=activate
+                    model,
+                    artifact_path=artifact_path,
+                    trained_at=trained_at,
+                    activate=activate,
+                    shadow=shadow,
                 )
                 status = "registered"
-            elif activate:
-                await uow.models.activate(model.version)
-                status = "already registered"
             else:
+                if activate:
+                    await uow.models.activate(model.version)
+                elif shadow:
+                    await uow.models.set_shadow(model.version)
                 status = "already registered"
             await uow.commit()
     finally:
         await engine.dispose()
-    return f"{model.version} {status}{' and active' if activate else ''} (sha256 {model.sha256()})"
+    role = " and active" if activate else " and shadow" if shadow else ""
+    return f"{model.version} {status}{role} (sha256 {model.sha256()})"
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Register a model artifact.")
     parser.add_argument("artifact", type=Path)
-    parser.add_argument("--activate", action="store_true")
+    role = parser.add_mutually_exclusive_group()
+    role.add_argument("--activate", action="store_true", help="decide new payments with it")
+    role.add_argument("--shadow", action="store_true", help="score decisions in shadow (M12)")
     args = parser.parse_args()
-    model = load_model_file(args.artifact)
-    message = asyncio.run(
-        register(
-            model, _repo_relative(args.artifact), args.activate, get_settings().owner_database_url
+    model = load_any_model_file(args.artifact)
+    try:
+        message = asyncio.run(
+            register(
+                model,
+                _repo_relative(args.artifact),
+                args.activate,
+                get_settings().owner_database_url,
+                shadow=args.shadow,
+            )
         )
-    )
+    except ModelNotServableError as exc:
+        raise SystemExit(f"{exc}: register it with --shadow instead") from exc
     sys.stdout.write(message + "\n")
 
 

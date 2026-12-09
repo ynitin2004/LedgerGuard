@@ -25,6 +25,7 @@ from ledgerguard.application.ports import (
     EvidenceFacts,
     IdempotencyRecord,
     LeasedCase,
+    ModelNotServableError,
     ModelSummary,
     OutboxBacklog,
     OutboxMessage,
@@ -73,6 +74,7 @@ from ledgerguard.rag.search import ChunkHit, IndexedChunk, SearchHit, SearchMode
 from ledgerguard.risk.engine import RiskOutcome
 from ledgerguard.risk.features import HISTORY_WINDOW, DeviceHistoryItem, HistoryItem
 from ledgerguard.risk.model import LogisticModel
+from ledgerguard.risk.tree_model import ScoringModel, parse_model
 
 
 def _to_client(row: ApiClientRow) -> ApiClient:
@@ -420,18 +422,40 @@ class SqlModelRegistryRepository:
         row = await self._session.scalar(
             select(ModelRegistryRow).where(ModelRegistryRow.active.is_(True))
         )
-        return _to_model(row) if row else None
+        return _to_logistic(row) if row else None
 
     async def get(self, model_version: str) -> LogisticModel | None:
         row = await self._session.get(ModelRegistryRow, model_version)
+        return _to_logistic(row) if row else None
+
+    async def get_any(self, model_version: str) -> ScoringModel | None:
+        row = await self._session.get(ModelRegistryRow, model_version)
+        return _to_model(row) if row else None
+
+    async def get_shadow(self) -> ScoringModel | None:
+        row = await self._session.scalar(
+            select(ModelRegistryRow).where(ModelRegistryRow.shadow.is_(True))
+        )
         return _to_model(row) if row else None
 
     async def register(
-        self, model: LogisticModel, *, artifact_path: str, trained_at: datetime, activate: bool
+        self,
+        model: ScoringModel,
+        *,
+        artifact_path: str,
+        trained_at: datetime,
+        activate: bool,
+        shadow: bool = False,
     ) -> None:
-        """Insert a new version (versions are immutable) and optionally make it active."""
+        """Insert a new version (versions are immutable), optionally active or shadow."""
+        if activate and not isinstance(model, LogisticModel):
+            raise ModelNotServableError(f"model {model.version} ({model.algo}) cannot decide")
+        if activate and shadow:
+            raise ValueError("a model is either active or shadow")
         if activate:
-            await self._deactivate_all()
+            await self._clear("active")
+        if shadow:
+            await self._clear("shadow")
         await self._session.execute(
             pg_insert(ModelRegistryRow).values(
                 model_version=model.version,
@@ -442,24 +466,55 @@ class SqlModelRegistryRepository:
                 artifact=model.model_dump(mode="json"),
                 artifact_sha256=model.sha256(),
                 active=activate,
+                shadow=shadow,
+                activated_at=func.now() if activate else None,
             )
         )
 
     async def activate(self, model_version: str) -> None:
-        await self._deactivate_all()
+        algo = await self._session.scalar(
+            select(ModelRegistryRow.algo).where(ModelRegistryRow.model_version == model_version)
+        )
+        if algo != "logistic_regression":
+            raise ModelNotServableError(f"model {model_version} ({algo}) cannot decide")
+        await self._clear("active")
+        # A model that becomes active stops being the shadow (never both, CHECK).
         await self._session.execute(
             update(ModelRegistryRow)
             .where(ModelRegistryRow.model_version == model_version)
-            .values(active=True)
+            .values(active=True, shadow=False, activated_at=func.now())
             .execution_options(synchronize_session=False)
         )
 
-    async def _deactivate_all(self) -> None:
-        # Flip the old row first: the partial unique index allows one active row.
+    async def set_shadow(self, model_version: str | None) -> None:
+        await self._clear("shadow")
+        if model_version is not None:
+            await self._session.execute(
+                update(ModelRegistryRow)
+                .where(ModelRegistryRow.model_version == model_version)
+                .values(shadow=True)
+                .execution_options(synchronize_session=False)
+            )
+
+    async def previously_active(self) -> str | None:
+        version: str | None = await self._session.scalar(
+            select(ModelRegistryRow.model_version)
+            .where(
+                ModelRegistryRow.active.is_(False),
+                ModelRegistryRow.activated_at.is_not(None),
+            )
+            .order_by(ModelRegistryRow.activated_at.desc())
+            .limit(1)
+        )
+        return version
+
+    async def _clear(self, flag: str) -> None:
+        # Flip the old row first: each flag has a partial unique index allowing one row.
+        column = getattr(ModelRegistryRow, flag)
         await self._session.execute(
             update(ModelRegistryRow)
-            .where(ModelRegistryRow.active.is_(True))
-            .values(active=False)
+            .where(column.is_(True))
+            .values({flag: False})
             .execution_options(synchronize_session=False)
         )
 
@@ -468,14 +523,30 @@ class SqlModelRegistryRepository:
             select(ModelRegistryRow).order_by(ModelRegistryRow.created_at)
         )
         return [
-            ModelSummary(r.model_version, r.algo, r.trained_at, r.active, r.metrics) for r in rows
+            ModelSummary(
+                r.model_version,
+                r.algo,
+                r.trained_at,
+                r.active,
+                r.metrics,
+                shadow=r.shadow,
+                activated_at=r.activated_at,
+            )
+            for r in rows
         ]
 
 
-def _to_model(row: ModelRegistryRow) -> LogisticModel:
-    model = LogisticModel.model_validate(row.artifact)
+def _to_model(row: ModelRegistryRow) -> ScoringModel:
+    model = parse_model(row.artifact)
     if model.sha256() != row.artifact_sha256:
         raise ValueError(f"model {row.model_version}: artifact does not match its sha256")
+    return model
+
+
+def _to_logistic(row: ModelRegistryRow) -> LogisticModel:
+    model = _to_model(row)
+    if not isinstance(model, LogisticModel):
+        raise ModelNotServableError(f"model {row.model_version} ({row.algo}) cannot decide")
     return model
 
 

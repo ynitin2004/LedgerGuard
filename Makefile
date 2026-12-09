@@ -55,9 +55,10 @@ evaluate-models:  ## M12: challengers, calibration, cohorts, threshold search (A
 train-challenger:  ## M12: LightGBM shadow challenger -> models/lgbm-v3.json, pure-Python trees (needs numpy, lightgbm)
 	uv run --directory backend python scripts/train_challenger.py
 
-register-model: env  ## Register lr-v1 (replay of older decisions) and lr-v2, and make lr-v2 active (schema owner)
+register-model: env  ## Register lr-v1 (replay), lr-v2 (active) and lgbm-v3 (shadow, M12) (schema owner)
 	uv run --directory backend python scripts/register_model.py models/lr-v1.json
 	uv run --directory backend python scripts/register_model.py models/lr-v2.json --activate
+	uv run --directory backend python scripts/register_model.py models/lgbm-v3.json --shadow
 
 seed: env  ## Seed 30 days of synthetic history for a new client: make seed NAME=demo
 	uv run --directory backend python scripts/seed_history.py --name $(or $(NAME),demo)
