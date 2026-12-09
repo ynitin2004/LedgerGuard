@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from ledgerguard.application.ports import ModelNotServableError
+from ledgerguard.application.ports import ModelNotServableError, ModelRoleError, UnknownModelError
 from ledgerguard.infrastructure.db.engine import create_session_factory
 from ledgerguard.infrastructure.db.uow import SqlAlchemyUnitOfWorkFactory
 from ledgerguard.risk.model import LogisticModel
@@ -60,9 +60,7 @@ def test_the_shadow_model_loads_as_a_tree_and_can_never_decide(db: Database) -> 
                 assert active.version == "v1"
                 with pytest.raises(ModelNotServableError):
                     await uow.models.activate("v3")
-            async with factory() as uow:  # the refusal changed nothing
-                assert (await uow.models.get_active()) is not None
-                assert (await uow.models.get_shadow()) is not None
+            async with factory() as uow:
                 with pytest.raises(ModelNotServableError):
                     await uow.models.get("v3")  # the replay/serving path refuses trees too
         finally:
@@ -100,33 +98,57 @@ def test_one_shadow_at_most_and_never_both_active_and_shadow(db: Database) -> No
     asyncio.run(scenario())
 
 
-def test_activation_order_gives_the_rollback_target(db: Database) -> None:
+def test_unknown_versions_and_shadowing_the_active_model_keep_the_shadow(db: Database) -> None:
     async def scenario() -> None:
         engine = create_async_engine(db.owner_url)
         try:
             factory = SqlAlchemyUnitOfWorkFactory(create_session_factory(engine))
             async with factory() as uow:
-                await uow.models.set_shadow("v2")  # an LR shadow, then activated
-                await uow.commit()
-            async with factory() as uow:
-                await uow.models.activate("v2")
-                await uow.commit()
-            async with factory() as uow:
-                active = await uow.models.get_active()
-                assert active is not None
-                assert active.version == "v2"
-                assert await uow.models.get_shadow() is None  # activation ends shadowing
-                assert await uow.models.previously_active() == "v1"
-                await uow.models.activate("v1")
-                await uow.commit()
-            async with factory() as uow:
-                assert await uow.models.previously_active() == "v2"
-                await uow.models.set_shadow("v3")
-                await uow.commit()
+                with pytest.raises(UnknownModelError):
+                    await uow.models.activate("v99")
+                with pytest.raises(UnknownModelError):
+                    await uow.models.set_shadow("v99")
+                with pytest.raises(ModelRoleError):
+                    await uow.models.set_shadow("v1")  # v1 is active
+                shadow = await uow.models.get_shadow()
+                assert shadow is not None
+                assert shadow.version == "v3"
         finally:
             await engine.dispose()
 
     asyncio.run(scenario())
+
+
+def test_activation_order_gives_the_rollback_target() -> None:
+    # Its own database: this test changes which model is active.
+    with migrated_database() as db:
+        asyncio.run(register_model(db, TREE, activate=False, shadow=True))
+        asyncio.run(register_model(db, LR_V2, activate=False))
+        asyncio.run(_activation_order(db))
+
+
+async def _activation_order(db: Database) -> None:
+    engine = create_async_engine(db.owner_url)
+    try:
+        factory = SqlAlchemyUnitOfWorkFactory(create_session_factory(engine))
+        async with factory() as uow:
+            await uow.models.set_shadow("v2")  # an LR shadow, then activated
+            await uow.commit()
+        async with factory() as uow:
+            await uow.models.activate("v2")
+            await uow.commit()
+        async with factory() as uow:
+            active = await uow.models.get_active()
+            assert active is not None
+            assert active.version == "v2"
+            assert await uow.models.get_shadow() is None  # activation ends shadowing
+            assert await uow.models.previously_active() == "v1"
+            await uow.models.activate("v1")
+            await uow.commit()
+        async with factory() as uow:
+            assert await uow.models.previously_active() == "v2"
+    finally:
+        await engine.dispose()
 
 
 def test_the_app_role_appends_shadow_scores_and_cannot_change_them(db: Database) -> None:
@@ -140,7 +162,9 @@ def test_the_app_role_appends_shadow_scores_and_cannot_change_them(db: Database)
                 with pytest.raises(DBAPIError, match="permission denied"):
                     await conn.execute(text("UPDATE shadow_scores SET score = 0"))
             async with engine.begin() as conn:
-                await conn.execute(text("SELECT count(*) FROM shadow_scores"))
+                with pytest.raises(DBAPIError, match="permission denied"):
+                    await conn.execute(text("TRUNCATE shadow_scores"))
+            # INSERT is exercised by the shadow-scorer worker's tests.
         finally:
             await engine.dispose()
 

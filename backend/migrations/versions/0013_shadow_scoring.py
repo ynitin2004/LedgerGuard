@@ -3,7 +3,9 @@
 - ``model_registry.shadow``: at most one shadow model (partial unique index, like
   ``active``); a model is never both (CHECK).
 - ``model_registry.activated_at``: when the row last became active, so rollback can find
-  the previously active version. Backfilled from ``created_at`` for the active row.
+  the previously active version. Backfilled from ``created_at`` for the active row only:
+  earlier activations were never recorded, so on an existing database rollback has no
+  target until the next activation.
 - ``shadow_scores``: one row per (decision, shadow model). Append-only for the app role.
   Never read by the decision path: shadow scores are evidence, not inputs.
 - Grants (ADR-017): the app role may set ``active``, ``shadow`` and ``activated_at``

@@ -104,7 +104,7 @@ Per API client, fixed one-second window, `LG_RATE_LIMIT_PER_SECOND` (default 100
 `POST /v1/webhook-endpoints {url, events}` → 201 with the signing `secret` **once**; `GET` lists (no secrets); `DELETE /{id}` disables. Events: `transaction.evaluated`, `transaction.decision_overridden`. Delivery body: `{"id", "type", "data"}`; headers `LedgerGuard-Signature: t=..,v1=..`, `LedgerGuard-Event-Id`, `-Event-Type`, `-Attempt`. Unsafe URLs = 422 `unsafe-webhook-url`. Retries: 10 s, 1 min, 5 min, 30 min, then dead (ADR-037).
 
 ### Admin (M5): admin JWT
-`POST/GET /v1/admin/api-clients`, `POST /v1/admin/api-clients/{id}/revoke`, `GET /v1/admin/models` (each item also has `shadow` and `activated_at` since M12), `POST /v1/admin/models/{version}/activate` (takes effect on API restart; `409 model-not-servable` for a tree model, which can only be the shadow, M12). All audited.
+`POST/GET /v1/admin/api-clients`, `POST /v1/admin/api-clients/{id}/revoke`, `GET /v1/admin/models` (each item also has `shadow` and `activated_at` since M12), `POST /v1/admin/models/{version}/activate` (takes effect on API restart; `409 model-not-servable` for a tree model, which can only be the shadow, M12). Every change is audited; a refused request changes nothing and is not.
 
 ## Planned
 | Method & path | Auth | Purpose | Milestone |

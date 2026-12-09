@@ -26,6 +26,7 @@ from ledgerguard.application.ports import (
     IdempotencyRecord,
     LeasedCase,
     ModelNotServableError,
+    ModelRoleError,
     ModelSummary,
     OutboxBacklog,
     OutboxMessage,
@@ -34,6 +35,7 @@ from ledgerguard.application.ports import (
     RelatedLink,
     RiskDecisionRecord,
     StoredRiskDecision,
+    UnknownModelError,
     WebhookEndpoint,
 )
 from ledgerguard.domain.transactions import (
@@ -472,11 +474,9 @@ class SqlModelRegistryRepository:
         )
 
     async def activate(self, model_version: str) -> None:
-        algo = await self._session.scalar(
-            select(ModelRegistryRow.algo).where(ModelRegistryRow.model_version == model_version)
-        )
-        if algo != "logistic_regression":
-            raise ModelNotServableError(f"model {model_version} ({algo}) cannot decide")
+        row = await self._row(model_version)
+        if row.algo != "logistic_regression":
+            raise ModelNotServableError(f"model {model_version} ({row.algo}) cannot decide")
         await self._clear("active")
         # A model that becomes active stops being the shadow (never both, CHECK).
         await self._session.execute(
@@ -487,6 +487,8 @@ class SqlModelRegistryRepository:
         )
 
     async def set_shadow(self, model_version: str | None) -> None:
+        if model_version is not None and (await self._row(model_version)).active:
+            raise ModelRoleError(f"model {model_version} is active; it cannot also be shadow")
         await self._clear("shadow")
         if model_version is not None:
             await self._session.execute(
@@ -507,6 +509,12 @@ class SqlModelRegistryRepository:
             .limit(1)
         )
         return version
+
+    async def _row(self, model_version: str) -> ModelRegistryRow:
+        row = await self._session.get(ModelRegistryRow, model_version)
+        if row is None:
+            raise UnknownModelError(f"model {model_version} is not registered")
+        return row
 
     async def _clear(self, flag: str) -> None:
         # Flip the old row first: each flag has a partial unique index allowing one row.

@@ -182,11 +182,15 @@ class ModelRegistryRepository(Protocol):
     ) -> None: ...
 
     async def activate(self, model_version: str) -> None:
-        """Raises ModelNotServableError for a model that may not decide (a tree model)."""
+        """Raises UnknownModelError, or ModelNotServableError for a tree model."""
         ...
 
     async def set_shadow(self, model_version: str | None) -> None:
-        """Make ``model_version`` the only shadow model (``None``: no shadow model)."""
+        """Make ``model_version`` the only shadow model (``None``: no shadow model).
+
+        Raises UnknownModelError, or ModelRoleError for the active model; either way the
+        current shadow is kept.
+        """
         ...
 
     async def previously_active(self) -> str | None:
@@ -561,6 +565,14 @@ class ModelSummary:
 
 class ModelNotServableError(Exception):
     """The model may not decide payments: only logistic models are served (ADR-048)."""
+
+
+class UnknownModelError(LookupError):
+    """No registered model has this version."""
+
+
+class ModelRoleError(Exception):
+    """The requested role conflicts with the model's current one (e.g. shadow the active)."""
 
 
 class RiskEngineSource(Protocol):

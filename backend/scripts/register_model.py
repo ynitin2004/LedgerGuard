@@ -22,7 +22,7 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from ledgerguard.application.ports import ModelNotServableError
+from ledgerguard.application.ports import ModelNotServableError, ModelRoleError
 from ledgerguard.config import get_settings
 from ledgerguard.infrastructure.db.engine import create_session_factory
 from ledgerguard.infrastructure.db.uow import SqlAlchemyUnitOfWorkFactory
@@ -101,6 +101,8 @@ def main() -> None:
         )
     except ModelNotServableError as exc:
         raise SystemExit(f"{exc}: register it with --shadow instead") from exc
+    except ModelRoleError as exc:
+        raise SystemExit(str(exc)) from exc
     sys.stdout.write(message + "\n")
 
 
