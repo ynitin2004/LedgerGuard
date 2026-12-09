@@ -16,7 +16,7 @@ Status: ✅ done · 🟡 in progress / partially verified · ⬜ not started
 | 8 | 12–13 | Chunkers, embeddings, pgvector (if justified), hybrid + rerank, evals CI | ✅ done — 251 tests, faithfulness measured, CI green (ci run 47302777654, evals run 47302777577) |
 | 8.1 | — | Retrieval optimisation against targets fixed in advance (not in plan v2, ADR-044) | ✅ done; judge checked by hand (0.875 agreement, no false passes) |
 | 9 | 14–15 | Next.js analyst dashboard | ✅ done — Playwright flow recorded (3 passed); Vercel deferred |
-| 9.1 | — | Evidence hygiene and fixes (ADR-046, ADR-049, ADR-050) | 🟡 done except Supabase key rotation and the one-time setup note (user) and the clean final re-measure (needs host memory); tail regression cause found and fixed |
+| 9.1 | — | Evidence hygiene and fixes (ADR-046, ADR-049, ADR-050) | 🟡 done except Supabase key rotation (user) and the clean final re-measure (needs host memory); tail regression cause found and fixed |
 | 11 | — | Fraud signals: device / IP / email / card identifiers, entity links (ADR-047) | ⬜ |
 | 12 | — | ML evaluation and governance: calibration, cohorts, challenger, shadow scoring (ADR-048) | ⬜ |
 | 13 | — | Outcomes feedback: disputes, chargebacks, delayed labels | ⬜ |
@@ -229,7 +229,7 @@ Evidence:
 The user's tasks:
 - [x] Label the 40 claims in `backend/evals/human_review/m81-claims.csv`, then `scripts/sample_claims_for_review.py score`: **0.875** (ADR-044, BENCHMARK.md; closes M8.1)
 - [ ] Rotate the Supabase secret key (it was pasted in chat during M9 setup) and turn off public sign-up in the Supabase dashboard
-- [ ] Finish the one-time machine setup in CLAUDE.md, or confirm it no longer applies
+- [x] One-time machine setup in CLAUDE.md: confirmed 2026-12-09 that this is still the first PC; the section stays for the next machine
 
 ## M11 — Fraud signals (planned, ADR-047)
 Provisional targets: one shared-device scenario works end to end (payment → features → rule or model → case evidence) before a second scenario is added; the model is compared with and without the new feature family on the same split; no link crosses a tenant (tests); hot path stays p99 < 100 ms at 200 RPS. The design is agreed in chat before any code.
