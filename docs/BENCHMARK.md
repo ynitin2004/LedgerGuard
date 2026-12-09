@@ -5,7 +5,7 @@ This file only ever contains numbers produced by scripts in `load/`, with the en
 ## Targets (from the plan)
 | Scenario | Target | Milestone | Status |
 |---|---|---|---|
-| `POST /v1/transactions` hot path, local | 200 RPS, p99 < 100 ms, error rate < 0.1 % | M2 (first run), M6 (suite) | **Met (M2, M3, M5, M6), 3 of 3 runs each** |
+| `POST /v1/transactions` hot path, local | 200 RPS, p99 < 100 ms, error rate < 0.1 % | M2 (first run), M6 (suite) | **Met (M2, M3, M5, M6), 3 of 3 runs each; M12 re-measure 5 of 5 (4 of 5 with device IDs); not met with the investigators on the same host (ADR-050, M15)** |
 | Failure matrix under load: no loss, no double processing, bounded latency | reconciled counts | M6 | **Met (M6 chaos drill)** |
 | Event pipeline: no loss, no double processing under publisher/consumer kills | reconciled counts | M3 | **Met (M3)** |
 | Retrieval baseline (tsvector) recall@6 | measured, no target | M7 | **Measured (M7): 0.800 (`or`), hit@6 0.933; pgvector not justified (ADR-040)** |
@@ -15,6 +15,70 @@ This file only ever contains numbers produced by scripts in `load/`, with the en
 Every hot-path run reports **p50, p93, p97 and p99** (plus p90/p95/max), on every milestone that touches the request path.
 
 ## Results
+
+### 2026-12-09: M12 re-measure (M9.1 clean runs, M11 device IDs and related graph, M12 shadow scoring and hot activation)
+**Code:** commit `532f241`; API image built from it, `bench-up` (4 uvicorn workers), sized Postgres (ADR-050: `shared_buffers` 1 GB, `max_wal_size` 4 GB). k6 `grafana/k6:1.7.0`, 200 iterations/s for 60 s, demo-merchant key, 2,000 customers. Helper and every k6 summary (with Postgres counter deltas and per-stage p50/p99 from Prometheus): `load/benchmarks/2026-12-09-m12/`. Default trace sampling 10 %.
+**Host:** i7-14700, Docker VM 28 CPUs / 7.6 GiB, Windows 11 with 15.7 GB RAM (2.4 GB free, 6.5 GB commit free at the start; the 2026-12-08 attempt had under 0.8 GB commit free). Running: Postgres, Redis, Redpanda, the bench API, outbox-publisher, feature-updater, shadow-scorer, otel-collector, Prometheus, Jaeger. Stopped: Grafana, the Redpanda console, the renderer, the host dev API.
+**Data:** 2.13 M transactions, 1.39 M decisions, 6.6 GB database at the end. Each run adds 12,000 payments to the demo client, so its 30-day history grew from about 80 to about 212 rows per customer over the session: later runs read more history (p50 12 ms early, 15–16 ms late).
+**Before the runs:** the investigators caught up on their Kafka backlog and finished every summary (mock provider, $0), so no run started with a backlog.
+
+**1. Hot path, isolated (M9.1 clean re-measure; M6 conditions plus the shadow-scorer and the model watcher, both on by default since M12):**
+
+| Run | Requests | Errors | Dropped | **p50** | **p93** | **p97** | **p99** | max |
+|---|---|---|---|---|---|---|---|---|
+| iso1 | 12,002 | 0 | 0 | **12.3** | **22.0** | **36.8** | **71.8** | 168 |
+| iso2 | 12,001 | 0 | 0 | **12.1** | **19.1** | **24.8** | **45.9** | 111 |
+| iso3 | 12,002 | 0 | 0 | **12.2** | **18.9** | **23.4** | **37.9** | 109 |
+| iso4 | 12,002 | 0 | 0 | **15.6** | **32.3** | **50.1** | **84.7** | 155 |
+| iso5 | 12,002 | 0 | 0 | **15.4** | **29.4** | **44.0** | **74.5** | 150 |
+
+**Target (p99 < 100 ms) met in 5 of 5.** iso4–5 ran 20 minutes later, on more history and during a timed checkpoint (Postgres log 09:49:36, spread over the next runs). Per-stage p99 in iso1–3: persist 9.4–12.6 ms, idempotency 6.6–10.0, commit 5.2–5.8, history 4.0–4.2, velocity record 4.4–6.2, evaluate 0.2–0.3.
+
+**2. M12 cost: shadow-scorer stopped and the model watcher off (`LG_MODEL_REFRESH_S=0`), right after run set 1:**
+
+| Run | Requests | Errors | Dropped | **p50** | **p93** | **p97** | **p99** | max |
+|---|---|---|---|---|---|---|---|---|
+| off1 | 12,002 | 0 | 0 | **13.3** | **23.7** | **35.4** | **76.1** | 281 |
+| off2 | 12,001 | 0 | 0 | **12.6** | **19.4** | **24.8** | **41.1** | 97 |
+| off3 | 12,002 | 0 | 0 | **12.6** | **19.7** | **25.1** | **37.4** | 116 |
+
+**No measurable cost:** with both on (iso1–3), p99 71.8 / 45.9 / 37.9 ms; with both off, 76.1 / 41.1 / 37.4 ms. The shadow model scores in its own worker, after the decision has been committed; the watcher is one indexed read every 5 s per API process.
+
+**3. Hot activation under load (`switch1`):** at 22 s into a run, `activate_model.py --version v1`; 22 s later `--rollback` (both audited as `operator:bench-m12`). **12,001 requests, 0 errors, 0 dropped, p50 14.4, p93 27.6, p97 40.3, p99 70.8 ms, max 141.** Decisions recorded `model@v1` from 09:41:17 to 09:41:37 (4,011 of them), so all four API workers had switched within about 6 s of each command (including `uv` start-up). The registry ended as it started: v2 active, v3 shadow. This run and the one before it overlapped the shadow-scorer catching up on about 48,000 events from the "off" runs.
+
+**4. Hot path with device IDs (M11; `LOAD_DEVICES=1800`: 4 of 5 payments carry `dev_<customer % 1800>`, so 200 devices are shared by two customers):**
+
+| Run | Requests | Errors | Dropped | **p50** | **p93** | **p97** | **p99** | max |
+|---|---|---|---|---|---|---|---|---|
+| dev1 | 12,002 | 0 | 0 | **15.0** | **26.8** | **35.1** | **66.6** | 166 |
+| dev2 | 12,002 | 0 | 0 | **15.8** | **31.8** | **51.6** | **124.3** | 679 |
+| dev3 | 12,001 | 0 | 0 | **15.7** | **30.5** | **48.2** | **87.3** | 188 |
+| dev4 | 12,002 | 0 | 0 | **16.2** | **36.9** | **56.7** | **86.0** | 157 |
+| dev5 | 12,002 | 0 | 0 | **16.8** | **33.6** | **49.3** | **82.4** | 156 |
+
+**Target met in 4 of 5.** dev2 overlapped an automatic ANALYZE of `outbox_events` (Postgres log 09:45:55) and read 29,170 blocks from disk; its idempotency and persist p99 roughly doubled (29.0 and 31.4 ms against 10.9 and 14.7 in dev1), while the device query stayed at 6.4 ms. **The device query itself (`device_history` stage): p50 0.8–0.9 ms, p99 2.9–6.4 ms.** The fair comparison is with iso4–5, run just after on the same history and checkpoint state: p50 15.4–15.6 ms without devices against 16.2–16.8 with, p99 74.5–84.7 against 82.4–86.0.
+
+**5. Related graph (`GET /v1/investigations/{id}/related`, `load/related.js`):** 200 requests/s for 60 s, alone, over the 1,805 cases of the client used for the M12 shadow run (history from seed 12 with 150 device rings). A sample of 201 of these graphs: 163 have a device, 92 link other customers, median 2 nodes, max 15, none truncated.
+
+| Run | Requests | Errors | **p50** | **p93** | **p97** | **p99** | max |
+|---|---|---|---|---|---|---|---|
+| rel1 | 12,001 | 0 | **3.6** | **5.5** | **7.4** | **12.0** | 108 |
+| rel2 | 12,001 | 0 | **3.5** | **5.1** | **6.5** | **9.9** | 81 |
+| rel3 | 12,001 | 0 | **3.6** | **4.9** | **6.2** | **8.7** | 58 |
+
+(The k6 totals also include the 19 setup requests that page through the queue; the latency rows are the related requests only.)
+
+**6. With the 4 investigators and the webhook sender running (the M9.1 "with workers" condition), back to back:**
+
+| Run | Requests | Errors | Dropped | **p50** | **p93** | **p97** | **p99** | max | Open cases after |
+|---|---|---|---|---|---|---|---|---|---|
+| back1 | 11,699 | 0 | 302 | **36.2** | **436** | **791** | **1,880** | 3,520 | 7,007 |
+| back2 | 12,002 | 0 | 0 | **25.7** | **63.7** | **92.1** | **120.2** | 209 | 9,447 |
+| back3 | 11,546 | 0 | 456 | **35.6** | **544** | **889** | **1,240** | 3,200 | 11,454 |
+
+**Target met in 0 of 3**, as on 2026-12-07 and in the 24 diagnostic runs of 2026-12-08: this load flags most payments, the investigators open and summarise cases beside it, and the request backends write their own dirty pages (backend writes 30,000–211,000 per run against 0 in iso1–3). The worst stages are idempotency (p99 929 ms in back3) and persist (500 ms). This stays the M15 item from ADR-050. (The warm-up run before it, with the investigators starting on fresh load, had p99 3.17 s.)
+
+**LLM cost of the session:** 209,837 mock summaries, $0.
 
 ### 2026-12-08: M9.1 cause of the tail regression (ADR-050)
 **Code:** stock Postgres runs on `a49361d`; tuned runs on the same code with the `docker-compose.yml` Postgres settings of `4d16306` (the indexes of migration 0011 do not touch the payment path). Same host, image, k6 script and demo-merchant key as the M9.1 re-measure; investigators and webhook sender stopped (the M6 conditions); one discarded warm-up run before each set. k6 summaries of these and of every diagnostic run: `load/benchmarks/2026-12-08-m91-cause/`. **Data:** about 1.40–1.45 M transactions; 229 history rows per customer per 30 days for this client (47 at the start of M6).
@@ -44,7 +108,7 @@ Postgres sized for the data (`shared_buffers` 1 GB, `max_wal_size` 4 GB, `checkp
 - **Why:** on stock settings each run had 55,000–77,000 dirty pages written by the request backends themselves, and the WAL cap forced checkpoints during runs. After sizing, the runs had no backend writes and no checkpoint (one counter read 65,536 in run 5, an exact power of two and probably a counter artefact). The bad stock run (base3) overlapped ANALYZE of `idempotency_records` and `outbox_events`; the worst M9.1 run overlapped a forced checkpoint (36 % of the buffer pool over 71 s) and autovacuum of `outbox_events` and `transactions`. Counters, the checkpoint log line and the worker-query plans: `load/benchmarks/2026-12-08-m91-cause/README.md`.
 - **p50 15–16 ms against 12.5–13.4 ms in M6** comes mostly from the benchmark data: k6 reuses 2,000 customers, so each request now reads and scores about 229 history rows instead of 47 (ADR-050).
 - **With the investigators on the same host, the target is still missed by far** (24 diagnostic runs, p99 184.7 ms to 2.13 s, target met in none; run map in the folder's README): this load flags 70–88 % of payments, so the investigators open about 160 cases a second beside it. The worker-query indexes, more API workers, asynchronous commit and pacing the summaries did not change that (ADR-050). M15 item.
-- **Not yet done:** a clean final re-measure of both conditions at `4d16306` or later. The attempt on 2026-12-08 was discarded (p99 0.6–1.2 s) and the one on 2026-12-09 was not started, because the Windows host was out of memory both times (free commit under 0.8 GB of 36 GB, fork failures): the runs would measure paging, not the code. The 524,830 load-test payments of 2026-12-08 were deleted afterwards with their decisions, cases, events and $0 mock LLM rows (database 7.9 GB → 3.75 GB).
+- **Done on 2026-12-09** (section above: isolated 5 of 5, with the investigators 0 of 3). Before that, it was not yet done: a clean final re-measure of both conditions at `4d16306` or later. The attempt on 2026-12-08 was discarded (p99 0.6–1.2 s) and the one on 2026-12-09 was not started, because the Windows host was out of memory both times (free commit under 0.8 GB of 36 GB, fork failures): the runs would measure paging, not the code. The 524,830 load-test payments of 2026-12-08 were deleted afterwards with their decisions, cases, events and $0 mock LLM rows (database 7.9 GB → 3.75 GB).
 
 ### 2026-12-07: M9.1 re-measure (hot path at 200 RPS, decision replay)
 **Code:** commit `bcd7e4b` (M9.1 fixes), API image built from it with `./scripts/dev.ps1 bench-up` (4 uvicorn workers, profile `bench`). Default trace sampling 10 % (ADR-039). k6 summaries: `load/benchmarks/2026-12-07-m91/`.

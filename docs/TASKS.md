@@ -223,7 +223,7 @@ Evidence:
 - [x] Re-run the hot-path benchmark and record commit, hardware and configuration next to the result (BENCHMARK.md M9.1): **p99 < 100 ms met in 1 of 3 isolated runs** (M6: 3 of 3); the tail is in Postgres writes
 - [x] Find the cause (ADR-050): Postgres on stock memory/WAL settings for a 4 GB database (backend writes, forced checkpoints, maintenance during runs) → sized in `docker-compose.yml`, **target met in 5 of 5 runs** (4 of 5 before); worker lease, budget sums and merchant baseline indexed (migration 0011, `test_worker_query_plans.py`); `/dev/shm` raised (FAILURE_MATRIX D4)
 - [x] Delete the 524,830 load-test payments of 2026-12-08 with their dependent rows (user's OK; database 7.9 → 3.75 GB)
-- [ ] Clean final re-measure of both conditions (M6 services; with investigators) at `4d16306` or later: one attempt discarded and one not started, because the host was out of memory (BENCHMARK.md)
+- [x] Clean final re-measure of both conditions at `532f241` (2026-12-09, BENCHMARK.md): isolated **5 of 5 runs met** (p99 37.9–84.7 ms); with the investigators 0 of 3 (p99 120 ms to 1.88 s), the M15 item of ADR-050
 - [x] Console work built after the M9 commit, committed and documented (2026-12-07): `GET /v1/overview`, `GET /v1/risk/config`, pages Overview and Rules, the public landing page, `e2e/console-pages.spec.ts`, `screenshots.spec.ts`, `landing-assets.spec.ts`; update M9_WALKTHROUGH and the TESTING inventory with their results
 
 The user's tasks:
@@ -246,7 +246,7 @@ Provisional targets: one shared-device scenario works end to end (payment → fe
 - [x] Case evidence carries a `device_link` item, `<risk_decision_id>:DEVICE`, that the investigator can cite
 - [x] Tests: device features, generator, rules 1.1, a pre-M11 snapshot replaying under 1.0, the same device in two tenants never linking
 - [x] `verify-decisions` on the stack: 1,109,912 decisions, 0 mismatches, 180 of them made by the API with `rules@1.1+model@v2` (MODEL_CARD.md, Versioning)
-- [ ] **Open, blocked on host memory (as the M9.1 re-measure):** the hot path at 200 RPS with device IDs and the related-graph latency, p50/p93/p97/p99, in BENCHMARK.md
+- [x] Benchmarks (2026-12-09, BENCHMARK.md): hot path at 200 RPS with device IDs (`LOAD_DEVICES`) **4 of 5 runs met** (p99 66.6–124.3 ms; the miss overlapped an auto-ANALYZE), device query p50 0.8–0.9 ms; related graph (`load/related.js`) at 200 requests/s p99 8.7–12.0 ms
 
 ## M12 — ML evaluation and governance (in progress, ADR-048; design agreed 2026-12-09: review capacity 2%, LightGBM in the ML container only, shadow scoring in a worker, hot activation and rollback)
 Provisional targets: every number below is produced by a repository script and recorded in MODEL_CARD.md; a challenger is adopted only under ADR-005 (PR-AUC gain ≥ 0.05) and otherwise the result is recorded as "not adopted"; shadow scoring changes no decision (test).
@@ -263,6 +263,8 @@ Provisional targets: every number below is produced by a repository script and r
 - [x] Shadow vs active comparison on live decisions (`drive_shadow_traffic.py`, `compare_shadow.py`; MODEL_CARD): 17,597 labelled payments on unseen seed 12, PR-AUC 0.6388 active vs 0.8963 shadow; time compression inflates the velocity flags (caveat recorded)
 - [x] `reconcile` checks set inclusion (every published event in each consumer's inbox), not equal counts: the janitor's outbox purge made counts meaningless on a long-lived stack
 - [x] Activation that every API process picks up without a restart (within `LG_MODEL_REFRESH_S`, default 5 s); rollback to the previous version (`POST /v1/admin/models/rollback`, `dev.ps1 rollback-model`); both audited with the replaced version; test: two API processes on one database both switch and roll back
+- [x] Benchmarks (2026-12-09, BENCHMARK.md): shadow-scorer and model watcher cost nothing measurable on the hot path (p99 71.8/45.9/37.9 ms on, 76.1/41.1/37.4 off); a v1 activation and rollback in the middle of a 200 RPS run: 0 errors, p99 70.8 ms, every API worker switched within about 6 s
+- [x] ADR-021 updated: numpy, scikit-learn, LightGBM and confluent-kafka load natively on the primary PC since 2026-12-09
 
 ## M13 — Outcomes feedback (planned)
 Provisional targets: a training set built at time T contains no label that became available after T (test); model metrics over time come only from arrived labels. The design and its ADR are agreed first.

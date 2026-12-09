@@ -11,7 +11,7 @@ The first PC had tools blocked or missing. On a new PC, before any milestone wor
    - **Not** k6: it runs through the `grafana/k6` Docker image from M2 on (ADR-010). Never install `httpx2`; tests use `httpx`.
    - Hypothesis is pinned `<6.156` because newer versions ship a compiled extension the first PC blocks (ADR-019).
      Check that `uv run python -c "import hypothesis"` works; keep the pin while the first PC is still in use.
-   - numpy/scikit-learn and confluent-kafka are blocked on the first PC (ADR-021/022). Check that
+   - numpy/scikit-learn and confluent-kafka were blocked on the first PC (ADR-021/022; they load there since 2026-12-09). Check that
      `uv run python -c "import numpy, sklearn, confluent_kafka"` works on the new PC. If it does, `make train` and the
      ML test run natively there; keep the Docker paths (`dev.ps1 train`, `bench-up`) for the first PC.
 3. Workarounds from the first PC. Keep them, they work everywhere: tools run as `uv run python -m <tool>`, because Windows

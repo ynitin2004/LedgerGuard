@@ -195,6 +195,8 @@ services:
       LG_OTEL_ENABLED: "true"
       LG_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       LG_OTEL_TRACES_SAMPLE_RATIO: ${LG_OTEL_TRACES_SAMPLE_RATIO:-0.1}
+      # M12: how often each API process re-reads the active model (0 = never; ADR-048).
+      LG_MODEL_REFRESH_S: ${LG_MODEL_REFRESH_S:-5}
       # Dev analyst tokens (scripts/mint_dev_jwt.py) for the mixed k6 scenario.
       LG_JWT_SECRET: ${LG_JWT_SECRET:-}
       LG_JWT_ISSUER: ${LG_JWT_ISSUER:-ledgerguard-dev}
@@ -370,6 +372,8 @@ services:
       API_KEY: ${LOAD_API_KEY:-}
       ANALYST_TOKEN: ${LOAD_ANALYST_TOKEN:-}
       RATE: ${LOAD_RATE:-200}
+      DEVICES: ${LOAD_DEVICES:-0}
+      CASES: ${LOAD_CASES:-1000}
       DURATION: ${LOAD_DURATION:-60s}
     volumes:
       - ./load:/load

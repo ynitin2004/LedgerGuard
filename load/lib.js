@@ -12,6 +12,10 @@ export function baseUrl() {
 }
 export const API_KEY = __ENV.API_KEY;
 export const CUSTOMERS = parseInt(__ENV.CUSTOMERS || '2000', 10);
+// M11: DEVICES > 0 sends a synthetic device_id (dev_<customer % DEVICES>) on 4 of 5
+// payments, so with fewer devices than customers some devices are shared and the hot
+// path runs the device-link query. 0 (default) sends none, as before M11.
+export const DEVICES = parseInt(__ENV.DEVICES || '0', 10);
 export const SUMMARY_STATS = ['avg', 'min', 'med', 'p(90)', 'p(93)', 'p(95)', 'p(97)', 'p(99)', 'max'];
 const MCCS = ['5411', '5812', '5541', '5999', '4111', '5691', '5912', '5814'];
 
@@ -29,13 +33,18 @@ export function requireReady() {
 
 // One payment from a seeded customer (scripts/seed_history.py creates cus_00000..).
 export function postPayment() {
-  const body = JSON.stringify({
+  const customer = pick(CUSTOMERS);
+  const payment = {
     merchant_id: `m_${String(pick(400)).padStart(5, '0')}`,
     merchant_category: MCCS[pick(MCCS.length)],
-    customer_token: `cus_${String(pick(CUSTOMERS)).padStart(5, '0')}`,
+    customer_token: `cus_${String(customer).padStart(5, '0')}`,
     amount_minor: 500 + pick(9500),
     currency: 'USD',
-  });
+  };
+  if (DEVICES > 0 && pick(5) !== 0) {
+    payment.device_id = `dev_${String(customer % DEVICES).padStart(5, '0')}`;
+  }
+  const body = JSON.stringify(payment);
   return http.post(`${baseUrl()}/v1/transactions`, body, {
     headers: {
       'Content-Type': 'application/json',

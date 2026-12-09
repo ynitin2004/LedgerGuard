@@ -154,6 +154,7 @@ The analyst role lives in `app_metadata.role` ∈ {analyst, admin}. The verifier
 **Context.** On the primary dev PC, Windows Application Control blocks numpy's compiled core ("DLL load failed … Application Control policy"), so scikit-learn cannot run there. Same class of block as ADR-016/019.
 **Decision.** Training needs numpy only offline. `make train` runs natively on Linux/macOS/CI; `./scripts/dev.ps1 train` runs the same script in a pinned Linux image (`infra/ml/Dockerfile`: uv 0.11.29 on python:3.12.10-slim-bookworm). numpy and scikit-learn are a separate `ml` dependency group. It is a default group so mypy sees numpy's types, but the API never imports it. The scikit-learn parity and reproducibility test skips where numpy cannot load and runs in CI.
 **Consequences.** No production dependency on numerical libraries. Training is reproducible from any machine with Docker.
+**Update (2026-12-09, M12).** The block is gone on the primary PC: numpy 2.5.5, scikit-learn 1.9.1, scipy 1.18.1, LightGBM 4.7.0 and confluent-kafka 2.16.1 (ADR-022) all import natively under `uv run`, so the ML tests and `reconcile` run on the host. The decision stands for its other reason: the `infra/ml` image is the pinned, reproducible training environment, and the numbers in MODEL_CARD.md come from it. The serving rule is unchanged: no numpy in the API (ADR-020, ADR-048).
 
 ## ADR-022 Benchmark the API in a Linux container
 **Context.** Plan acceptance for M2 is 200 RPS with p99 < 100 ms. One uvicorn process tops out near 100 RPS (about 10 ms of Python per request), so several workers are needed. On Windows, uvicorn workers sometimes fail `listen()` on the shared socket (`OSError [WinError 10022]`), and orphaned workers keep accepting connections after their parent dies. In one run that made 25 requests hang.
@@ -221,7 +222,7 @@ Each proposal was decided with a load test that first looked for the limit (BENC
 - **Schemas:** `transaction.evaluated` v1 (Pydantic, `extra=forbid`). Versions are immutable; additive change ships as v2 next to v1.
 
 ## ADR-033 Run the complete test suite in Linux from the Windows dev PC
-`make test-linux` / `./scripts/dev.ps1 test-linux` run pytest inside the pinned `infra/ml` image with the Docker socket mounted (`TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal`, Ryuk disabled). This is the only way to run the Kafka and scikit-learn tests on the primary PC (ADR-021/022). CI runs them natively on Linux.
+`make test-linux` / `./scripts/dev.ps1 test-linux` run pytest inside the pinned `infra/ml` image with the Docker socket mounted (`TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal`, Ryuk disabled). This was the only way to run the Kafka and scikit-learn tests on the primary PC (ADR-021/022); since 2026-12-09 they also run natively there (ADR-021 update). CI runs them natively on Linux.
 
 ## ADR-034 All backend code under `backend/`
 **Context.** Python code, migrations, risk assets and tests sat at the repo root next to infra, docs and (from M9) the frontend, so it was hard to see what the backend is and where it starts.
