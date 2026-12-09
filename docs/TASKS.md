@@ -17,7 +17,7 @@ Status: ✅ done · 🟡 in progress / partially verified · ⬜ not started
 | 8.1 | — | Retrieval optimisation against targets fixed in advance (not in plan v2, ADR-044) | ✅ done; judge checked by hand (0.875 agreement, no false passes) |
 | 9 | 14–15 | Next.js analyst dashboard | ✅ done — Playwright flow recorded (3 passed); Vercel deferred |
 | 9.1 | — | Evidence hygiene and fixes (ADR-046, ADR-049, ADR-050) | 🟡 done except Supabase key rotation (user) and the clean final re-measure (needs host memory); tail regression cause found and fixed |
-| 11 | — | Fraud signals: device / IP / email / card identifiers, entity links (ADR-047) | ⬜ |
+| 11 | — | Fraud signals: device / IP / email / card identifiers, entity links (ADR-047) | 🟡 |
 | 12 | — | ML evaluation and governance: calibration, cohorts, challenger, shadow scoring (ADR-048) | ⬜ |
 | 13 | — | Outcomes feedback: disputes, chargebacks, delayed labels | ⬜ |
 | 14 | — | Analyst console v2 ([DESIGN.md](DESIGN.md)) | ⬜ |
@@ -235,7 +235,7 @@ The user's tasks:
 Provisional targets: one shared-device scenario works end to end (payment → features → rule or model → case evidence) before a second scenario is added; the model is compared with and without the new feature family on the same split; no link crosses a tenant (tests); hot path stays p99 < 100 ms at 200 RPS. The design is agreed in chat before any code.
 
 - [x] API: optional synthetic identifiers on `POST /v1/transactions` (`device_id`, `ip_address`, `email_sha256`, `card_fingerprint`); old clients keep working, their request hash and response unchanged (`test_payment_identifiers.py`, unit and integration)
-- [x] Migration 0012: four nullable identifier columns on `transactions`, CHECK on `email_sha256` (added NOT VALID, then validated), partial covering device index built CONCURRENTLY; no new grant needed (table-level)
+- [x] Migration 0012: four nullable identifier columns on `transactions`, CHECK on `email_sha256` (instant: the column is new and all NULL), partial covering device index built CONCURRENTLY; no new grant needed (table-level)
 - [ ] Synthetic generator: shared-device and shared-IP scenarios, with legitimate sharing as noise (a family, an office)
 - [ ] Features in the one shared function (`risk/features.py`): for example customers per device, devices per customer, declines on the same device or IP. New rules, model and thresholds versions (ADR-020)
 - [ ] Tenant-scoped link queries in Postgres (indexed, recursive to a fixed depth) and a related-entities endpoint for analysts

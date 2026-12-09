@@ -46,7 +46,7 @@ Headers: `X-API-Key`, `Idempotency-Key` (required, 1–255 printable ASCII chara
 | `amount_minor` | JSON integer, 1 to 2^63−1. Floats and numeric strings are rejected |
 | `currency` | 3 letters, any case; stored upper-case |
 | `device_id` (optional, M11) | opaque token `[A-Za-z0-9_-]{8,64}` |
-| `ip_address` (optional, M11) | IPv4 or IPv6; stored in canonical form (`2001:db8::1`) |
+| `ip_address` (optional, M11) | A JSON string: IPv4 or IPv6, no zone ID (`fe80::1%eth0` is a 422); stored and hashed in canonical form (`2001:db8::1`) |
 | `email_sha256` (optional, M11) | SHA-256 of the normalised email, 64 lower-case hex characters. A raw email is rejected (`422`) |
 | `card_fingerprint` (optional, M11) | opaque token `[A-Za-z0-9_-]{8,64}`, never a card number |
 

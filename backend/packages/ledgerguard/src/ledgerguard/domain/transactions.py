@@ -40,6 +40,17 @@ class InvalidTransactionError(ValueError):
     """A transaction violates a domain invariant."""
 
 
+def canonical_ip(value: str) -> str:
+    """The canonical text of an IPv4 or IPv6 address (no zone/scope ID: INET drops it)."""
+    try:
+        parsed = ipaddress.ip_address(value)
+    except ValueError as exc:
+        raise ValueError("ip_address must be an IPv4 or IPv6 address") from exc
+    if isinstance(parsed, ipaddress.IPv6Address) and parsed.scope_id is not None:
+        raise ValueError("ip_address must not carry a zone (scope) ID")
+    return str(parsed)
+
+
 @dataclass(frozen=True, slots=True)
 class NewTransaction:
     """A payment as submitted by an API client, already normalised (currency upper-case)."""
@@ -76,9 +87,9 @@ class NewTransaction:
             raise InvalidTransactionError("email_sha256 must be 64 lower-case hex characters")
         if self.ip_address is not None:
             try:
-                canonical = str(ipaddress.ip_address(self.ip_address))
+                canonical = canonical_ip(self.ip_address)
             except ValueError as exc:
-                raise InvalidTransactionError("ip_address must be an IPv4 or IPv6 address") from exc
+                raise InvalidTransactionError(str(exc)) from exc
             if canonical != self.ip_address:
                 raise InvalidTransactionError("ip_address must be in canonical form")
 

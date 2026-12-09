@@ -30,13 +30,13 @@ def upgrade() -> None:
     op.add_column("transactions", sa.Column("ip_address", postgresql.INET(), nullable=True))
     op.add_column("transactions", sa.Column("email_sha256", postgresql.CHAR(64), nullable=True))
     op.add_column("transactions", sa.Column("card_fingerprint", sa.Text(), nullable=True))
-    # NOT VALID, then VALIDATE: the scan runs under SHARE UPDATE EXCLUSIVE, not a lock
-    # that blocks payment inserts.
+    # Same transaction as the ADD COLUMNs, which already hold ACCESS EXCLUSIVE until the
+    # commit below. The column is new and all NULL, so the check is instant: no
+    # NOT VALID / VALIDATE split needed (that only helps on a column with data).
     op.execute(
         "ALTER TABLE transactions ADD CONSTRAINT ck_transactions_email_sha256_hex "
-        "CHECK (email_sha256 IS NULL OR email_sha256 ~ '^[0-9a-f]{64}$') NOT VALID"
+        "CHECK (email_sha256 IS NULL OR email_sha256 ~ '^[0-9a-f]{64}$')"
     )
-    op.execute("ALTER TABLE transactions VALIDATE CONSTRAINT ck_transactions_email_sha256_hex")
     with op.get_context().autocommit_block():
         op.create_index(
             "ix_transactions_client_device_created_at",

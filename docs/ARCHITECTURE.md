@@ -153,8 +153,8 @@ Walkthrough: [M9_WALKTHROUGH.md](M9_WALKTHROUGH.md).
 One EC2 host with `compose.prod.yml` and Caddy TLS, Supabase Postgres and Auth, secrets from SSM, and images built by GitHub Actions. The ECS/Fargate path is documented only.
 
 ## Planned after M9 (ADR-046, [ROADMAP.md](ROADMAP.md))
-None of this is code yet.
-- **M11 fraud signals:** synthetic device, IP, email and card-fingerprint identifiers on payments; entity links in Postgres tables with indexed and recursive queries, no graph database (ADR-047); link features computed in the same shared feature function.
+Not code yet, except where marked.
+- **M11 fraud signals (in progress):** optional device, IP, email-hash and card-fingerprint identifiers on payments are implemented (columns on `transactions`, migration 0012); link queries over those columns in Postgres with indexed and recursive queries, no graph database (ADR-047); link features computed in the same shared feature function.
 - **M12 model governance:** a challenger model may score in shadow, stored beside the decision and never an input to it (ADR-048); activation that every API process picks up without a restart. Today the engine is cached per process and a new active model takes effect on restart.
 - **M13 outcomes:** simulated disputes and chargebacks as events, an append-only label table with source and availability time, training sets cut at a point in time.
 - **M14 console v2:** [DESIGN.md](DESIGN.md).

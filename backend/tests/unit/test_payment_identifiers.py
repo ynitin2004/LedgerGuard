@@ -67,9 +67,12 @@ def test_identifiers_are_carried_and_part_of_the_request_identity() -> None:
         ("email_sha256", "a" * 63),
         ("ip_address", "999.1.1.1"),
         ("ip_address", "localhost"),
+        ("ip_address", "fe80::1%eth0"),  # zone ID: INET would drop it silently
+        ("ip_address", 3325256711),  # a JSON number is not coerced into an address
+        ("ip_address", True),
     ],
 )
-def test_bad_identifiers_are_rejected_at_the_edge(field: str, value: str) -> None:
+def test_bad_identifiers_are_rejected_at_the_edge(field: str, value: object) -> None:
     with pytest.raises(ValidationError):
         CreateTransactionRequest.model_validate({**BASE, field: value})
 
@@ -80,7 +83,9 @@ def test_bad_identifiers_are_rejected_at_the_edge(field: str, value: str) -> Non
         ("device_id", "short"),
         ("card_fingerprint", "x"),
         ("email_sha256", "someone@example.com"),
+        ("email_sha256", "A" * 64),
         ("ip_address", "not-an-ip"),
+        ("ip_address", "fe80::1%eth0"),
         ("ip_address", "2001:0db8::1"),  # valid but not canonical
     ],
 )

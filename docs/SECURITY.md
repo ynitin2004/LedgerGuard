@@ -41,7 +41,7 @@ All compose ports bind to `127.0.0.1`, so nothing is reachable from the LAN. Gra
 | Stolen analyst session | Session in httpOnly cookies; no token or API URL in the browser bundle; server-side check on every page and action | **M9**, Playwright flow |
 
 ## Data
-All data is synthetic. `customer_token` is an opaque token, not a PAN or personal identifier. The identifiers planned for M11 (device, IP, email hash, card fingerprint) are synthetic too; no real card number or CVV is ever accepted (ADR-046).
+All data is synthetic. `customer_token` is an opaque token, not a PAN or personal identifier. The M11 identifiers (`device_id`, `ip_address`, `email_sha256`, `card_fingerprint`) are synthetic too; a raw email is refused (only a lower-case SHA-256 hex digest is accepted); no real card number or CVV is ever accepted (ADR-046).
 
 ## Supabase (M9)
 - The Supabase secret key lives only in `.env.supabase-admin` (git-ignored) and is read only by `scripts/seed_dashboard_users.py`. It is not in `.env`, because Compose passes `.env` to every container.

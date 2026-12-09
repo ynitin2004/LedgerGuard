@@ -51,7 +51,7 @@ Test counts on this page and in TASKS.md are the counts on the dates shown (210 
 - `backend/tests/integration/test_db_readiness.py` now round-trips `0002` too (downgrade to base, upgrade head).
 
 ## M11 test inventory (in progress)
-- `backend/tests/unit/test_payment_identifiers.py`: identifiers are optional; a request without them has exactly the pre-M11 canonical fields (idempotent retries of old requests still match); with them they are part of the request identity; bad tokens, raw emails, upper-case hex and invalid or non-canonical IPs are rejected at the edge and in the domain.
+- `backend/tests/unit/test_payment_identifiers.py`: identifiers are optional; a request without them has exactly the pre-M11 canonical fields (idempotent retries of old requests still match); with them they are part of the request identity; bad tokens, raw emails, upper-case hex, invalid IPs, IPv6 zone IDs and JSON numbers or booleans as IPs are rejected at the edge; the domain rejects the same bad values and, in addition, non-canonical IPs (the edge canonicalises them instead).
 - `backend/tests/integration/test_payment_identifiers.py`: identifiers are stored (INET round trip) and echoed by POST and GET; an old-style request gets no identifier keys; a different `device_id` under the same Idempotency-Key is a `409`; a raw email is a `422` and writes nothing.
 
 ## M9.1 test inventory

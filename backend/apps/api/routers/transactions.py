@@ -8,7 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, IPvAnyAddress, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from apps.api.deps import (
     get_create_transaction,
@@ -19,7 +19,7 @@ from apps.api.deps import (
 from apps.api.problems import Problem
 from ledgerguard.application.ports import ApiClient
 from ledgerguard.application.transactions import CreateTransaction, GetTransaction, ListDecisions
-from ledgerguard.domain.transactions import MAX_AMOUNT_MINOR, NewTransaction
+from ledgerguard.domain.transactions import MAX_AMOUNT_MINOR, NewTransaction, canonical_ip
 
 router = APIRouter(prefix="/v1/transactions", tags=["transactions"])
 
@@ -42,7 +42,10 @@ class CreateTransactionRequest(BaseModel):
     device_id: str | None = Field(
         default=None, pattern=_IDENTIFIER, description="Opaque device token"
     )
-    ip_address: IPvAnyAddress | None = Field(default=None, description="IPv4 or IPv6")
+    # A JSON string only (no int/bool coercion); stored and hashed in canonical form.
+    ip_address: str | None = Field(
+        default=None, max_length=64, description="IPv4 or IPv6 address, no zone ID"
+    )
     email_sha256: str | None = Field(
         default=None,
         pattern=r"^[0-9a-f]{64}$",
@@ -59,6 +62,11 @@ class CreateTransactionRequest(BaseModel):
             raise ValueError("currency must be 3 letters")
         return value.upper()
 
+    @field_validator("ip_address")
+    @classmethod
+    def _canonical_ip(cls, value: str | None) -> str | None:
+        return None if value is None else canonical_ip(value)
+
     def to_domain(self) -> NewTransaction:
         return NewTransaction(
             merchant_id=self.merchant_id,
@@ -67,7 +75,7 @@ class CreateTransactionRequest(BaseModel):
             amount_minor=self.amount_minor,
             currency=self.currency,
             device_id=self.device_id,
-            ip_address=str(self.ip_address) if self.ip_address is not None else None,
+            ip_address=self.ip_address,
             email_sha256=self.email_sha256,
             card_fingerprint=self.card_fingerprint,
         )

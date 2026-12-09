@@ -1,7 +1,7 @@
 # Data Model
 
 > **Implemented:** `0001` baseline (M0). `0002` (M1): `api_clients`, `transactions`, `idempotency_records`, `audit_events` and the `ledgerguard_app` role with its grants. `0003` (M2): `risk_decisions`, `model_registry`, tenant-scoped history index. `0004` (M3): `outbox_events`, `consumer_inbox`. `0005` (M4): `investigation_cases`, `llm_usage`. `0006` (M5): `case_actions`, `webhook_endpoints`, `webhook_deliveries`, case status `escalated`, admin column grants. `0007` (M6): retention deletes for published outbox rows and inbox rows. `0008` (M7): `documents`. `0009` (M8): `chunks`. `0010` (M8.1): chunk titles in the lexical index. `0011` (M9.1, ADR-050): indexes for the workers' hot queries (below the table). `0012` (M11, ADR-047): optional payment identifiers and the device link index.
-> The table list below is all implemented. Tables for M11 and M13 are under **Planned tables** at the end; they are not designed yet.
+> The table list below is all implemented. Planned work for M11 and M13 is under **Planned tables** at the end. The M11 identifier columns (migration 0012) are implemented and listed with `transactions`.
 
 ## Conventions
 - UUID primary keys (`gen_random_uuid()`, built into PG13+). `created_at timestamptz NOT NULL DEFAULT now()` everywhere.
@@ -51,7 +51,7 @@ Each migration grants exactly what the code it ships needs; there are no default
 ## Planned tables (ADR-046; shapes are fixed in each milestone's design)
 | Table or change | Purpose | Milestone |
 |---|---|---|
-| Identifier columns on `transactions` or an `entities` table (device, IP, email hash, card fingerprint), with an index per identifier, all scoped by `client_id` | Link features and related-entity queries in plain Postgres (ADR-047) | M11 |
+| Link queries over the identifier columns on `transactions` (implemented in 0012); an index on a further identifier only when a feature uses it, all scoped by `client_id` | Link features and related-entity queries in plain Postgres (ADR-047) | M11 |
 | Shadow score on or beside `risk_decisions` (append-only, never an input to the decision) | Challenger evaluation on live traffic (ADR-048) | M12 |
 | `outcomes` / `labels`: transaction, label, source (generator, chargeback, analyst), `occurred_at`, `available_at`; append-only | Delayed labels; training sets cut at a point in time | M13 |
 | Case due time; validated assignee | Queue SLA and assignment | M14, if agreed |
