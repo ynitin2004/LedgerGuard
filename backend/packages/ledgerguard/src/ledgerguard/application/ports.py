@@ -12,7 +12,7 @@ from types import TracebackType
 from typing import Any, Protocol, Self
 from uuid import UUID
 
-from ledgerguard.domain.labels import Label, LabelSource, OutcomeKind
+from ledgerguard.domain.labels import Label, LabelEvent, LabelSource, OutcomeKind
 from ledgerguard.domain.transactions import NewTransaction, Transaction
 from ledgerguard.events.schemas import Envelope
 from ledgerguard.investigation.evidence import (
@@ -25,6 +25,7 @@ from ledgerguard.investigation.evidence import (
 from ledgerguard.rag.chunking import Chunk
 from ledgerguard.rag.corpus import SourceDocument
 from ledgerguard.rag.search import ChunkHit, IndexedChunk, SearchHit, SearchMode
+from ledgerguard.risk.dataset import PaymentRecord
 from ledgerguard.risk.engine import RiskEngine, RiskOutcome
 from ledgerguard.risk.features import (
     DeviceHistoryItem,
@@ -145,6 +146,12 @@ class TransactionRepository(Protocol):
         """The device's transactions in this tenant (any customer), newest window only."""
         ...
 
+    async def payments_between(
+        self, *, client_id: UUID, since: datetime | None, until: datetime
+    ) -> list[PaymentRecord]:
+        """The client's payments with ``since <= created_at <= until`` (dataset builder)."""
+        ...
+
 
 class RiskDecisionRepository(Protocol):
     async def add(self, record: RiskDecisionRecord) -> None: ...
@@ -205,6 +212,12 @@ class LabelRepository(Protocol):
 
     async def add(self, new: NewLabel) -> StoredLabel | None:
         """Append; None if this client already has ``external_id`` from this source."""
+        ...
+
+    async def events_for_client(
+        self, client_id: UUID, *, available_by: datetime
+    ) -> dict[str, list[LabelEvent]]:
+        """Labels known by ``available_by``, per transaction id, in the order recorded."""
         ...
 
 

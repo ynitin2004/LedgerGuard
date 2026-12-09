@@ -25,7 +25,7 @@ LedgerGuard/
 │   │   └── worker/               worker entry + loops (publisher, consumers, janitor), rag.py (rag-ingest, retriever wiring)
 │   ├── packages/ledgerguard/src/ledgerguard/   the shared LIBRARY (all business logic)
 │   │   ├── domain/               pure rules about money, transactions, idempotency, outcome labels (M13)
-│   │   ├── risk/                 features, rules engine, ML scoring, policy (pure)
+│   │   ├── risk/                 features, rules engine, ML scoring, policy, training sets cut at a time (M13) (pure)
 │   │   ├── events/               event schemas, retry/DLQ routing (pure)
 │   │   ├── investigation/        AI case evidence, prompt, output schema + validator (pure)
 │   │   ├── rag/                  corpus, chunkers, dense index + RRF, eval + faithfulness metrics, routing.py (soft routing by document kind, M8.1) (pure)

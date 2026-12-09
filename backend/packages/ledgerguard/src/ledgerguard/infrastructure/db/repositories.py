@@ -40,7 +40,7 @@ from ledgerguard.application.ports import (
     UnknownModelError,
     WebhookEndpoint,
 )
-from ledgerguard.domain.labels import Label, LabelSource, OutcomeKind
+from ledgerguard.domain.labels import Label, LabelEvent, LabelSource, OutcomeKind
 from ledgerguard.domain.transactions import (
     Decision,
     NewTransaction,
@@ -78,6 +78,7 @@ from ledgerguard.investigation.evidence import (
 from ledgerguard.rag.chunking import Chunk
 from ledgerguard.rag.corpus import SourceDocument
 from ledgerguard.rag.search import ChunkHit, IndexedChunk, SearchHit, SearchMode
+from ledgerguard.risk.dataset import PaymentRecord
 from ledgerguard.risk.engine import RiskOutcome
 from ledgerguard.risk.features import HISTORY_WINDOW, DeviceHistoryItem, HistoryItem
 from ledgerguard.risk.model import LogisticModel
@@ -249,6 +250,39 @@ class SqlTransactionRepository:
             .limit(limit)
         )
         return [DeviceHistoryItem(r.created_at, r.customer_token, r.status) for r in rows]
+
+    async def payments_between(
+        self, *, client_id: UUID, since: datetime | None, until: datetime
+    ) -> list[PaymentRecord]:
+        t = TransactionRow
+        query = select(
+            t.id,
+            t.customer_token,
+            t.merchant_id,
+            t.merchant_category,
+            t.amount_minor,
+            t.currency,
+            t.created_at,
+            t.status,
+            t.device_id,
+        ).where(t.client_id == client_id, t.created_at <= until)
+        if since is not None:
+            query = query.where(t.created_at >= since)
+        rows = await self._session.execute(query.order_by(t.created_at, t.id))
+        return [
+            PaymentRecord(
+                transaction_id=str(r.id),
+                customer_token=r.customer_token,
+                merchant_id=r.merchant_id,
+                merchant_category=r.merchant_category,
+                amount_minor=r.amount_minor,
+                currency=r.currency,
+                created_at=r.created_at,
+                status=r.status,
+                device_id=r.device_id,
+            )
+            for r in rows
+        ]
 
     async def get_for_client(self, transaction_id: UUID, client_id: UUID) -> Transaction | None:
         row = await self._session.scalar(
@@ -470,6 +504,27 @@ class SqlLabelRepository:
             )
         ).scalar_one_or_none()
         return None if row is None else _stored_label(row)
+
+    async def events_for_client(
+        self, client_id: UUID, *, available_by: datetime
+    ) -> dict[str, list[LabelEvent]]:
+        lr = LabelRow
+        rows = await self._session.execute(
+            select(lr.transaction_id, lr.kind, lr.label, lr.source, lr.available_at)
+            .where(lr.client_id == client_id, lr.available_at <= available_by)
+            .order_by(lr.recorded_at, lr.id)
+        )
+        events: dict[str, list[LabelEvent]] = {}
+        for r in rows:
+            events.setdefault(str(r.transaction_id), []).append(
+                LabelEvent(
+                    OutcomeKind(r.kind),
+                    None if r.label is None else Label(r.label),
+                    LabelSource(r.source),
+                    r.available_at,
+                )
+            )
+        return events
 
 
 def _stored_label(row: LabelRow) -> StoredLabel:

@@ -274,7 +274,7 @@ Provisional targets: a training set built at time T contains no label that becam
 
 - [ ] Outcome events: simulated dispute, chargeback, refund, confirmed fraud, confirmed legitimate, arriving with a realistic delay
 - [x] Analyst dispositions recorded as one label source (they are not ground truth): approve and decline append an `analyst_disposition` label in the override's transaction (`test_analyst_api.py`)
-- [ ] Dataset builder that takes a cut-off time; leakage test
+- [x] Dataset builder that takes a cut-off time; leakage test: `risk/dataset.py` `build_dataset` (21-day maturity, unlabelled matured rows counted as assumed legit) shares one feature walk with the synthetic `build_rows`; `application/datasets.py` `load_dataset` reads one client's payments and labels (`test_dataset_cut.py`, `test_outcomes.py`)
 - [ ] Metrics over time (precision, recall at the decline threshold) with a fixed rule for "degraded"
 
 ## M14 — Analyst console v2 (planned)

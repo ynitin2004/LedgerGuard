@@ -16,6 +16,9 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from ledgerguard.application.api_clients import IssuedApiKey
+from ledgerguard.application.datasets import load_dataset
+from ledgerguard.infrastructure.db.engine import create_session_factory
+from ledgerguard.infrastructure.db.uow import SqlAlchemyUnitOfWorkFactory
 from tests.pg import Database, api_client, migrated_database, new_client, owner_query
 
 pytestmark = pytest.mark.integration
@@ -272,5 +275,104 @@ def test_labels_are_append_only_and_consistent(db: Database) -> None:
                 await owner_query(
                     db, insert, **params, k=kind, l=label, s=source, e=f"x-{kind}-{source}"
                 )
+
+    asyncio.run(scenario())
+
+
+def test_the_dataset_is_cut_at_a_time_as_the_app_role(db: Database) -> None:
+    """``load_dataset`` (ADR-051): one client's payments and labels as known at a cut-off."""
+
+    async def scenario() -> None:
+        issued = await new_client(db)
+        other = await new_client(db, "other")
+        async with api_client(db) as http:
+            ids = {
+                name: (await pay(http, issued, f"ds-{name}"))["id"]
+                for name in ("cb", "late", "legit", "analyst", "young")
+            }
+            foreign = (await pay(http, other, "ds-foreign"))["id"]
+        # Backdate as the owner: payments 40/40/35/30/5 days old.
+        for name, days in (("cb", 40), ("late", 40), ("legit", 35), ("analyst", 30), ("young", 5)):
+            await owner_query(
+                db,
+                "UPDATE transactions SET created_at = now() - make_interval(days => :d) "
+                "WHERE id = :t",
+                d=days,
+                t=ids[name],
+            )
+        await owner_query(
+            db,
+            "UPDATE transactions SET created_at = now() - interval '40 days' WHERE id = :t",
+            t=foreign,
+        )
+        insert = (
+            "INSERT INTO labels (client_id, transaction_id, kind, label, source, external_id, "
+            "occurred_at, available_at) VALUES (:c, :t, :k, :l, :s, :e, "
+            "now() - make_interval(days => :d), now() - make_interval(days => :d))"
+        )
+        for name, kind, label, source, days in (
+            ("cb", "chargeback", "fraud", "merchant", 20),
+            ("late", "chargeback", "fraud", "merchant", 0),  # arrives after the first cut-off
+            ("legit", "confirmed_legit", "legit", "merchant", 25),
+            ("analyst", "analyst_disposition", "fraud", "analyst", 29),
+            ("young", "chargeback", "fraud", "merchant", 1),
+        ):
+            await owner_query(
+                db,
+                insert,
+                c=issued.client.id,
+                t=ids[name],
+                k=kind,
+                l=label,
+                s=source,
+                e=f"ds-{name}",
+                d=days,
+            )
+        await owner_query(
+            db,
+            insert,
+            c=other.client.id,
+            t=foreign,
+            k="chargeback",
+            l="fraud",
+            s="merchant",
+            e="ds-foreign",
+            d=20,
+        )
+        engine = create_async_engine(db.app_url)
+        try:
+            factory = SqlAlchemyUnitOfWorkFactory(create_session_factory(engine))
+            now = datetime.now(UTC)
+            day_ago = await load_dataset(factory, issued.client.id, cutoff=now - timedelta(days=1))
+            assert {r.transaction_id: r.is_fraud for r in day_ago.rows} == {
+                ids["cb"]: True,
+                ids["late"]: False,  # its chargeback was not known yet
+                ids["legit"]: False,
+                ids["analyst"]: False,  # analyst labels only when asked
+            }
+            assert (day_ago.fraud, day_ago.legit, day_ago.assumed_legit) == (1, 1, 2)
+            assert day_ago.excluded_young == 1
+            later = await load_dataset(
+                factory, issued.client.id, cutoff=now + timedelta(seconds=5), include_analyst=True
+            )
+            assert {r.transaction_id: r.is_fraud for r in later.rows} == {
+                ids["cb"]: True,
+                ids["late"]: True,
+                ids["legit"]: False,
+                ids["analyst"]: True,
+            }
+            assert (later.fraud, later.legit, later.assumed_legit, later.excluded_young) == (
+                3,
+                1,
+                0,
+                1,
+            )
+            # ``since`` narrows the rows, not the history.
+            recent = await load_dataset(
+                factory, issued.client.id, cutoff=now, since=now - timedelta(days=36)
+            )
+            assert {r.transaction_id for r in recent.rows} == {ids["legit"], ids["analyst"]}
+        finally:
+            await engine.dispose()
 
     asyncio.run(scenario())
