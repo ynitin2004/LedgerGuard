@@ -1,7 +1,7 @@
 """Chaos drill (M6): inject the FAILURE_MATRIX faults into the running bench stack under
 load, then prove nothing was lost or duplicated.
 
-    ./scripts/dev.ps1 bench-up                       # API + publisher + feature-updater
+    ./scripts/dev.ps1 bench-up                       # API + publisher + feature-updater + shadow-scorer
     python scripts/chaos.py --api-key <key>          # plain Python 3.10+, no dependencies
 
 Timeline (default 200 RPS for 180 s of k6 hot-path load):

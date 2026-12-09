@@ -92,10 +92,10 @@ image:  ## Build the app image (API + workers)
 	docker build -f infra/api/Dockerfile -t ledgerguard-app:local .
 
 bench-up: env image  ## Containerised API (4 workers) on 127.0.0.1:8001 + event workers
-	docker compose --profile bench up -d --no-build --wait api outbox-publisher feature-updater
+	docker compose --profile bench up -d --no-build --wait api outbox-publisher feature-updater shadow-scorer
 
-workers-up: env image  ## Start the event workers (outbox-publisher, feature-updater)
-	docker compose --profile workers up -d --no-build outbox-publisher feature-updater
+workers-up: env image  ## Start the event workers (outbox-publisher, feature-updater, shadow-scorer)
+	docker compose --profile workers up -d --no-build outbox-publisher feature-updater shadow-scorer
 
 reconcile: env  ## Outbox vs topic vs inbox counts (fails if not reconciled)
 	docker compose --profile workers run --rm --no-deps feature-updater /opt/venv/bin/python -m apps.worker reconcile --strict

@@ -110,12 +110,12 @@ switch ($Target) {
     'bench-up' {
         Initialize-Env
         Invoke-Step docker @('build', '-f', 'infra/api/Dockerfile', '-t', 'ledgerguard-app:local', '.')
-        Invoke-Step docker @('compose', '--profile', 'bench', 'up', '-d', '--no-build', '--wait', 'api', 'outbox-publisher', 'feature-updater')
+        Invoke-Step docker @('compose', '--profile', 'bench', 'up', '-d', '--no-build', '--wait', 'api', 'outbox-publisher', 'feature-updater', 'shadow-scorer')
     }
     'workers-up' {
         Initialize-Env
         Invoke-Step docker @('build', '-f', 'infra/api/Dockerfile', '-t', 'ledgerguard-app:local', '.')
-        Invoke-Step docker @('compose', '--profile', 'workers', 'up', '-d', '--no-build', 'outbox-publisher', 'feature-updater')
+        Invoke-Step docker @('compose', '--profile', 'workers', 'up', '-d', '--no-build', 'outbox-publisher', 'feature-updater', 'shadow-scorer')
     }
     'reconcile' {
         Invoke-Step docker @('compose', '--profile', 'workers', 'run', '--rm', '--no-deps', 'feature-updater',

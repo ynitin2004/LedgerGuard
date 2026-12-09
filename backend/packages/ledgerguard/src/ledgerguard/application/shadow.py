@@ -5,8 +5,11 @@ the decision's stored ``feature_snapshot`` with the shadow model and appends the
 ``shadow_scores``. It never writes a decision, and nothing on the decision path reads
 shadow scores: a broken or slow challenger cannot change or delay a payment.
 
-Events that arrive while no shadow model is registered are recorded in the inbox and not
-scored later; comparisons only use the window in which a model was shadowing.
+Events processed while there is no shadow model are recorded in the inbox and never
+scored later. The worker re-reads the registry every 30 s, so that also covers up to
+30 s after a shadow model is registered. The model that scores an event is the one
+current when the event is *processed* (a backlog or a DLQ replay can be scored by a newer
+shadow). Comparisons therefore use only ``shadow_scores`` rows, per model version.
 """
 
 from __future__ import annotations

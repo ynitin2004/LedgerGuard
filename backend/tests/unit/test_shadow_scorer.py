@@ -111,6 +111,14 @@ def test_scores_the_stored_snapshot() -> None:
     assert uow.shadow_scores.added == [(event.risk_decision_id, "v9", 0.5)]
 
 
+def test_an_override_event_is_not_scored() -> None:
+    uow = FakeUow(FakeModels(), dict.fromkeys(FEATURE_NAMES, 0.0))
+    _, envelope = _event()
+    other = FakeModels()  # any non-TransactionEvaluatedV1 event
+    asyncio.run(ShadowScorer(StaticSource(MODEL))(other, envelope, uow))  # type: ignore[arg-type]
+    assert uow.shadow_scores.added == []
+
+
 @pytest.mark.parametrize(
     ("model", "snapshot"),
     [
@@ -141,10 +149,13 @@ def test_cache_rereads_after_the_refresh_interval_and_survives_a_failed_refresh(
         assert models.reads == 1
         clock.now = 30.0
         assert await cache.current() is None  # removal reaches the worker
-        models.shadow, models.fail = MODEL, True
-        clock.now = 61.0
-        assert await cache.current() is None  # failed refresh keeps the last answer
-        assert models.reads == 3
+        models.shadow = MODEL
+        clock.now = 60.0
+        assert await cache.current() is MODEL  # and so does a new shadow
+        models.shadow, models.fail = None, True
+        clock.now = 90.0
+        assert await cache.current() is MODEL  # a failed refresh keeps the cached model
+        assert models.reads == 4
 
     asyncio.run(scenario())
 

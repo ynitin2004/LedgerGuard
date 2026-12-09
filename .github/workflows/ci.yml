@@ -160,8 +160,8 @@ jobs:
           grep -q "0 inserted, 0 updated, 0 deleted, 350 unchanged" ingest.txt
           make eval-retrieval
 
-      - name: Event pipeline (outbox -> Redpanda -> feature-updater) reconciles
-        # Builds the app image, starts both workers, and waits until every outbox event
+      - name: Event pipeline (outbox -> Redpanda -> feature-updater, shadow-scorer) reconciles
+        # Builds the app image, starts the workers, and waits until every outbox event
         # from the smoke requests above is published and consumed exactly once.
         run: |
           make workers-up
@@ -175,7 +175,8 @@ jobs:
         run: >-
           docker run --rm --entrypoint /opt/venv/bin/python ledgerguard-app:local -c
           "import apps.api.main, apps.worker.__main__, apps.worker.events,
-          apps.worker.investigator, apps.worker.webhook_sender, apps.worker.janitor"
+          apps.worker.investigator, apps.worker.webhook_sender, apps.worker.janitor,
+          ledgerguard.application.shadow"
 
       - name: Service logs on failure
         if: failure()

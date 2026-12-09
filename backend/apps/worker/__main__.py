@@ -144,14 +144,15 @@ async def _reconcile(settings: Settings, strict: bool) -> int:
     inbox = {str(name): int(n) for name, n in per_consumer}
     sent = end_offsets(settings.kafka_bootstrap_servers, TOPIC_EVENTS)
     dead = end_offsets(settings.kafka_bootstrap_servers, TOPIC_DLQ)
-    consumed = inbox.get("feature-updater", 0)
-    ok = unpublished == 0 and consumed == outbox
+    # Every consumer must have processed every outbox event (shadow-scorer since M12).
+    consumed = {name: inbox.get(name, 0) for name in ("feature-updater", "shadow-scorer")}
+    ok = unpublished == 0 and all(n == outbox for n in consumed.values())
     sys.stdout.write(
         f"outbox events:                {outbox}\n"
         f"  still unpublished:          {unpublished}\n"
         f"messages on {TOPIC_EVENTS}:      {sent} (re-sent duplicates: {max(0, sent - outbox)})\n"
-        f"processed by feature-updater: {consumed}\n"
-        f"dead-lettered:                {dead}\n"
+        + "".join(f"{'processed by ' + name + ':':<30}{n}\n" for name, n in consumed.items())
+        + f"dead-lettered:                {dead}\n"
         + (
             "RECONCILED: every event published and processed exactly once\n"
             if ok

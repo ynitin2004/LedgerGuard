@@ -93,7 +93,7 @@ uv sync --directory backend                # install locked deps into backend/.v
 ./scripts/dev.ps1 verify-decisions         # replay every stored decision; fails on any mismatch
 ./scripts/dev.ps1 bench-up                 # API in a Linux container (4 workers) on 127.0.0.1:8001
 ./scripts/dev.ps1 load -ApiKey <key>       # k6 200 RPS / 60 s against the bench API (ADR-022)
-./scripts/dev.ps1 workers-up               # outbox-publisher, feature-updater, shadow-scorer (M12) and other worker containers (Kafka)
+./scripts/dev.ps1 workers-up               # outbox-publisher, feature-updater, shadow-scorer (M12) containers (Kafka)
 ./scripts/dev.ps1 reconcile                # outbox vs topic vs inbox counts; fails unless exactly-once
 ./scripts/dev.ps1 replay-dlq -EventId <id> # re-send a dead-lettered event (or -EventId all)
 ./scripts/dev.ps1 webhook-redeliver -DeliveryId <id> -Operator <name>   # one more attempt for a dead webhook delivery (or all; audited, M9.1)

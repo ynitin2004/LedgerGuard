@@ -7,7 +7,7 @@ One entrypoint, `python -m apps.worker <role>`, whose role is chosen on the comm
 | `janitor` | Purge expired idempotency records in batches (`--once`, `--interval`, `--batch-size`) | **Implemented (M1)** |
 | `outbox-publisher` | Outbox → `txn.events` (SKIP LOCKED batches, idempotent producer; run as many as needed) | **Implemented (M3)** |
 | `feature-updater` | `txn.events` → Redis velocity windows; batch inbox, retry/DLQ; scale up to 6 replicas | **Implemented (M3)** |
-| `shadow-scorer` | `transaction.evaluated` → the shadow model's score of the stored snapshot, appended to `shadow_scores`; inbox, retry/DLQ like every consumer; re-reads the shadow model every 30 s; never writes a decision (ADR-048) | **Implemented (M12)** |
+| `shadow-scorer` | `transaction.evaluated` → the shadow model's score of the stored snapshot, appended to `shadow_scores`; inbox, retry/DLQ like every consumer; re-reads the shadow model every 30 s (events processed without one, including up to 30 s after one is registered, are not scored later); never writes a decision (ADR-048); started by `workers-up`/`bench-up` and checked by `reconcile` | **Implemented (M12)** |
 | `replay-dlq` | `--event-id <id>` or `--all`: send dead-lettered events back through the retry topic | **Implemented (M3)** |
 | `reconcile` | Outbox vs topic vs inbox counts; `--strict` exits 1 unless exactly-once holds | **Implemented (M3)** |
 | `investigator` | Opens a case per review/decline event (inbox) and summarises open cases with the LLM (leases, budget caps) | **Implemented (M4)** |
