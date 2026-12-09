@@ -143,7 +143,7 @@ jobs:
           test "$(post "$BODY")" = 201 && cp /tmp/resp.json /tmp/first.json && cat /tmp/first.json
           # M2: the response carries a decision from the versioned engine.
           grep -q '"decision":"approve"' /tmp/first.json
-          grep -q '"policy_version":"rules@1.0+model@v1+thresholds@1.0"' /tmp/first.json
+          grep -q '"policy_version":"rules@1.1+model@v2+thresholds@1.0"' /tmp/first.json
           # Replay: same JSON document (jsonb may reorder keys, so compare parsed values).
           test "$(post "$BODY")" = 201
           python3 -c 'import json,sys; a,b=(json.load(open(p)) for p in sys.argv[1:]); assert a==b, (a,b)' /tmp/first.json /tmp/resp.json
