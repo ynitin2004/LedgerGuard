@@ -1,0 +1,26 @@
+# Session evidence for docs/BENCHMARK.md (2026-12-10 M15). Console output of the commands named, copied as printed.
+
+## Host memory before the runs (PowerShell Win32_OperatingSystem, after stopping the M14 dev API and dashboard)
+free RAM GB 1.1; commit free GB 7.0
+
+## Seed: uv run --directory backend python scripts/seed_history.py --name m15-realistic --customers 20000 (api_key line removed)
+client_id: 5bfabdf6-b9db-4379-abcc-088b77c10de6
+seeded 943983 transactions for 20000 customers (cus_00000..cus_19999), ending now
+real	0m47.161s
+
+## Investigator catch-up before the realistic sets (rpk group describe investigator TOTAL-LAG; open/summarizing cases)
+after starting the investigator: TOTAL-LAG 41815
+CAUGHT_UP
+
+## After the realcap set (rpk group describe investigator)
+TOTAL-LAG    0
+
+## Stress capped set (catch-up before, lag after)
+start lag=0 open=0
+end lag=18519
+
+## Database after the runs (psql; queried after the chaos drill, before this file was written)
+  9128 MB
+  4080384
+  1662447
+(the earlier query right after the chaos drill printed: 9112 MB / 4080384 / 1662447)

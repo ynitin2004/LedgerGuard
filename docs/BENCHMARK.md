@@ -17,7 +17,7 @@ Every hot-path run reports **p50, p93, p97 and p99** (plus p90/p95/max), on ever
 ## Results
 
 ### 2026-12-10: M15 reliability runs (regression check, realistic load, capped investigators, chaos with F14)
-**Code:** commit `4360661` (API image built from it; the uncommitted compose change only adds `LOAD_CUSTOMERS` and the optional `LG_INVESTIGATOR_CPUS`), `bench-up` (4 uvicorn workers), sized Postgres (ADR-050). k6 `grafana/k6:1.7.0`, 200 iterations/s for 60 s, one warm-up run before each set (not reported). Helper and every k6 summary (Postgres counter deltas, per-stage p50/p99, and since M15 the run's decision mix and the cases opened): `load/benchmarks/2026-12-10-m15/`. Default trace sampling 10 %.
+**Code:** commit `4360661` (API image built from it; the uncommitted compose change only adds `LOAD_CUSTOMERS` and the optional `LG_INVESTIGATOR_CPUS`), `bench-up` (4 uvicorn workers), sized Postgres (ADR-050). k6 `grafana/k6:1.7.0`, 200 iterations/s for 60 s, one warm-up run before each set (all five in table 5 below; one of them failed badly). Helper and every k6 summary (Postgres counter deltas, per-stage p50/p99, and since M15 the run's decision mix and the cases opened): `load/benchmarks/2026-12-10-m15/`. Default trace sampling 10 %.
 **Host:** Docker VM 28 CPUs / 7.6 GiB; Windows host 1.1 GB RAM free, 7.0 GB commit free at the start (the M14 dev API and dashboard stopped). Running: Postgres, Redis, Redpanda, the bench API, outbox-publisher, feature-updater, shadow-scorer, otel-collector, Prometheus, Jaeger; the investigator and webhook-sender only where stated.
 **Data:** a new client seeded with 20,000 customers (943,983 payments over 30 days, `seed_history.py --customers 20000`, 47 s) for the realistic profile; 4.08 M transactions, 1.66 M decisions, 9.1 GB database at the end.
 
@@ -29,7 +29,7 @@ Every hot-path run reports **p50, p93, p97 and p99** (plus p90/p95/max), on ever
 | iso2 | 12,002 | 0 | 0 | **13.5** | **23.0** | **33.0** | **66.5** | 157 | 99.9 % | 0 | 0 |
 | iso3 | 12,002 | 0 | 0 | **14.0** | **27.7** | **42.2** | **72.5** | 190 | 100.0 % | 0 | 10,130 |
 
-**Plan target met in 3 of 3; the regression check says REGRESSION** (median p99 72.5 ms, limit 57.3 ms). Not attributed to the code: M12's own later runs of the same commit (iso4–5 + dev1) fail the same rule (median 74.5 ms), two of these three runs had backend writes that the baseline runs did not, and the demo client's history is larger. The 25 % rule against a single good session is tighter than the run-to-run spread of this host; see ADR-053.
+**Plan target met in 3 of 3; the regression check says REGRESSION** (median p99 72.5 ms, limit 57.3 ms). Not attributed to the code: M12's own later runs of the same commit (iso4–5 + dev1) fail the same rule (median 74.5 ms), two of these three runs had backend writes that the baseline runs did not, and (a hypothesis, not measured per run) the demo client's history is larger than in M12. The 25 % rule against a single good session is tighter than the run-to-run spread of this host; see ADR-053.
 
 **2. Realistic profile, investigators running** (20,000 customers, `LOAD_CUSTOMERS=20000`). Uncapped (`real`), then capped at 1 CPU (`realcap`), then uncapped again as a control (`realb`):
 
@@ -55,9 +55,21 @@ Uncapped: target met in 1 of 3 (`real`) and 0 of 3 (`realb`). Capped at 1 CPU: *
 | stresscap2 | 12,002 | 0 | 0 | **20.8** | **59.0** | **105.9** | **199.2** | 605 | 100.0 % | 7,200 | 24,386 |
 | stresscap3 | 12,002 | 0 | 0 | **24.2** | **70.5** | **105.7** | **146.6** | 376 | 100.0 % | 6,600 | 22,392 |
 
-Target met in 0 of 3. Against the uncapped M12 runs at this load (back1–3: p99 120 ms to 1.88 s, 302 and 456 dropped iterations), the cap removed the drops and the second-long tail, and the price is a backlog: 6,600–7,600 cases opened per run (counted over the 60 s run plus 30 s) against 12,000 flagged payments, and 18,519 events behind when the set ended (drained afterwards, mock provider).
+Target met in 0 of 3. Against the uncapped M12 runs at this load (back1–3: p99 120 ms to 1.88 s, 302 and 456 dropped iterations), the three measured capped runs had no drops and no second-long tail, **but the warm-up just before them, the first minute after switching from the 20,000-customer client back to the demo client, had 693 failed requests of 9,210 (7.5 %), 2,791 dropped iterations and p99 7.35 s** (table 5; M12's uncapped warm-up before back1–3: p99 3.17 s, 26 failed, 596 dropped). The cap does not protect that first minute. The measured runs paid with a backlog: 6,600–7,600 cases opened per run (counted over the 60 s run plus 30 s) against 12,000 flagged payments, and 18,519 events behind when the set ended (drained afterwards, mock provider).
 
 **4. Chaos drill with F14** (`scripts/chaos.py`, 200 RPS for 180 s, demo client, investigators stopped): Redis stopped 20 s, outbox-publisher, feature-updater and **shadow-scorer** SIGKILLed for 15 s each, 44 app connections terminated, a 2 s table lock. **RECONCILED**: every checked event published and processed exactly once by the feature-updater and the shadow-scorer; 0 dead-lettered during the drill; **0 decisions of the drill without a v3 shadow score**. k6 under chaos (thresholds fail by design): p50 24.0 / p93 391.9 / p97 1,042.2 / p99 1,955.2 ms, 13 of 35,847 requests failed (0.04 %). Output: `load/benchmarks/2026-12-10-m15/chaos.txt`.
+
+**5. Warm-up runs** (one before each set; same helper, same files):
+
+| Run | Requests | Errors | Dropped | **p50** | **p93** | **p97** | **p99** | Flagged | Condition |
+|---|---|---|---|---|---|---|---|---|---|
+| iso_warm | 12,002 | 0 | 0 | **16.0** | **31.1** | **64.8** | **280.3** | 37.3 % | before set 1 |
+| real_warm | 11,930 | 0 | 72 | **15.7** | **39.5** | **163.4** | **635.2** | 12.8 % | before `real`, first run on the 20,000-customer client |
+| realcap_warm | 12,001 | 0 | 0 | **13.3** | **22.9** | **34.5** | **76.5** | 23.9 % | before `realcap` |
+| realb_warm | 12,002 | 0 | 0 | **14.3** | **27.1** | **41.2** | **103.0** | 31.3 % | before `realb` |
+| stresscap_warm | 9,210 | **693** | **2,791** | **386.8** | **5,380** | **5,960** | **7,350** | 100.0 % | before `stresscap`, capped, first run back on the demo client |
+
+The worst warm-ups (`real_warm`, `stresscap_warm`) are the first runs after the load switched clients, with the investigators present. Evidence for the session figures that are not in a run file (host memory, seed, Kafka lag, database size): `load/benchmarks/2026-12-10-m15/session.txt`.
 
 **LLM cost of the session:** mock provider, $0.
 
