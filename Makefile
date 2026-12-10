@@ -2,7 +2,7 @@
 # Windows equivalent with identical targets: ./scripts/dev.ps1 <target>
 # Python code lives in backend/; uv commands run there (uv --directory backend).
 .DEFAULT_GOAL := help
-.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train train-v2 evaluate-models train-challenger register-model seed simulate-outcomes model-metrics verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver activate-model rollback-model load load-soak load-mixed chaos test test-linux test-unit lint fmt typecheck check
+.PHONY: help env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train train-v2 evaluate-models train-challenger register-model seed simulate-outcomes model-metrics verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver activate-model rollback-model load load-soak load-mixed chaos bench-check test test-linux test-unit lint fmt typecheck check
 
 help:  ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -130,6 +130,9 @@ load-mixed: env  ## k6 mixed reads + writes; mints an analyst token for the key'
 
 chaos:  ## FAILURE_MATRIX drill under load (after bench-up): LOAD_API_KEY=<key> make chaos
 	python3 scripts/chaos.py --api-key "$$LOAD_API_KEY"
+
+bench-check:  ## M15 regression check: RUNS="load/benchmarks/<dir>/r1.txt ..." make bench-check (>= 3 runs)
+	python3 scripts/bench_regression.py check $(RUNS)
 
 test:  ## All tests (integration tests need Docker)
 	uv run --directory backend python -m pytest

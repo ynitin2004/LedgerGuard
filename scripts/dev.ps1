@@ -9,7 +9,7 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('help', 'env', 'install', 'up', 'down', 'down-volumes', 'ps', 'logs', 'db-role',
                  'migrate', 'api', 'worker-janitor', 'api-client', 'train', 'train-v2', 'evaluate-models', 'train-challenger', 'register-model', 'seed', 'simulate-outcomes', 'model-metrics',
-                 'verify-decisions', 'ingest-corpus', 'eval-retrieval', 'eval-rag', 'eval-rag-matrix', 'rag-up', 'rag-bench', 'rag-cold-start', 'image', 'bench-up', 'workers-up', 'reconcile', 'replay-dlq', 'webhook-redeliver', 'activate-model', 'rollback-model', 'load', 'chaos',
+                 'verify-decisions', 'ingest-corpus', 'eval-retrieval', 'eval-rag', 'eval-rag-matrix', 'rag-up', 'rag-bench', 'rag-cold-start', 'image', 'bench-up', 'workers-up', 'reconcile', 'replay-dlq', 'webhook-redeliver', 'activate-model', 'rollback-model', 'load', 'chaos', 'bench-check',
                  'test', 'test-linux', 'test-unit', 'lint', 'fmt',
                  'typecheck', 'check')]
     [string]$Target = 'help',
@@ -29,7 +29,9 @@ param(
     [string]$ClientId = '',
     # Used by load: hot (200 RPS, 60 s), mixed (reads + writes), soak (100 RPS, 10 min)
     [ValidateSet('hot', 'mixed', 'soak')]
-    [string]$Scenario = 'hot'
+    [string]$Scenario = 'hot',
+    # Used by bench-check: ./scripts/dev.ps1 bench-check -Runs load/benchmarks/<dir>/r1.txt,r2.txt,r3.txt
+    [string[]]$Runs = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -51,7 +53,7 @@ function Initialize-Env {
 
 switch ($Target) {
     'help' {
-        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train train-v2 evaluate-models train-challenger register-model seed simulate-outcomes model-metrics verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver activate-model rollback-model load chaos test test-linux test-unit lint fmt typecheck check'
+        Write-Host 'Targets: env install up down down-volumes ps logs db-role migrate api worker-janitor api-client train train-v2 evaluate-models train-challenger register-model seed simulate-outcomes model-metrics verify-decisions ingest-corpus eval-retrieval eval-rag eval-rag-matrix rag-up rag-bench rag-cold-start image bench-up workers-up reconcile replay-dlq webhook-redeliver activate-model rollback-model load chaos bench-check test test-linux test-unit lint fmt typecheck check'
     }
     'env' { Initialize-Env }
     'install' { Invoke-Step uv @('sync', '--frozen', '--directory', 'backend') }
@@ -172,6 +174,11 @@ switch ($Target) {
         # FAILURE_MATRIX drill under load (M6): needs bench-up first. Exit 0 only if reconciled.
         if (-not $ApiKey) { throw 'Pass -ApiKey <key printed by ./scripts/dev.ps1 seed>' }
         Invoke-Step python @('scripts/chaos.py', '--api-key', $ApiKey)
+    }
+    'bench-check' {
+        # M15: >= 3 k6 runs against load/benchmarks/baseline.json. Exit 0 = PASS, 1 = regression.
+        if ($Runs.Count -lt 3) { throw 'Pass -Runs <three or more k6 summaries>' }
+        Invoke-Step python (@('scripts/bench_regression.py', 'check') + $Runs)
     }
     'test' { Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'pytest') }
     'test-linux' {

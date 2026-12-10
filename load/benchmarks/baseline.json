@@ -1,0 +1,49 @@
+{
+  "label": "M9.1 clean re-measure: 2026-12-09 M12 runs iso1-iso3, commit 532f241, bench-up 4 workers, 200 RPS / 60 s, 2,000 customers, investigators stopped (BENCHMARK.md)",
+  "runs": [
+    {
+      "name": "iso1",
+      "requests": 12002,
+      "failed": 0,
+      "dropped": 0,
+      "p50": 12.31,
+      "p93": 21.96,
+      "p97": 36.75,
+      "p99": 71.81,
+      "file": "load/benchmarks/2026-12-09-m12/iso1.txt"
+    },
+    {
+      "name": "iso2",
+      "requests": 12001,
+      "failed": 0,
+      "dropped": 0,
+      "p50": 12.06,
+      "p93": 19.13,
+      "p97": 24.82,
+      "p99": 45.86,
+      "file": "load/benchmarks/2026-12-09-m12/iso2.txt"
+    },
+    {
+      "name": "iso3",
+      "requests": 12002,
+      "failed": 0,
+      "dropped": 0,
+      "p50": 12.19,
+      "p93": 18.85,
+      "p97": 23.37,
+      "p99": 37.85,
+      "file": "load/benchmarks/2026-12-09-m12/iso3.txt"
+    }
+  ],
+  "median": {
+    "p50": 12.19,
+    "p93": 19.13,
+    "p97": 24.82,
+    "p99": 45.86
+  },
+  "rule": {
+    "tolerance": 0.25,
+    "target_p99_ms": 100.0,
+    "min_runs": 3
+  }
+}
