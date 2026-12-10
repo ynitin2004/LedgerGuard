@@ -30,6 +30,8 @@ function pointMetrics(m: Record<string, unknown>) {
   const base = policy ? ["policy", "decline"] : ["model", "at_0_5"];
   return {
     source: policy ? "at the decline threshold" : "with the model alone at p ≥ 0.5",
+    precisionDetail: policy ? "Declined payments that were fraud" : "Payments scored p ≥ 0.5 that were fraud",
+    recallDetail: policy ? "Frauds that were declined" : "Frauds scored p ≥ 0.5",
     precision: metric(m, [...base, "precision"]),
     recall: metric(m, [...base, "recall"]),
   };
@@ -61,8 +63,8 @@ export function ModelTiles({ model }: { model: RegisteredModel }) {
         }
       />
       <dl className="grid grid-cols-2 lg:grid-cols-4 lg:divide-x max-lg:[&>div:nth-child(-n+2)]:border-b max-lg:[&>div:nth-child(odd)]:border-r">
-        <StatTile label="Precision" value={pct(p.precision)} detail="Declined payments that were fraud" />
-        <StatTile label="Recall" value={pct(p.recall)} detail="Frauds that were declined" />
+        <StatTile label="Precision" value={pct(p.precision)} detail={p.precisionDetail} />
+        <StatTile label="Recall" value={pct(p.recall)} detail={p.recallDetail} />
         <StatTile label="F1" value={pct(f1(p.precision, p.recall))} detail="Computed from precision and recall" />
         <StatTile label="PR-AUC" value={fixed(metric(m, ["model", "pr_auc"]), 4)} detail="Model score, all thresholds" />
       </dl>
@@ -283,8 +285,10 @@ export function callout(run: MetricRun): string[] {
       : w.declined === 1
         ? `declined 1 payment, ${w.precision_decline === 1 ? "labelled fraud" : "not labelled fraud"}`
         : `declined ${payments(w.declined)}, ${percent(w.precision_decline)} of them labelled fraud`;
+  // Weeks without a labelled fraud have no recall; say so when an older week is quoted instead.
+  const which = latest === complete.at(-1) ? "," : ", the latest complete week with a labelled fraud,";
   out.push(
-    `In the week of ${day(latest.week_start)}, the active model ${active.model_version} ${decided(latest)}` +
+    `In the week of ${day(latest.week_start)}${which} the active model ${active.model_version} ${decided(latest)}` +
       (latest.recall_decline === null
         ? "."
         : `, and caught ${percent(latest.recall_decline)} of the ${formatCount(latest.frauds)} labelled ${latest.frauds === 1 ? "fraud" : "frauds"} at decline.`),

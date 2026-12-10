@@ -118,7 +118,7 @@ test("an admin sees weekly metrics with the templated call-out", async ({ page }
   await expect(page.getByText(/In the week of/)).toBeVisible();
   // A week that isn't fully matured is named as partial and kept out of the latest-week figures.
   const callout = page.getByRole("region", { name: "What the numbers say" });
-  const partial = callout.getByText(/is partial \(payments up to/);
+  const partial = callout.getByText(/(is|are) partial \(payments up to/);
   if (await partial.count()) {
     const partialWeek = (await partial.textContent())!.match(/The week of (\w+ \d+)/)![1];
     await expect(callout.getByText(/^In the week of/)).not.toContainText(partialWeek);

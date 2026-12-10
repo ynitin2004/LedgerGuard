@@ -287,11 +287,11 @@ export function WeeklyChart({ run }: { run: MetricRun }) {
               isAnimationActive={false}
             />
           ) : null}
-          {degraded.map((r) => (
+          {degraded.filter((r) => r.active !== null).map((r) => (
             <ReferenceDot
               key={r.week}
               x={r.week}
-              y={r.active ?? 0}
+              y={r.active!}
               r={5}
               fill="var(--background)"
               stroke="var(--chart-decline)"

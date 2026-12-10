@@ -133,7 +133,7 @@ async function GraphPanel({ caseId }: { caseId: string }) {
       <ConnectionGraph graph={graph} />
       <p className="text-xs text-muted-foreground">
         Same API client, {graph.window.days} days up to {until}. Counts include this payment.
-        {graph.truncated ? " Cut at 10 devices and 25 other customers per device." : ""}
+        {graph.truncated ? " Cut at the API's limits." : ""}
       </p>
     </div>
   );

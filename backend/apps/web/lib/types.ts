@@ -204,7 +204,7 @@ export interface MetricWeek {
 export interface MetricRun {
   run_id: string;
   cutoff: string;
-  computed_at: string;
+  computed_at: string | null;
   maturity_days: number;
   rules_version: string;
   thresholds_version: string;

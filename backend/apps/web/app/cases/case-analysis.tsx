@@ -124,7 +124,7 @@ export async function CaseAnalysis({
             <Line icon={<Fingerprint />} label="Device">
               <span translate="no" className="font-mono text-code break-all">{formatValue(device.device_id)}</span>
               <span className="block text-xs text-muted-foreground">
-                {formatValue(device.customers_30d)} customers and {formatValue(device.payments_30d)} payments in 30 days,{" "}
+                {formatValue(device.customers_30d)} customers and {formatValue(device.payments_30d)} earlier payments in 30 days,{" "}
                 {formatValue(device.failed_24h)} failed in 24 h
               </span>
             </Line>

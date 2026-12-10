@@ -79,7 +79,7 @@ async function ModelsBody({ searchParams }: { searchParams: PageProps<"/models">
             title="Since deployment, by week"
             aside={
               run
-                ? `From reported outcomes${client ? `, client ${client.name}` : ""}. Run of ${formatDateTime(run.computed_at)}`
+                ? `From reported outcomes${client ? `, client ${client.name}` : ""}${run.computed_at ? `. Run of ${formatDateTime(run.computed_at)}` : ""}`
                 : "From reported outcomes"
             }
           />

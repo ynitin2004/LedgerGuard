@@ -27,7 +27,9 @@ export async function submitCaseAction(
   _prev: CaseActionState,
   formData: FormData,
 ): Promise<CaseActionState> {
-  await requireAnalyst();
+  const analyst = await requireAnalyst();
+  if (!analyst.role) return { error: "Your account has no console role." };
+  if (!UUID.test(caseId)) return { error: "This case id isn't valid." };
   const action = String(formData.get("action") ?? "") as CaseAction;
   if (!CASE_ACTIONS.includes(action)) return { error: "Unknown action." };
   const note = String(formData.get("note") ?? "").trim() || undefined;
