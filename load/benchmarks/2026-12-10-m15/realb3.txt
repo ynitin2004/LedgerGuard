@@ -1,0 +1,245 @@
+ Container ledgerguard-k6-run-bc24c20f9bb3 Creating 
+ Container ledgerguard-k6-run-bc24c20f9bb3 Created 
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /load/transactions.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 400 max VUs, 1m30s max duration (incl. graceful stop):
+              * hot_path: 200.00 iterations/s for 1m0s (maxVUs: 100-400, gracefulStop: 30s)
+
+
+running (0m01.0s), 007/100 VUs, 186 complete and 0 interrupted iterations
+hot_path   [   2% ] 007/100 VUs  0m01.0s/1m0s  200.00 iters/s
+
+running (0m02.0s), 008/100 VUs, 385 complete and 0 interrupted iterations
+hot_path   [   3% ] 008/100 VUs  0m02.0s/1m0s  200.00 iters/s
+
+running (0m03.0s), 002/100 VUs, 591 complete and 0 interrupted iterations
+hot_path   [   5% ] 002/100 VUs  0m03.0s/1m0s  200.00 iters/s
+
+running (0m04.0s), 005/100 VUs, 788 complete and 0 interrupted iterations
+hot_path   [   7% ] 005/100 VUs  0m04.0s/1m0s  200.00 iters/s
+
+running (0m05.0s), 002/100 VUs, 990 complete and 0 interrupted iterations
+hot_path   [   8% ] 002/100 VUs  0m05.0s/1m0s  200.00 iters/s
+
+running (0m06.0s), 013/100 VUs, 1180 complete and 0 interrupted iterations
+hot_path   [  10% ] 013/100 VUs  0m06.0s/1m0s  200.00 iters/s
+
+running (0m07.0s), 021/100 VUs, 1372 complete and 0 interrupted iterations
+hot_path   [  12% ] 021/100 VUs  0m07.0s/1m0s  200.00 iters/s
+
+running (0m08.0s), 003/100 VUs, 1590 complete and 0 interrupted iterations
+hot_path   [  13% ] 003/100 VUs  0m08.0s/1m0s  200.00 iters/s
+
+running (0m09.0s), 005/100 VUs, 1788 complete and 0 interrupted iterations
+hot_path   [  15% ] 005/100 VUs  0m09.0s/1m0s  200.00 iters/s
+
+running (0m10.0s), 004/100 VUs, 1989 complete and 0 interrupted iterations
+hot_path   [  17% ] 004/100 VUs  0m10.0s/1m0s  200.00 iters/s
+
+running (0m11.0s), 005/100 VUs, 2188 complete and 0 interrupted iterations
+hot_path   [  18% ] 005/100 VUs  0m11.0s/1m0s  200.00 iters/s
+
+running (0m12.0s), 004/100 VUs, 2389 complete and 0 interrupted iterations
+hot_path   [  20% ] 004/100 VUs  0m12.0s/1m0s  200.00 iters/s
+
+running (0m13.0s), 016/100 VUs, 2577 complete and 0 interrupted iterations
+hot_path   [  22% ] 016/100 VUs  0m13.0s/1m0s  200.00 iters/s
+
+running (0m14.0s), 004/100 VUs, 2789 complete and 0 interrupted iterations
+hot_path   [  23% ] 004/100 VUs  0m14.0s/1m0s  200.00 iters/s
+
+running (0m15.0s), 004/100 VUs, 2989 complete and 0 interrupted iterations
+hot_path   [  25% ] 004/100 VUs  0m15.0s/1m0s  200.00 iters/s
+
+running (0m16.0s), 004/100 VUs, 3189 complete and 0 interrupted iterations
+hot_path   [  27% ] 004/100 VUs  0m16.0s/1m0s  200.00 iters/s
+
+running (0m17.0s), 003/100 VUs, 3390 complete and 0 interrupted iterations
+hot_path   [  28% ] 003/100 VUs  0m17.0s/1m0s  200.00 iters/s
+
+running (0m18.0s), 003/100 VUs, 3590 complete and 0 interrupted iterations
+hot_path   [  30% ] 003/100 VUs  0m18.0s/1m0s  200.00 iters/s
+
+running (0m19.0s), 004/100 VUs, 3789 complete and 0 interrupted iterations
+hot_path   [  32% ] 004/100 VUs  0m19.0s/1m0s  200.00 iters/s
+
+running (0m20.0s), 004/100 VUs, 3989 complete and 0 interrupted iterations
+hot_path   [  33% ] 004/100 VUs  0m20.0s/1m0s  200.00 iters/s
+
+running (0m21.0s), 003/100 VUs, 4190 complete and 0 interrupted iterations
+hot_path   [  35% ] 003/100 VUs  0m21.0s/1m0s  200.00 iters/s
+
+running (0m22.0s), 005/100 VUs, 4388 complete and 0 interrupted iterations
+hot_path   [  37% ] 005/100 VUs  0m22.0s/1m0s  200.00 iters/s
+
+running (0m23.0s), 003/100 VUs, 4590 complete and 0 interrupted iterations
+hot_path   [  38% ] 003/100 VUs  0m23.0s/1m0s  200.00 iters/s
+
+running (0m24.0s), 003/100 VUs, 4790 complete and 0 interrupted iterations
+hot_path   [  40% ] 003/100 VUs  0m24.0s/1m0s  200.00 iters/s
+
+running (0m25.0s), 003/100 VUs, 4990 complete and 0 interrupted iterations
+hot_path   [  42% ] 003/100 VUs  0m25.0s/1m0s  200.00 iters/s
+
+running (0m26.0s), 003/100 VUs, 5190 complete and 0 interrupted iterations
+hot_path   [  43% ] 003/100 VUs  0m26.0s/1m0s  200.00 iters/s
+
+running (0m27.0s), 004/100 VUs, 5389 complete and 0 interrupted iterations
+hot_path   [  45% ] 004/100 VUs  0m27.0s/1m0s  200.00 iters/s
+
+running (0m28.0s), 005/100 VUs, 5588 complete and 0 interrupted iterations
+hot_path   [  47% ] 005/100 VUs  0m28.0s/1m0s  200.00 iters/s
+
+running (0m29.0s), 007/100 VUs, 5786 complete and 0 interrupted iterations
+hot_path   [  48% ] 007/100 VUs  0m29.0s/1m0s  200.00 iters/s
+
+running (0m30.0s), 016/100 VUs, 5977 complete and 0 interrupted iterations
+hot_path   [  50% ] 016/100 VUs  0m30.0s/1m0s  200.00 iters/s
+
+running (0m31.0s), 017/100 VUs, 6176 complete and 0 interrupted iterations
+hot_path   [  52% ] 017/100 VUs  0m31.0s/1m0s  200.00 iters/s
+
+running (0m32.0s), 006/100 VUs, 6387 complete and 0 interrupted iterations
+hot_path   [  53% ] 006/100 VUs  0m32.0s/1m0s  200.00 iters/s
+
+running (0m33.0s), 003/100 VUs, 6590 complete and 0 interrupted iterations
+hot_path   [  55% ] 003/100 VUs  0m33.0s/1m0s  200.00 iters/s
+
+running (0m34.0s), 004/100 VUs, 6789 complete and 0 interrupted iterations
+hot_path   [  57% ] 004/100 VUs  0m34.0s/1m0s  200.00 iters/s
+
+running (0m35.0s), 009/100 VUs, 6984 complete and 0 interrupted iterations
+hot_path   [  58% ] 009/100 VUs  0m35.0s/1m0s  200.00 iters/s
+
+running (0m36.0s), 003/100 VUs, 7190 complete and 0 interrupted iterations
+hot_path   [  60% ] 003/100 VUs  0m36.0s/1m0s  200.00 iters/s
+
+running (0m37.0s), 011/100 VUs, 7382 complete and 0 interrupted iterations
+hot_path   [  62% ] 011/100 VUs  0m37.0s/1m0s  200.00 iters/s
+
+running (0m38.0s), 004/100 VUs, 7589 complete and 0 interrupted iterations
+hot_path   [  63% ] 004/100 VUs  0m38.0s/1m0s  200.00 iters/s
+
+running (0m39.0s), 003/100 VUs, 7790 complete and 0 interrupted iterations
+hot_path   [  65% ] 003/100 VUs  0m39.0s/1m0s  200.00 iters/s
+
+running (0m40.0s), 003/100 VUs, 7990 complete and 0 interrupted iterations
+hot_path   [  67% ] 003/100 VUs  0m40.0s/1m0s  200.00 iters/s
+
+running (0m41.0s), 003/100 VUs, 8190 complete and 0 interrupted iterations
+hot_path   [  68% ] 003/100 VUs  0m41.0s/1m0s  200.00 iters/s
+
+running (0m42.0s), 004/100 VUs, 8389 complete and 0 interrupted iterations
+hot_path   [  70% ] 004/100 VUs  0m42.0s/1m0s  200.00 iters/s
+
+running (0m43.0s), 004/100 VUs, 8589 complete and 0 interrupted iterations
+hot_path   [  72% ] 004/100 VUs  0m43.0s/1m0s  200.00 iters/s
+
+running (0m44.0s), 004/100 VUs, 8789 complete and 0 interrupted iterations
+hot_path   [  73% ] 004/100 VUs  0m44.0s/1m0s  200.00 iters/s
+
+running (0m45.0s), 004/100 VUs, 8989 complete and 0 interrupted iterations
+hot_path   [  75% ] 004/100 VUs  0m45.0s/1m0s  200.00 iters/s
+
+running (0m46.0s), 004/100 VUs, 9189 complete and 0 interrupted iterations
+hot_path   [  77% ] 004/100 VUs  0m46.0s/1m0s  200.00 iters/s
+
+running (0m47.0s), 004/100 VUs, 9389 complete and 0 interrupted iterations
+hot_path   [  78% ] 004/100 VUs  0m47.0s/1m0s  200.00 iters/s
+
+running (0m48.0s), 005/100 VUs, 9588 complete and 0 interrupted iterations
+hot_path   [  80% ] 005/100 VUs  0m48.0s/1m0s  200.00 iters/s
+
+running (0m49.0s), 003/100 VUs, 9790 complete and 0 interrupted iterations
+hot_path   [  82% ] 003/100 VUs  0m49.0s/1m0s  200.00 iters/s
+
+running (0m50.0s), 004/100 VUs, 9989 complete and 0 interrupted iterations
+hot_path   [  83% ] 004/100 VUs  0m50.0s/1m0s  200.00 iters/s
+
+running (0m51.0s), 004/100 VUs, 10189 complete and 0 interrupted iterations
+hot_path   [  85% ] 004/100 VUs  0m51.0s/1m0s  200.00 iters/s
+
+running (0m52.0s), 004/100 VUs, 10389 complete and 0 interrupted iterations
+hot_path   [  87% ] 004/100 VUs  0m52.0s/1m0s  200.00 iters/s
+
+running (0m53.0s), 004/100 VUs, 10589 complete and 0 interrupted iterations
+hot_path   [  88% ] 004/100 VUs  0m53.0s/1m0s  200.00 iters/s
+
+running (0m54.0s), 014/100 VUs, 10779 complete and 0 interrupted iterations
+hot_path   [  90% ] 014/100 VUs  0m54.0s/1m0s  200.00 iters/s
+
+running (0m55.0s), 005/100 VUs, 10988 complete and 0 interrupted iterations
+hot_path   [  92% ] 005/100 VUs  0m55.0s/1m0s  200.00 iters/s
+
+running (0m56.0s), 003/100 VUs, 11190 complete and 0 interrupted iterations
+hot_path   [  93% ] 003/100 VUs  0m56.0s/1m0s  200.00 iters/s
+
+running (0m57.0s), 003/100 VUs, 11390 complete and 0 interrupted iterations
+hot_path   [  95% ] 003/100 VUs  0m57.0s/1m0s  200.00 iters/s
+
+running (0m58.0s), 005/100 VUs, 11588 complete and 0 interrupted iterations
+hot_path   [  97% ] 005/100 VUs  0m58.0s/1m0s  200.00 iters/s
+
+running (0m59.0s), 007/100 VUs, 11786 complete and 0 interrupted iterations
+hot_path   [  98% ] 007/100 VUs  0m59.0s/1m0s  200.00 iters/s
+
+running (1m00.0s), 003/100 VUs, 11990 complete and 0 interrupted iterations
+hot_path   [ 100% ] 003/100 VUs  1m00.0s/1m0s  200.00 iters/s
+
+
+  █ THRESHOLDS 
+
+    http_req_duration
+    ✗ 'p(99)<100' p(99)=183.67ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 24002   399.838706/s
+    checks_succeeded...: 100.00% 24002 out of 24002
+    checks_failed......: 0.00%   0 out of 24002
+
+    ✓ status is 201
+    ✓ has decision
+
+    HTTP
+    http_req_duration..............: avg=25.52ms min=9.03ms med=16.39ms p(90)=41.29ms p(93)=61.06ms p(95)=82.74ms p(97)=105.4ms  p(99)=183.67ms max=366.43ms
+      { expected_response:true }...: avg=25.52ms min=9.03ms med=16.39ms p(90)=41.29ms p(93)=61.06ms p(95)=82.74ms p(97)=105.4ms  p(99)=183.67ms max=366.43ms
+    http_req_failed................: 0.00%  0 out of 12002
+    http_reqs......................: 12002  199.936011/s
+
+    EXECUTION
+    iteration_duration.............: avg=25.75ms min=9.22ms med=16.6ms  p(90)=41.74ms p(93)=61.31ms p(95)=82.95ms p(97)=105.66ms p(99)=183.88ms max=366.66ms
+    iterations.....................: 12001  199.919353/s
+    vus............................: 3      min=2          max=21 
+    vus_max........................: 100    min=100        max=100
+
+    NETWORK
+    data_received..................: 6.5 MB 108 kB/s
+    data_sent......................: 4.3 MB 72 kB/s
+
+
+
+
+running (1m00.0s), 000/100 VUs, 12001 complete and 0 interrupted iterations
+hot_path ✓ [ 100% ] 000/100 VUs  1m0s  200.00 iters/s
+time="2026-12-10T10:20:05Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"
+== realb3 2026-12-10T10:20:27Z commit 4360661 script transactions.js customers 20000 devices 0 investigator_cpus 0
+decisions during run: approve=6238 decline=706 review=5057 flagged=48.0%
+cases opened during run: 5763
+pg during run: backend_writes=22092 bgwriter_clean=30700 checkpoint_writes=7913 checkpoints=0 reads_outside_shared_buffers=54287 wal_fpi=56896 wal_MB=324
+stage p50 ms: commit 2.5, evaluate 0.2, history 1.6, idempotency 2.6, persist 5.1, velocity 0.4, velocity_record 0.8
+stage p99 ms: commit 9.3, evaluate 0.3, history 6.6, idempotency 30.0, persist 33.1, velocity 7.4, velocity_record 18.3

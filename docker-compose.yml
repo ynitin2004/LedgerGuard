@@ -331,6 +331,9 @@ services:
     profiles: ["workers", "bench"]
     image: ledgerguard-app:local
     command: ["/opt/venv/bin/python", "-m", "apps.worker", "investigator"]
+    # M15 (ADR-053): optional CPU cap so case opening cannot take the hot path's CPU;
+    # 0 = no limit (the default, as before).
+    cpus: ${LG_INVESTIGATOR_CPUS:-0}
     environment:
       <<: *app-env
       # mock = $0. Set LG_LLM_PROVIDER=openai in .env for real summaries (budget-capped,
@@ -373,6 +376,8 @@ services:
       ANALYST_TOKEN: ${LOAD_ANALYST_TOKEN:-}
       RATE: ${LOAD_RATE:-200}
       DEVICES: ${LOAD_DEVICES:-0}
+      # M15: size of the customer pool k6 draws from (cus_00000..); seed at least as many.
+      CUSTOMERS: ${LOAD_CUSTOMERS:-2000}
       CASES: ${LOAD_CASES:-1000}
       DURATION: ${LOAD_DURATION:-60s}
     volumes:

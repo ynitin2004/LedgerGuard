@@ -5,8 +5,8 @@ This file only ever contains numbers produced by scripts in `load/`, with the en
 ## Targets (from the plan)
 | Scenario | Target | Milestone | Status |
 |---|---|---|---|
-| `POST /v1/transactions` hot path, local | 200 RPS, p99 < 100 ms, error rate < 0.1 % | M2 (first run), M6 (suite) | **Met (M2, M3, M5, M6), 3 of 3 runs each; M12 re-measure 5 of 5 (4 of 5 with device IDs); not met with the investigators on the same host (ADR-050, M15)** |
-| Failure matrix under load: no loss, no double processing, bounded latency | reconciled counts | M6 | **Met (M6 chaos drill)** |
+| `POST /v1/transactions` hot path, local | 200 RPS, p99 < 100 ms, error rate < 0.1 % | M2 (first run), M6 (suite) | **Met (M2, M3, M5, M6), 3 of 3 runs each; M12 re-measure 5 of 5 (4 of 5 with device IDs); not met with the investigators on the same host (ADR-050); M15: 3 of 3 isolated, with the investigators 3 of 3 only when they are CPU-capped on a realistic load (ADR-053)** |
+| Failure matrix under load: no loss, no double processing, bounded latency | reconciled counts | M6 | **Met (M6 chaos drill; M15 drill with the shadow-scorer killed too)** |
 | Event pipeline: no loss, no double processing under publisher/consumer kills | reconciled counts | M3 | **Met (M3)** |
 | Retrieval baseline (tsvector) recall@6 | measured, no target | M7 | **Measured (M7): 0.800 (`or`), hit@6 0.933; pgvector not justified (ADR-040)** |
 | RAG recall@6 vs baseline | improvement recorded; CI fails on > 3-pt regression | M8 | — |
@@ -15,6 +15,51 @@ This file only ever contains numbers produced by scripts in `load/`, with the en
 Every hot-path run reports **p50, p93, p97 and p99** (plus p90/p95/max), on every milestone that touches the request path.
 
 ## Results
+
+### 2026-12-10: M15 reliability runs (regression check, realistic load, capped investigators, chaos with F14)
+**Code:** commit `4360661` (API image built from it; the uncommitted compose change only adds `LOAD_CUSTOMERS` and the optional `LG_INVESTIGATOR_CPUS`), `bench-up` (4 uvicorn workers), sized Postgres (ADR-050). k6 `grafana/k6:1.7.0`, 200 iterations/s for 60 s, one warm-up run before each set (not reported). Helper and every k6 summary (Postgres counter deltas, per-stage p50/p99, and since M15 the run's decision mix and the cases opened): `load/benchmarks/2026-12-10-m15/`. Default trace sampling 10 %.
+**Host:** Docker VM 28 CPUs / 7.6 GiB; Windows host 1.1 GB RAM free, 7.0 GB commit free at the start (the M14 dev API and dashboard stopped). Running: Postgres, Redis, Redpanda, the bench API, outbox-publisher, feature-updater, shadow-scorer, otel-collector, Prometheus, Jaeger; the investigator and webhook-sender only where stated.
+**Data:** a new client seeded with 20,000 customers (943,983 payments over 30 days, `seed_history.py --customers 20000`, 47 s) for the realistic profile; 4.08 M transactions, 1.66 M decisions, 9.1 GB database at the end.
+
+**1. Regression check, M9.1 clean-run conditions** (demo client, 2,000 customers, investigators stopped): `bench_regression.py check` against `load/benchmarks/baseline.json` (M12 iso1–3, median p99 45.9 ms).
+
+| Run | Requests | Errors | Dropped | **p50** | **p93** | **p97** | **p99** | max | Flagged | Cases opened | Backend writes |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| iso1 | 12,001 | 0 | 0 | **14.2** | **30.4** | **52.9** | **88.7** | 288 | 96.1 % | 0 | 26,203 |
+| iso2 | 12,002 | 0 | 0 | **13.5** | **23.0** | **33.0** | **66.5** | 157 | 99.9 % | 0 | 0 |
+| iso3 | 12,002 | 0 | 0 | **14.0** | **27.7** | **42.2** | **72.5** | 190 | 100.0 % | 0 | 10,130 |
+
+**Plan target met in 3 of 3; the regression check says REGRESSION** (median p99 72.5 ms, limit 57.3 ms). Not attributed to the code: M12's own later runs of the same commit (iso4–5 + dev1) fail the same rule (median 74.5 ms), two of these three runs had backend writes that the baseline runs did not, and the demo client's history is larger. The 25 % rule against a single good session is tighter than the run-to-run spread of this host; see ADR-053.
+
+**2. Realistic profile, investigators running** (20,000 customers, `LOAD_CUSTOMERS=20000`). Uncapped (`real`), then capped at 1 CPU (`realcap`), then uncapped again as a control (`realb`):
+
+| Run | Requests | Errors | Dropped | **p50** | **p93** | **p97** | **p99** | max | Flagged | Cases opened | Backend writes |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| real1 | 12,001 | 0 | 0 | **15.0** | **28.8** | **61.2** | **178.1** | 496 | 13.3 % | 1,597 | 11,134 |
+| real2 | 12,002 | 0 | 0 | **14.9** | **32.8** | **65.6** | **134.5** | 425 | 18.2 % | 2,181 | 30,902 |
+| real3 | 12,002 | 0 | 0 | **13.5** | **28.5** | **45.0** | **84.0** | 292 | 26.9 % | 3,229 | 37,471 |
+| realcap1 | 12,001 | 0 | 0 | **13.0** | **24.3** | **39.8** | **73.3** | 141 | 24.1 % | 2,893 | 19,845 |
+| realcap2 | 12,002 | 0 | 0 | **13.1** | **24.0** | **38.4** | **90.2** | 382 | 24.5 % | 2,944 | 20,597 |
+| realcap3 | 12,002 | 0 | 0 | **13.5** | **21.8** | **27.6** | **45.2** | 407 | 28.3 % | 3,397 | 22,830 |
+| realb1 | 12,002 | 0 | 0 | **14.4** | **30.3** | **56.3** | **119.6** | 340 | 36.0 % | 4,326 | 9,925 |
+| realb2 | 12,002 | 0 | 0 | **15.7** | **46.2** | **89.7** | **180.7** | 483 | 41.3 % | 4,959 | 41,090 |
+| realb3 | 12,002 | 0 | 0 | **16.4** | **61.1** | **105.4** | **183.7** | 366 | 48.0 % | 5,763 | 22,092 |
+
+Uncapped: target met in 1 of 3 (`real`) and 0 of 3 (`realb`). Capped at 1 CPU: **3 of 3**, with the investigators keeping up (Kafka lag 0 after the set). **The flag rate was not stable:** it rose from 13 % to 48 % over the session, because the repeated runs filled the 20,000 customers' one-hour velocity windows (velocity rules need 8 payments in an hour; about 120,000 payments went to this pool in 30 minutes). So `realb` is not a clean control (more flagged payments, more cases), and the cap's advantage over `real` (13–27 % flagged) rests on 3 runs each. It is a consistent direction, not a proof. A clean comparison needs a fresh pool per set or an hour between sets.
+
+**3. Stress profile, investigators capped at 1 CPU** (demo client, 2,000 customers, every payment flagged):
+
+| Run | Requests | Errors | Dropped | **p50** | **p93** | **p97** | **p99** | max | Flagged | Cases opened | Backend writes |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| stresscap1 | 12,002 | 0 | 0 | **22.4** | **62.6** | **112.1** | **222.4** | 907 | 100.0 % | 7,600 | 8,816 |
+| stresscap2 | 12,002 | 0 | 0 | **20.8** | **59.0** | **105.9** | **199.2** | 605 | 100.0 % | 7,200 | 24,386 |
+| stresscap3 | 12,002 | 0 | 0 | **24.2** | **70.5** | **105.7** | **146.6** | 376 | 100.0 % | 6,600 | 22,392 |
+
+Target met in 0 of 3. Against the uncapped M12 runs at this load (back1–3: p99 120 ms to 1.88 s, 302 and 456 dropped iterations), the cap removed the drops and the second-long tail, and the price is a backlog: 6,600–7,600 cases opened per run (counted over the 60 s run plus 30 s) against 12,000 flagged payments, and 18,519 events behind when the set ended (drained afterwards, mock provider).
+
+**4. Chaos drill with F14** (`scripts/chaos.py`, 200 RPS for 180 s, demo client, investigators stopped): Redis stopped 20 s, outbox-publisher, feature-updater and **shadow-scorer** SIGKILLed for 15 s each, 44 app connections terminated, a 2 s table lock. **RECONCILED**: every checked event published and processed exactly once by the feature-updater and the shadow-scorer; 0 dead-lettered during the drill; **0 decisions of the drill without a v3 shadow score**. k6 under chaos (thresholds fail by design): p50 24.0 / p93 391.9 / p97 1,042.2 / p99 1,955.2 ms, 13 of 35,847 requests failed (0.04 %). Output: `load/benchmarks/2026-12-10-m15/chaos.txt`.
+
+**LLM cost of the session:** mock provider, $0.
 
 ### 2026-12-09: M12 re-measure (M9.1 clean runs, M11 device IDs and related graph, M12 shadow scoring and hot activation)
 **Code:** commit `532f241`; API image built from it, `bench-up` (4 uvicorn workers), sized Postgres (ADR-050: `shared_buffers` 1 GB, `max_wal_size` 4 GB). k6 `grafana/k6:1.7.0`, 200 iterations/s for 60 s, demo-merchant key, 2,000 customers. Helper and every k6 summary (with Postgres counter deltas and per-stage p50/p99 from Prometheus): `load/benchmarks/2026-12-09-m12/`. Default trace sampling 10 %.

@@ -43,12 +43,13 @@ LedgerGuard/
 │   │                             bench_rag_service.py, bootstrap_intervals.py, sample_claims_for_review.py (M8.1), import_llm_ledger.py (carry the LLM ledger to a new machine),
 │   │                             seed_dashboard_users.py, demo_payments.py, show_case_trail.py (M9),
 │   │                             simulate_outcomes.py + model_metrics.py (M13)
-│   └── tests/                    unit/, integration/ (real Postgres/Redis/Redpanda), concurrency/
+│   └── tests/                    unit/, integration/ (real Postgres/Redis/Redpanda), concurrency/,
+│                                 contract/ (frozen released event versions, M15)
 ├── infra/                        Dockerfiles + config: Postgres, OTel, Prometheus (+ alert rules),
 │                                 Grafana (+ dashboard), bench/scale.yml (API replicas)
 ├── docker-compose.yml            local stack (and the containerised API/workers profiles)
 ├── load/                         k6 suite (hot, mixed, soak) + committed benchmark results
-├── scripts/                      dev.ps1 + Makefile task runners; chaos.py (failure drill),
+├── scripts/                      dev.ps1 + Makefile task runners; chaos.py (failure drill), bench_regression.py (M15),
 │                                 scale_test.py (replicas, PgBouncer), rag_cold_start.sh (M8.1)
 └── docs/                         architecture, decisions (ADRs), tasks, benchmarks, this map,
                                   ROADMAP.md (what comes after M9), DESIGN.md (console direction)

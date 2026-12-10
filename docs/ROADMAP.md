@@ -1,6 +1,6 @@
 # Roadmap after M9
 
-> **Status: M9.1 implemented (Supabase key rotation pending, user); M11, M12 and M13 done (2026-12-09); M14 done (2026-12-10, ADR-052); M15 and M10 planned.** The "State on 2026-12-07" table below is a snapshot from before M9.1; [TASKS.md](TASKS.md) has the current state of each item. Milestone checklists live in
+> **Status: M9.1 implemented (Supabase key rotation pending, user); M11, M12 and M13 done (2026-12-09); M14 done (2026-12-10, ADR-052); M15 done (2026-12-10, ADR-053); M10 planned.** The "State on 2026-12-07" table below is a snapshot from before M9.1; [TASKS.md](TASKS.md) has the current state of each item. Milestone checklists live in
 > [TASKS.md](TASKS.md); the decisions behind this roadmap are ADR-046, ADR-047 and ADR-048 in [DECISIONS.md](DECISIONS.md);
 > the console design direction is [DESIGN.md](DESIGN.md).
 
@@ -34,8 +34,8 @@ commercial fraud product.
 | Case SLA and priority | Priority exists (1 decline, 2 review). No due time, no assignee list (due time and assignee directory added in M14, ADR-052) | M14 |
 | Live case updates (SSE) | Absent. Pages revalidate after each action | M14, only if justified |
 | Event replay, DLQ operations, reconciliation, failure drills | **Built** in M3 and M6 (`replay-dlq`, `reconcile --strict`, `scripts/chaos.py`) | — |
-| Webhook redelivery | Operator command added in M9.1 (`webhook-redeliver`, ADR-049); no delivery-log endpoint | M9.1 ✅ (command), M15 (endpoint) |
-| Event schema compatibility tests | Schema registry with versions is built; consumer contract tests are not (`backend/tests/contract/` was planned in M3 and never created) | M15 |
+| Webhook redelivery | Operator command added in M9.1 (`webhook-redeliver`, ADR-049); no delivery-log endpoint | M9.1 ✅ (command), M15 ✅ (endpoint) |
+| Event schema compatibility tests | Schema registry with versions is built; consumer contract tests are not (`backend/tests/contract/` was planned in M3 and never created; built in M15) | M15 ✅ |
 | Production Compose, TLS, backups, image build in CI, deployment checks | Absent | M10 |
 | Tenant isolation tests incl. graph links and events | Isolation is by query filters (no RLS). Tested for cases, transactions, feature history, overview. Not tested: `/decisions` across clients, webhook endpoint list and delete | M9.1, M11 |
 

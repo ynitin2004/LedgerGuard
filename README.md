@@ -22,7 +22,8 @@ A simulated payment-risk intelligence platform. Each payment is decided by a det
 | Model evaluation (M12): a protocol fixed before any challenger ran (5 seeds, customer-disjoint split, bootstrap intervals), calibration and cohort reports, thresholds 1.1 from a constrained search ([model card](docs/MODEL_CARD.md), ADR-048). LightGBM scored in shadow by a worker (live comparison in the model card), hot activation and rollback without restarts | ✅ |
 | Outcomes feedback (M13): an append-only labels table fed by `POST /v1/outcomes`, analyst dispositions and a chargeback simulator; training sets cut at any past time (Hypothesis leakage tests); weekly model metrics from arrived labels with a "degraded" rule fixed in advance. On simulated history, friendly-fraud chargebacks make label-based recall **30.6 % against 82.6 %** true for the active model ([model card](docs/MODEL_CARD.md), ADR-051) | ✅ |
 | Console v2 (M14, ADR-052): sidebar, queue with risk score and analysis panel, connection graph, Models page with weekly metrics | M14 ✅ |
-| Planned: contract tests and webhook redelivery (M15), EC2 deploy (M10) ([roadmap](docs/ROADMAP.md), [console design](docs/DESIGN.md)) | ⬜ |
+| Reliability (M15, ADR-053): contract tests for every released event version, merchant webhook delivery log and redelivery, failure drills F14–F18, benchmark regression check | M15 ✅ |
+| Planned: EC2 deploy (M10) ([roadmap](docs/ROADMAP.md), [console design](docs/DESIGN.md)) | ⬜ |
 
 ## What it looks like
 ![LedgerGuard overview dashboard in Grafana: hot-path p50/p93/p97/p99, p99 per decision stage, decisions by outcome, Redis fallbacks, outbox backlog, consumer lag](docs/img/grafana-overview.png)
