@@ -8,10 +8,23 @@ from ipaddress import ip_address
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Interval, case, delete, func, insert, literal, select, text, tuple_, update
+from sqlalchemy import (
+    Interval,
+    case,
+    delete,
+    func,
+    insert,
+    literal,
+    literal_column,
+    select,
+    text,
+    tuple_,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
+from sqlalchemy.sql.elements import ColumnClause
 
 from ledgerguard.application.ports import (
     AnalystRecord,
@@ -1164,8 +1177,13 @@ class SqlCaseRepository:
         claimable = (
             select(c.id)
             .where(
-                (c.status == "open")
-                | ((c.status == "summarizing") & (c.lease_until < func.now()))  # abandoned
+                # Literals, not bind parameters, so a cached generic plan can still match
+                # the partial ix_investigation_cases_claimable (M15).
+                (c.status == literal_column("'open'"))
+                | (
+                    (c.status == literal_column("'summarizing'"))
+                    & (c.lease_until < func.now())  # abandoned
+                )
             )
             .order_by(c.priority, c.created_at)
             .limit(limit)
@@ -1310,7 +1328,7 @@ class SqlLlmUsageRepository:
             return None
         today = await self._session.scalar(
             select(func.coalesce(func.sum(LlmUsageRow.cost_usd), 0)).where(
-                LlmUsageRow.cost_usd > 0,  # same sum; reads only ix_llm_usage_paid
+                LlmUsageRow.cost_usd > _ZERO,  # same sum; reads only ix_llm_usage_paid
                 LlmUsageRow.created_at
                 >= func.date_trunc("day", func.timezone("UTC", func.now())).op("AT TIME ZONE")(
                     "UTC"
@@ -1356,7 +1374,9 @@ class SqlLlmUsageRepository:
     async def total_spend(self) -> Decimal:
         # $0 rows (mock calls) add nothing; the predicate lets ix_llm_usage_paid serve the sum.
         total = await self._session.scalar(
-            select(func.coalesce(func.sum(LlmUsageRow.cost_usd), 0)).where(LlmUsageRow.cost_usd > 0)
+            select(func.coalesce(func.sum(LlmUsageRow.cost_usd), 0)).where(
+                LlmUsageRow.cost_usd > _ZERO
+            )
         )
         return Decimal(total or 0)
 
@@ -1628,7 +1648,11 @@ class SqlWebhookRepository:
         d = WebhookDeliveryRow
         query = select(d).where(d.endpoint_id == endpoint_id)
         if status is not None:
-            query = query.where(d.status == status)
+            if status not in DELIVERY_STATUSES:
+                raise ValueError(f"unknown delivery status {status!r}")
+            # A literal, not a bind parameter: under a cached generic plan Postgres cannot
+            # prove "status = $1" implies the partial index's "status = 'dead'".
+            query = query.where(d.status == literal_column(f"'{status}'"))
         if after is not None:
             query = query.where(tuple_(d.created_at, d.id) < tuple_(*after))
         rows = await self._session.scalars(
@@ -1660,6 +1684,13 @@ class SqlWebhookRepository:
         if row is None:
             return None
         return DeliveryState(_to_delivery(row[0]), row[1], latest=not row[2])
+
+
+# A literal 0, not a bind parameter: under a cached generic plan Postgres cannot prove
+# "cost_usd > $1" implies the partial index's "cost_usd > 0" (M15).
+_ZERO: ColumnClause[Any] = literal_column("0")
+
+DELIVERY_STATUSES = frozenset({"pending", "sending", "succeeded", "failed", "dead"})
 
 
 def _to_delivery(r: WebhookDeliveryRow) -> DeliveryRecord:

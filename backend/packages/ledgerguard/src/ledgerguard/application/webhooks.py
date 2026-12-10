@@ -170,9 +170,12 @@ async def list_deliveries(
     after = None
     if cursor:
         c = decode_cursor(cursor)
+        t, i = c.get("t"), c.get("i")
+        if not isinstance(t, str) or not isinstance(i, str):
+            raise InvalidCursorError("malformed cursor")
         try:
-            after = (datetime.fromisoformat(c["t"]), UUID(c["i"]))
-        except (KeyError, TypeError, ValueError) as exc:
+            after = (datetime.fromisoformat(t), UUID(i))
+        except ValueError as exc:
             raise InvalidCursorError("malformed cursor") from exc
     async with uow_factory() as uow:
         if not await uow.webhooks.endpoint_exists(endpoint_id, client.id):
@@ -208,9 +211,11 @@ async def redeliver_for_merchant(
             )
         if state.endpoint_status != "active":
             raise DeliveryNotRedeliverableError("the endpoint is disabled")
-        scheduled = await uow.webhooks.redeliver_dead(delivery_id, client_id=client.id)
-        if not state.latest or not scheduled:
+        if not state.latest:
             raise DeliveryNotRedeliverableError("a later attempt of this event already exists")
+        scheduled = await uow.webhooks.redeliver_dead(delivery_id, client_id=client.id)
+        if not scheduled:  # another request got there first, or the endpoint just changed
+            raise DeliveryNotRedeliverableError("the delivery changed meanwhile; list it again")
         new_id, _event_id, attempt = scheduled[0]
         await uow.audit.add(
             AuditEvent(

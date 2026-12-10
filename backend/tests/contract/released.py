@@ -26,32 +26,34 @@ from pydantic import BaseModel
 from ledgerguard.events.schemas import SCHEMAS
 
 RELEASED_DIR = Path(__file__).resolve().parent / "released"
-_KEEP = ("type", "format", "items", "anyOf")
+_PROSE = frozenset({"title", "description", "examples"})
 
 
-def _field(spec: dict[str, Any]) -> dict[str, Any]:
-    out: dict[str, Any] = {}
-    for key in _KEEP:
-        if key not in spec:
-            continue
-        value = spec[key]
-        if key == "items":
-            value = _field(value)
-        elif key == "anyOf":
-            value = [_field(v) for v in value]
-        out[key] = value
-    return out
+_NAMED = frozenset({"properties", "$defs"})  # their keys are field / model names, not prose
+
+
+def _strip(node: Any) -> Any:
+    if isinstance(node, dict):
+        out: dict[str, Any] = {}
+        for k, v in sorted(node.items()):
+            if k in _PROSE:
+                continue
+            if k in _NAMED and isinstance(v, dict):
+                out[k] = {name: _strip(sub) for name, sub in sorted(v.items())}
+            else:
+                out[k] = _strip(v)
+        return out
+    if isinstance(node, list):
+        return [_strip(v) for v in node]
+    return node
 
 
 def shape(model: type[BaseModel]) -> dict[str, Any]:
-    """The contract part of a model's JSON Schema: titles and descriptions are left out,
-    so rewording a docstring is not a breaking change but renaming or retyping a field is."""
-    schema = model.model_json_schema()
-    return {
-        "additionalProperties": schema.get("additionalProperties", True),
-        "properties": {name: _field(spec) for name, spec in sorted(schema["properties"].items())},
-        "required": sorted(schema.get("required", [])),
-    }
+    """The model's whole JSON Schema (``$defs``, enums, patterns, lengths, bounds
+    included) without titles, descriptions and examples: rewording a docstring is not a
+    breaking change, but renaming, retyping, narrowing or constraining a field is."""
+    stripped: dict[str, Any] = _strip(model.model_json_schema())
+    return stripped
 
 
 def stem(event_type: str, version: int) -> str:

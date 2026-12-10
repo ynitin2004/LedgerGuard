@@ -8,10 +8,13 @@ Timeline (default 200 RPS for 180 s of k6 hot-path load):
   t+20 s  Redis stopped for 20 s        F4   velocity -> Postgres, rate limiter fails open
   t+60 s  outbox-publisher SIGKILLed    F5/F6 backlog grows, re-publishes on restart
   t+95 s  feature-updater SIGKILLed     F7   uncommitted offsets are redelivered
+  t+112 s shadow-scorer SIGKILLed       F14  same, for the M12 shadow scorer
   t+130 s app DB connections terminated F12  in-flight requests 503, pool reconnects
   t+150 s a 2 s DB stall (table lock)   F4d  requests behind it wait or fail fast
 Then: wait for the backlog to drain, replay anything dead-lettered, and run
-`apps.worker reconcile --strict` (every published outbox event in each consumer's inbox). Exit code 0 only if it holds.
+`apps.worker reconcile --strict` (every published outbox event in each consumer's inbox), and
+check that every payment decided during the drill has exactly one score from the shadow
+model (F14; the primary key forbids two). Exit code 0 only if both hold.
 The k6 summary (p50 / p93 / p97 / p99, error count) lands in load/results/chaos-latest.json.
 """
 
@@ -98,6 +101,19 @@ def dlq_size() -> int:
     raise RuntimeError("reconcile output had no dead-lettered line:\n" + out)
 
 
+def shadow_gaps(since: str) -> tuple[str, int]:
+    """(shadow version, engine decisions since ``since`` with no score from it)."""
+    version = psql("SELECT model_version FROM model_registry WHERE shadow")
+    if not version:
+        return "", 0
+    missing = psql(
+        "SELECT count(*) FROM risk_decisions d WHERE d.created_at >= '" + since + "' "
+        "AND d.policy_version NOT LIKE '%+analyst_override' AND NOT EXISTS (SELECT 1 FROM "
+        "shadow_scores s WHERE s.risk_decision_id = d.id AND s.model_version = '" + version + "')"
+    )
+    return version, int(missing or 0)
+
+
 def outbox_backlog() -> int:
     return int(psql("SELECT count(*) FROM outbox_events WHERE published_at IS NULL") or 0)
 
@@ -115,6 +131,7 @@ def main() -> int:
         "LOAD_DURATION": f"{args.duration_s}s",
     }
     dlq_before = dlq_size()
+    drill_start = psql("SELECT now()")
     say(f"k6 hot path: {args.rate} RPS for {args.duration_s} s (DLQ holds {dlq_before} old)")
     k6 = subprocess.Popen(
         ["docker", "compose", "--profile", "bench", "run", "--rm", "--no-deps", "k6", "run",
@@ -125,6 +142,7 @@ def main() -> int:
         (20, redis_outage),
         (60, kill_and_restart("outbox-publisher", "F5  ", 15)),
         (95, kill_and_restart("feature-updater", "F7  ", 15)),
+        (112, kill_and_restart("shadow-scorer", "F14 ", 15)),
         (130, kill_db_connections),
         (150, db_stall),
     ]
@@ -168,8 +186,14 @@ def main() -> int:
             fails=failed["passes"], total=failed["passes"] + failed["fails"],
         )
     )
-    say("RECONCILED" if rec.returncode == 0 else "NOT RECONCILED")
-    return rec.returncode
+    shadow, gaps = shadow_gaps(drill_start)
+    if shadow:
+        say(f"F14  decisions during the drill without a {shadow} shadow score: {gaps}")
+    else:
+        say("F14  no shadow model registered: shadow check skipped")
+    ok = rec.returncode == 0 and gaps == 0
+    say("RECONCILED" if ok else "NOT RECONCILED")
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

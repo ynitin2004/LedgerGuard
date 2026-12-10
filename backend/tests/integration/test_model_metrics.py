@@ -236,3 +236,53 @@ def test_snapshots_are_append_only_and_checked(db: Database) -> None:
             await app.dispose()
 
     asyncio.run(scenario())
+
+
+def test_a_run_that_dies_before_commit_writes_nothing(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F18 (M15): the snapshot rows of a run go in with one INSERT inside one transaction.
+    If the process dies after the INSERT but before the commit, the run leaves no rows,
+    so the Models page never shows half a run; the next run is complete."""
+    from ledgerguard.infrastructure.db.repositories import SqlMetricSnapshotRepository
+
+    real_add_many = SqlMetricSnapshotRepository.add_many
+    inserted: list[int] = []
+
+    async def insert_then_die(self: Any, snapshots: Any) -> None:
+        await real_add_many(self, snapshots)
+        inserted.append(len(snapshots))
+        raise RuntimeError("worker killed before commit")
+
+    async def scenario() -> None:
+        out = await script("simulate_outcomes").history("m15-crash", 300, 70, 13, 51, db.owner_url)
+        client_id = UUID(out.split("\n")[0].removeprefix("client_id: "))
+        engine = create_async_engine(db.app_url)
+        try:
+            factory = SqlAlchemyUnitOfWorkFactory(create_session_factory(engine))
+            rules, policy = load_rules(REPO_ROOT, "1.1"), load_policy(REPO_ROOT, "1.1")
+            with monkeypatch.context() as patch:
+                patch.setattr(SqlMetricSnapshotRepository, "add_many", insert_then_die)
+                with pytest.raises(RuntimeError, match="killed"):
+                    await run_model_metrics(
+                        factory, client_id, rules=rules, policy=policy, cutoff=datetime.now(UTC)
+                    )
+            assert inserted  # rows were written, then lost with the txn
+            assert inserted[0] > 0
+            assert await owner_query(
+                db, "SELECT count(*) FROM model_metric_snapshots WHERE client_id = :c", c=client_id
+            ) == [(0,)]
+            done = await run_model_metrics(
+                factory, client_id, rules=rules, policy=policy, cutoff=datetime.now(UTC)
+            )
+        finally:
+            await engine.dispose()
+        rows = await owner_query(
+            db,
+            "SELECT run_id, count(*) FROM model_metric_snapshots WHERE client_id = :c "
+            "GROUP BY run_id",
+            c=client_id,
+        )
+        assert rows == [(done.run_id, inserted[0])]
+
+    asyncio.run(scenario())

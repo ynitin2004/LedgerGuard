@@ -52,19 +52,20 @@
     }
   },
   "required": [
-    "amount_minor",
+    "transaction_id",
     "client_id",
-    "created_at",
-    "currency",
     "customer_token",
-    "decision",
-    "merchant_category",
     "merchant_id",
-    "policy_version",
-    "reason_codes",
-    "risk_decision_id",
-    "risk_score",
+    "merchant_category",
+    "amount_minor",
+    "currency",
     "status",
-    "transaction_id"
-  ]
+    "decision",
+    "risk_score",
+    "reason_codes",
+    "policy_version",
+    "risk_decision_id",
+    "created_at"
+  ],
+  "type": "object"
 }

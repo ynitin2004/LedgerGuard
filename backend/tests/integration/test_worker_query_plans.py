@@ -1,4 +1,5 @@
-"""The workers' hot queries can be served by their indexes (M9.1, ADR-050).
+"""The workers' hot queries can be served by their indexes (M9.1, ADR-050), also under
+the generic plan a cached prepared statement ends up with (M15).
 
 Each index is partial or covering, so a small change to the query (an extra OR arm, a
 dropped predicate, another column) silently stops the planner from using it, and the query
@@ -11,7 +12,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable, Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -55,12 +56,33 @@ async def captured_sql(
     return matches[0]
 
 
+def _literal(value: Any) -> str:
+    """An EXECUTE argument (it cannot be a bind parameter); Postgres casts it to the
+    prepared statement's parameter type."""
+    if value is None:
+        return "NULL"
+    if isinstance(value, bool | int | float):
+        return str(value)
+    if isinstance(value, timedelta):
+        return f"'{value.total_seconds()} seconds'"
+    if isinstance(value, datetime):
+        return f"'{value.isoformat()}'"
+    return "'" + str(value).replace("'", "''") + "'"
+
+
 async def plan(db: Database, statement: str, parameters: Any) -> str:
     engine: AsyncEngine = create_async_engine(db.app_url)
     try:
         async with engine.connect() as conn:
             await conn.exec_driver_sql("SET enable_seqscan = off")
-            rows = await conn.exec_driver_sql(f"EXPLAIN {statement}", parameters)
+            # asyncpg caches prepared statements; after a few runs Postgres may switch to a
+            # generic plan that cannot see the bound values. Plan as that one (M15): a plain
+            # EXPLAIN with values always gets a custom plan, a prepared statement does not.
+            await conn.exec_driver_sql("SET plan_cache_mode = force_generic_plan")
+            await conn.exec_driver_sql(f"PREPARE lg_plan AS {statement}")
+            args = ", ".join(_literal(p) for p in parameters)
+            call = f"EXPLAIN EXECUTE lg_plan({args})" if args else "EXPLAIN EXECUTE lg_plan"
+            rows = await conn.exec_driver_sql(call)
             return "\n".join(r[0] for r in rows)
     finally:
         await engine.dispose()

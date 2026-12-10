@@ -7,6 +7,8 @@
   usual question is "what is dead?", and dead rows are rare, so filtering the full index
   would walk most of it.
 - Both built CONCURRENTLY: the webhook sender keeps writing. No new table, so no grant.
+  No IF NOT EXISTS: a failed CONCURRENTLY build leaves an INVALID index of that name, and
+  skipping it would leave an index the planner never uses. Drop it and upgrade again.
 
 Revision ID: 0017
 Revises: 0016
@@ -31,7 +33,6 @@ def upgrade() -> None:
             "webhook_deliveries",
             ["endpoint_id", "created_at", "id"],
             postgresql_concurrently=True,
-            if_not_exists=True,
         )
         op.create_index(
             "ix_webhook_deliveries_endpoint_dead",
@@ -39,7 +40,6 @@ def upgrade() -> None:
             ["endpoint_id", "created_at", "id"],
             postgresql_where=sa.text("status = 'dead'"),
             postgresql_concurrently=True,
-            if_not_exists=True,
         )
 
 

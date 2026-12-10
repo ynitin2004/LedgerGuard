@@ -32,13 +32,14 @@
     }
   },
   "required": [
-    "actor_id",
-    "case_id",
+    "transaction_id",
     "client_id",
-    "created_at",
-    "decision",
+    "case_id",
     "previous_decision",
+    "decision",
     "risk_decision_id",
-    "transaction_id"
-  ]
+    "actor_id",
+    "created_at"
+  ],
+  "type": "object"
 }
