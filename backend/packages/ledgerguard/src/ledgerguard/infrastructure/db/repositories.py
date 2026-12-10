@@ -22,6 +22,8 @@ from ledgerguard.application.ports import (
     CaseRecord,
     ClaimResult,
     CustomerHistory,
+    DeliveryRecord,
+    DeliveryState,
     DueDelivery,
     EvidenceFacts,
     IdempotencyRecord,
@@ -1573,7 +1575,9 @@ class SqlWebhookRepository:
             .execution_options(synchronize_session=False)
         )
 
-    async def redeliver_dead(self, delivery_id: UUID | None) -> list[tuple[UUID, UUID, int]]:
+    async def redeliver_dead(
+        self, delivery_id: UUID | None, *, client_id: UUID | None = None
+    ) -> list[tuple[UUID, UUID, int]]:
         d, w = WebhookDeliveryRow, WebhookEndpointRow
         later = aliased(WebhookDeliveryRow)
         dead = (
@@ -1593,6 +1597,8 @@ class SqlWebhookRepository:
         )
         if delivery_id is not None:
             dead = dead.where(d.id == delivery_id)
+        if client_id is not None:
+            dead = dead.where(w.client_id == client_id)
         rows = await self._session.execute(
             pg_insert(d)
             .from_select(
@@ -1603,6 +1609,72 @@ class SqlWebhookRepository:
             .returning(d.id, d.event_id, d.attempt)
         )
         return [(r.id, r.event_id, r.attempt) for r in rows]
+
+    async def endpoint_exists(self, endpoint_id: UUID, client_id: UUID) -> bool:
+        w = WebhookEndpointRow
+        found = await self._session.scalar(
+            select(w.id).where(w.id == endpoint_id, w.client_id == client_id)
+        )
+        return found is not None
+
+    async def list_deliveries(
+        self,
+        endpoint_id: UUID,
+        *,
+        status: str | None,
+        after: tuple[datetime, UUID] | None,
+        limit: int,
+    ) -> list[DeliveryRecord]:
+        d = WebhookDeliveryRow
+        query = select(d).where(d.endpoint_id == endpoint_id)
+        if status is not None:
+            query = query.where(d.status == status)
+        if after is not None:
+            query = query.where(tuple_(d.created_at, d.id) < tuple_(*after))
+        rows = await self._session.scalars(
+            query.order_by(d.created_at.desc(), d.id.desc()).limit(limit)
+        )
+        return [_to_delivery(r) for r in rows]
+
+    async def delivery_state(
+        self, endpoint_id: UUID, delivery_id: UUID, client_id: UUID
+    ) -> DeliveryState | None:
+        d, w = WebhookDeliveryRow, WebhookEndpointRow
+        later = aliased(WebhookDeliveryRow)
+        newer = (
+            select(later.id)
+            .where(
+                later.endpoint_id == d.endpoint_id,
+                later.event_id == d.event_id,
+                later.attempt > d.attempt,
+            )
+            .exists()
+        )
+        row = (
+            await self._session.execute(
+                select(d, w.status, newer)
+                .join(w, w.id == d.endpoint_id)
+                .where(d.id == delivery_id, d.endpoint_id == endpoint_id, w.client_id == client_id)
+            )
+        ).first()
+        if row is None:
+            return None
+        return DeliveryState(_to_delivery(row[0]), row[1], latest=not row[2])
+
+
+def _to_delivery(r: WebhookDeliveryRow) -> DeliveryRecord:
+    return DeliveryRecord(
+        r.id,
+        r.endpoint_id,
+        r.event_id,
+        r.event_type,
+        r.attempt,
+        r.status,
+        r.http_status,
+        r.last_error,
+        r.next_retry_at,
+        r.created_at,
+    )
 
 
 # websearch_to_tsquery ANDs every term; "or" keeps the same normalised lexemes but joins them

@@ -661,6 +661,29 @@ class DueDelivery:
     payload: dict[str, Any]
 
 
+@dataclass(frozen=True, slots=True)
+class DeliveryRecord:
+    """One delivery attempt as the merchant sees it (no payload: the event id is enough)."""
+
+    id: UUID
+    endpoint_id: UUID
+    event_id: UUID
+    event_type: str
+    attempt: int
+    status: str
+    http_status: int | None
+    last_error: str | None
+    next_retry_at: datetime
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class DeliveryState:
+    record: DeliveryRecord
+    endpoint_status: str
+    latest: bool  # no later attempt of the same event exists
+
+
 class WebhookRepository(Protocol):
     async def create_endpoint(
         self, *, client_id: UUID, url: str, events: list[str]
@@ -693,10 +716,32 @@ class WebhookRepository(Protocol):
         self, delivery_id: UUID, *, status: str, http_status: int | None, error: str | None
     ) -> None: ...
 
-    async def redeliver_dead(self, delivery_id: UUID | None) -> list[tuple[UUID, UUID, int]]:
+    async def redeliver_dead(
+        self, delivery_id: UUID | None, *, client_id: UUID | None = None
+    ) -> list[tuple[UUID, UUID, int]]:
         """Schedule one more attempt, due now, for a dead delivery (None = every dead one).
-        Only the latest attempt of an event, only for active endpoints; idempotent.
-        Returns (new delivery id, event id, attempt) per scheduled attempt."""
+        Only the latest attempt of an event, only for active endpoints (of ``client_id``
+        when given); idempotent. Returns (new delivery id, event id, attempt) per
+        scheduled attempt."""
+        ...
+
+    async def endpoint_exists(self, endpoint_id: UUID, client_id: UUID) -> bool: ...
+
+    async def list_deliveries(
+        self,
+        endpoint_id: UUID,
+        *,
+        status: str | None,
+        after: tuple[datetime, UUID] | None,
+        limit: int,
+    ) -> list[DeliveryRecord]:
+        """Newest first; ``after`` is the (created_at, id) of the last row already seen."""
+        ...
+
+    async def delivery_state(
+        self, endpoint_id: UUID, delivery_id: UUID, client_id: UUID
+    ) -> DeliveryState | None:
+        """None if the delivery is not on this client's endpoint."""
         ...
 
 

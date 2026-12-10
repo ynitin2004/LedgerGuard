@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -22,11 +23,13 @@ from pydantic import BaseModel
 from ledgerguard.application.ports import (
     ApiClient,
     AuditEvent,
+    DeliveryRecord,
     DueDelivery,
     UnitOfWork,
     UnitOfWorkFactory,
     WebhookEndpoint,
 )
+from ledgerguard.domain.pagination import InvalidCursorError, decode_cursor, encode_cursor
 from ledgerguard.domain.webhooks import SIGNATURE_HEADER, derive_secret, retry_delay_s, sign
 from ledgerguard.events.schemas import Envelope
 from ledgerguard.observability.logging import get_logger
@@ -50,6 +53,29 @@ def endpoint_view(e: WebhookEndpoint) -> dict[str, Any]:
 
 class WebhookEndpointNotFoundError(Exception):
     """No such endpoint for this client."""
+
+
+class WebhookDeliveryNotFoundError(Exception):
+    """No such delivery on this client's endpoint."""
+
+
+class DeliveryNotRedeliverableError(Exception):
+    """Only the latest attempt of a dead delivery, on an active endpoint, gets another."""
+
+
+def delivery_view(d: DeliveryRecord) -> dict[str, Any]:
+    return {
+        "id": str(d.id),
+        "endpoint_id": str(d.endpoint_id),
+        "event_id": str(d.event_id),
+        "event_type": d.event_type,
+        "attempt": d.attempt,
+        "status": d.status,
+        "http_status": d.http_status,
+        "last_error": d.last_error,
+        "next_retry_at": d.next_retry_at.isoformat(),
+        "created_at": d.created_at.isoformat(),
+    }
 
 
 class RegisterWebhookEndpoint:
@@ -129,6 +155,83 @@ async def redeliver_dead(
         await uow.commit()
     log.info("webhook.redelivery_scheduled", count=len(scheduled), delivery_id=str(delivery_id))
     return scheduled
+
+
+async def list_deliveries(
+    uow_factory: UnitOfWorkFactory,
+    client: ApiClient,
+    endpoint_id: UUID,
+    *,
+    status: str | None,
+    cursor: str | None,
+    limit: int,
+) -> tuple[list[dict[str, Any]], str | None]:
+    """The merchant's delivery log for one of its endpoints, newest attempt first."""
+    after = None
+    if cursor:
+        c = decode_cursor(cursor)
+        try:
+            after = (datetime.fromisoformat(c["t"]), UUID(c["i"]))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise InvalidCursorError("malformed cursor") from exc
+    async with uow_factory() as uow:
+        if not await uow.webhooks.endpoint_exists(endpoint_id, client.id):
+            raise WebhookEndpointNotFoundError(str(endpoint_id))
+        rows = await uow.webhooks.list_deliveries(
+            endpoint_id, status=status, after=after, limit=limit + 1
+        )
+    page, more = rows[:limit], len(rows) > limit
+    next_cursor = encode_cursor({"t": page[-1].created_at, "i": page[-1].id}) if more else None
+    return [delivery_view(d) for d in page], next_cursor
+
+
+async def redeliver_for_merchant(
+    uow_factory: UnitOfWorkFactory,
+    client: ApiClient,
+    endpoint_id: UUID,
+    delivery_id: UUID,
+    correlation_id: str | None,
+) -> dict[str, Any]:
+    """One more attempt, due now, for a dead delivery on the merchant's own endpoint.
+
+    Same rule as the operator command (``redeliver_dead``): only the latest attempt, only
+    an active endpoint. A repeat or concurrent request finds a later attempt and gets
+    409, so the event is never scheduled twice. Audited as the merchant's API client.
+    """
+    async with uow_factory() as uow:
+        state = await uow.webhooks.delivery_state(endpoint_id, delivery_id, client.id)
+        if state is None:
+            raise WebhookDeliveryNotFoundError(str(delivery_id))
+        if state.record.status != "dead":
+            raise DeliveryNotRedeliverableError(
+                f"delivery is {state.record.status}; only a dead delivery can be redelivered"
+            )
+        if state.endpoint_status != "active":
+            raise DeliveryNotRedeliverableError("the endpoint is disabled")
+        scheduled = await uow.webhooks.redeliver_dead(delivery_id, client_id=client.id)
+        if not state.latest or not scheduled:
+            raise DeliveryNotRedeliverableError("a later attempt of this event already exists")
+        new_id, _event_id, attempt = scheduled[0]
+        await uow.audit.add(
+            AuditEvent(
+                f"api_client:{client.id}",
+                "webhook_delivery.redeliver",
+                "webhook_delivery",
+                str(new_id),
+                correlation_id,
+                {"attempt": attempt, "redelivers": str(delivery_id)},
+            )
+        )
+        await uow.commit()
+    log.info("webhook.redelivery_scheduled", count=1, delivery_id=str(delivery_id))
+    return {
+        "id": str(new_id),
+        "endpoint_id": str(endpoint_id),
+        "event_id": str(state.record.event_id),
+        "event_type": state.record.event_type,
+        "attempt": attempt,
+        "status": "pending",
+    }
 
 
 class WebhookFanout:

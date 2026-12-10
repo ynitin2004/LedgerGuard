@@ -54,6 +54,7 @@ All data is synthetic. `customer_token` is an opaque token, not a PAN or persona
 - **The summariser can no longer reset a case an analyst acted on** (`test_an_analyst_action_during_summarising_is_not_overwritten`).
 - **JWKS key fetch** runs off the event loop (`JwtVerifier.verify_async`).
 - **Cross-tenant tests** for `GET /v1/transactions/{id}/decisions` and webhook endpoint list and delete (`test_merchants_cannot_reach_each_others_decisions_or_endpoints`).
+- **Webhook delivery log and redelivery (M15)** are scoped to the merchant's own endpoints: another merchant gets 404 for both, so it cannot learn that an endpoint or delivery exists; redelivery is rate-limited with the client and audited (`test_webhook_delivery_log.py`).
 - **Assignment and escalation (M14, ADR-052).** An assignee must be an analyst of the case's tenant (the `analysts` directory, filled from verified tokens only); on an escalated case only an admin reassigns, and only the assignee or an admin approves or declines (`test_console_v2.py`). Replaces the open item "`assigned_to` is free text; any analyst can close an escalated case".
 
 ## Open items (2026-12-07, tracked in TASKS.md)

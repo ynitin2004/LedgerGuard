@@ -294,7 +294,7 @@ Provisional targets: the four reference layouts in [DESIGN.md](DESIGN.md) with t
 Provisional targets: every released `(event type, version)` has a contract test; a dead webhook delivery can be listed and redelivered through the API; the benchmark regression check compares against the M9.1 numbers.
 
 - [x] `backend/tests/contract/`: consumers accept every released schema version (planned in M3, never built). Each released `(type, version)` has a frozen shape and an example in `tests/contract/released/`; a changed released model fails `test_schemas.py`; all four worker consumers handle every example through the inbox, and the app's real outbox events parse as their released version with exactly the example's fields (`test_consumers.py`)
-- [ ] Webhook delivery log and redelivery endpoint for merchants
+- [x] Webhook delivery log and redelivery endpoint for merchants: `GET /v1/webhook-endpoints/{id}/deliveries` (newest first, keyset cursor, status filter, no payload) and `POST …/deliveries/{delivery_id}/redeliver` (latest attempt of a dead delivery on an active endpoint only, never twice, audited); migration 0017 adds the two log indexes CONCURRENTLY (`test_webhook_delivery_log.py`, plans in `test_worker_query_plans.py`)
 - [ ] Failure drills extended to the M11–M13 consumers; FAILURE_MATRIX rows for them
 - [ ] Benchmark regression script
 - [ ] Hot path with the investigators on the same host (ADR-050): about 160 cases a second at this load cost p99 184.7 ms to 2.13 s over 24 diagnostic runs. Options: workers on separate resources or CPU-capped, and a benchmark load with a realistic flag rate and a larger customer pool

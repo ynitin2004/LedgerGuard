@@ -595,6 +595,16 @@ class WebhookDeliveryRow(Base):
             "status IN ('pending', 'sending', 'succeeded', 'failed', 'dead')", name="status"
         ),
         Index("ix_webhook_deliveries_status_next_retry_at", "status", "next_retry_at"),
+        # Merchant delivery log (M15): newest first per endpoint, keyset-paged; the
+        # partial one serves the common "what is dead?" filter without a long scan.
+        Index("ix_webhook_deliveries_endpoint_created_at", "endpoint_id", "created_at", "id"),
+        Index(
+            "ix_webhook_deliveries_endpoint_dead",
+            "endpoint_id",
+            "created_at",
+            "id",
+            postgresql_where=text("status = 'dead'"),
+        ),
     )
 
     id: Mapped[UUID] = _uuid_pk()

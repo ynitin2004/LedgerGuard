@@ -106,6 +106,10 @@ Per API client, fixed one-second window, `LG_RATE_LIMIT_PER_SECOND` (default 100
 ### Webhooks (M5): `X-API-Key`
 `POST /v1/webhook-endpoints {url, events}` → 201 with the signing `secret` **once**; `GET` lists (no secrets); `DELETE /{id}` disables. Events: `transaction.evaluated`, `transaction.decision_overridden`. Delivery body: `{"id", "type", "data"}`; headers `LedgerGuard-Signature: t=..,v1=..`, `LedgerGuard-Event-Id`, `-Event-Type`, `-Attempt`. Unsafe URLs = 422 `unsafe-webhook-url`. Retries: 10 s, 1 min, 5 min, 30 min, then dead (ADR-037).
 
+**Delivery log (M15):** `GET /v1/webhook-endpoints/{id}/deliveries?status=&cursor=&limit=` (limit 1–100, default 50) → `{items, next_cursor}`, one item per attempt, newest first: `id, endpoint_id, event_id, event_type, attempt, status, http_status, last_error, next_retry_at, created_at`. No payload (match by `event_id`). `status` is one of pending/sending/succeeded/failed/dead (else 422); a bad cursor is 400. Works for a disabled endpoint too. Another merchant's endpoint is 404.
+
+**Redelivery (M15):** `POST /v1/webhook-endpoints/{id}/deliveries/{delivery_id}/redeliver` → 202 `{id, endpoint_id, event_id, event_type, attempt, status: "pending"}`: one more attempt, due now, after the merchant fixed the endpoint. 404 if the delivery is not on the merchant's endpoint. 409 `delivery-not-redeliverable` (with `detail`) unless it is the latest attempt of a `dead` delivery on an active endpoint; a repeat or concurrent request finds the new attempt and gets 409, so an event is never scheduled twice. Audited as `webhook_delivery.redeliver` by `api_client:<id>`. If the new attempt fails it is dead again and can be redelivered again.
+
 ### Admin (M5): admin JWT
 `POST/GET /v1/admin/api-clients`, `POST /v1/admin/api-clients/{id}/revoke`, `GET /v1/admin/models` (each item also has `shadow` and `activated_at` since M12), `POST /v1/admin/models/{version}/activate` (every API process switches within `LG_MODEL_REFRESH_S`, default 5 s, since M12; the response's `takes_effect` says which; `409 model-not-servable` for a tree model, which can only be the shadow, M12), `POST /v1/admin/models/rollback` (M12: reactivates the most recently active other version; `404` if there is none). Activation and rollback audit the replaced version. Every change is audited; a refused request changes nothing and is not.
 
@@ -119,7 +123,6 @@ Body `{transaction_id, kind, occurred_at, reference}`, unknown fields rejected. 
 | Method & path | Auth | Purpose | Milestone |
 |---|---|---|---|
 | Related entities by IP, email hash or card fingerprint (the identifiers are stored since M11; only devices are linked) | JWT | Further scenarios, each only with a measured need (ADR-047) | later |
-| `GET /v1/webhook-endpoints/{id}/deliveries`, `POST …/deliveries/{id}/redeliver` | `X-API-Key` | Delivery log and redelivery of a `dead` delivery | M15 |
 
 Paths and field names in this table are proposals; each is fixed in its milestone's design. See [ROADMAP.md](ROADMAP.md).
 

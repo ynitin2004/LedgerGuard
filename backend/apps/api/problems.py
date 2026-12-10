@@ -27,7 +27,11 @@ from ledgerguard.application.transactions import (
     IdempotencyKeyReusedError,
     TransactionNotFoundError,
 )
-from ledgerguard.application.webhooks import WebhookEndpointNotFoundError
+from ledgerguard.application.webhooks import (
+    DeliveryNotRedeliverableError,
+    WebhookDeliveryNotFoundError,
+    WebhookEndpointNotFoundError,
+)
 from ledgerguard.domain.cases import ActionNotPermittedError, InvalidTransitionError
 from ledgerguard.domain.labels import InvalidOutcomeError
 from ledgerguard.domain.pagination import InvalidCursorError
@@ -228,6 +232,13 @@ def install_problem_handlers(app: FastAPI) -> None:
     app.add_exception_handler(CaseNotFoundError, _simple(404, "case-not-found", "Case not found"))
     app.add_exception_handler(
         WebhookEndpointNotFoundError, _simple(404, "not-found", "Webhook endpoint not found")
+    )
+    app.add_exception_handler(
+        WebhookDeliveryNotFoundError, _simple(404, "not-found", "Webhook delivery not found")
+    )
+    app.add_exception_handler(
+        DeliveryNotRedeliverableError,
+        _simple(409, "delivery-not-redeliverable", "Delivery cannot be redelivered", detail=True),
     )
     app.add_exception_handler(
         InvalidTransitionError,

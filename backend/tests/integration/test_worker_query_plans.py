@@ -178,3 +178,33 @@ def test_the_related_graph_reads_devices_through_the_device_index(db: Database) 
         assert "ix_transactions_client_device_created_at" in await plan(db, sql, params)
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("status", "index"),
+    [
+        (None, "ix_webhook_deliveries_endpoint_created_at"),
+        ("dead", "ix_webhook_deliveries_endpoint_dead"),
+    ],
+)
+def test_the_merchant_delivery_log_pages_on_its_index(
+    db: Database, status: str | None, index: str
+) -> None:
+    # M15: a page of one endpoint's log (keyset, newest first) must not sort or scan the
+    # endpoint's whole history; the dead filter has its own partial index.
+    async def scenario() -> None:
+        sql, params = await captured_sql(
+            db,
+            lambda uow: uow.webhooks.list_deliveries(
+                UUID(int=1),
+                status=status,
+                after=(datetime.now(UTC), UUID(int=2)),
+                limit=51,
+            ),
+            "webhook_deliveries",
+        )
+        explained = await plan(db, sql, params)
+        assert index in explained
+        assert "Sort" not in explained
+
+    asyncio.run(scenario())
