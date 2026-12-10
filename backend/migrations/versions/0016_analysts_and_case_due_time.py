@@ -4,8 +4,8 @@
   the directory the assignee picker reads and assignments are validated against. The app
   role inserts and refreshes rows (SELECT, INSERT, UPDATE); nothing deletes them.
 - ``investigation_cases.due_at``: created_at + SLA by priority (4 h for declines, 24 h for
-  reviews), set when a case opens. Added nullable (no table rewrite), then every existing
-  case is backfilled with the same rule, so closed cases can also be checked against it.
+  reviews), set when a case opens. Added nullable (no ALTER rewrite); the backfill then
+  updates every existing case once with the same rule (closed cases included).
 - ``investigation_cases.resolution``: the analyst's override (approve/decline) that closed
   the case. Overrides are only made through those case actions, so
   COALESCE(resolution, decision) is the current decision; the queue filters on it without a

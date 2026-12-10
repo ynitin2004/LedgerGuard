@@ -60,8 +60,9 @@ def check_permitted(
     status: str, action: str, *, actor_id: str, actor_role: str, assigned_to: str | None
 ) -> None:
     """Escalated cases: only an admin reassigns them, and only the assignee or an admin
-    closes them. Without the first rule anyone could assign the case to themselves and
-    close it, which would make the second meaningless."""
+    closes them. Escalating clears the assignee (application layer), and without the first
+    rule anyone could assign the case to themselves and close it, which would make the
+    second meaningless."""
     if status != "escalated" or actor_role == "admin":
         return
     if action == "assign":

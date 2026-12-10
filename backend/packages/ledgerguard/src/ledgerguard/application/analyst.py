@@ -64,6 +64,7 @@ def case_view(c: CaseRecord, *, detail: bool = False) -> dict[str, Any]:
     view: dict[str, Any] = {
         "id": str(c.id),
         "transaction_id": str(c.transaction_id),
+        "tenant_id": None if c.tenant_id is None else str(c.tenant_id),
         "decision": c.decision,
         "current_decision": c.current_decision or c.decision,
         "score": engine_score(c.evidence),
@@ -279,7 +280,12 @@ class ApplyCaseAction:
                     raise UnknownAssigneeError(assigned)
             if assigned:
                 metadata["assigned_to"] = assigned
-            await uow.cases.set_status(case.id, new_status, assigned, override)
+            # Escalation hands the case on: the assignee is cleared, so whoever escalated
+            # cannot close it as its assignee; an admin assigns it again (ADR-052).
+            unassign = action == "escalate"
+            if unassign and case.assigned_to:
+                metadata["unassigned"] = case.assigned_to
+            await uow.cases.set_status(case.id, new_status, assigned, override, unassign=unassign)
             await uow.case_actions.add(
                 CaseActionRecord(
                     case_id=case.id,
@@ -333,6 +339,7 @@ def analyst_view(a: AnalystRecord) -> dict[str, Any]:
     return {
         "user_id": a.user_id,
         "role": a.role,
+        "tenant_id": None if a.tenant_id is None else str(a.tenant_id),
         "email": a.email,
         "last_seen_at": a.last_seen_at.isoformat(),
     }
@@ -341,7 +348,7 @@ def analyst_view(a: AnalystRecord) -> dict[str, Any]:
 async def list_analysts(
     uow_factory: UnitOfWorkFactory, principal: Principal
 ) -> list[AnalystRecord]:
-    """Analysts of the caller's tenant; an admin (no tenant) sees every user."""
+    """Analysts of the caller's tenant; an admin (no tenant) sees every tenant's analysts."""
     async with uow_factory() as uow:
         return await uow.analysts.list_for_tenant(principal.tenant_id)
 

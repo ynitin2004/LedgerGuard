@@ -1234,10 +1234,14 @@ class SqlCaseRepository:
         status: str,
         assigned_to: str | None,
         resolution: str | None = None,
+        *,
+        unassign: bool = False,
     ) -> None:
         values: dict[str, Any] = {"status": status, "updated_at": func.now()}
         if assigned_to is not None:
             values["assigned_to"] = assigned_to
+        elif unassign:
+            values["assigned_to"] = None
         if resolution is not None:
             values["resolution"] = resolution
         await self._session.execute(
@@ -1882,9 +1886,10 @@ class SqlAnalystRepository:
 
     async def list_for_tenant(self, tenant_id: UUID | None) -> list[AnalystRecord]:
         a = AnalystRow
-        stmt = select(a).order_by(a.email.nulls_last(), a.user_id)
+        # Only analysts can be assignees; admins assign themselves without a picker.
+        stmt = select(a).where(a.role == "analyst").order_by(a.email.nulls_last(), a.user_id)
         if tenant_id is not None:
-            stmt = stmt.where(a.tenant_id == tenant_id, a.role == "analyst")
+            stmt = stmt.where(a.tenant_id == tenant_id)
         return [_to_analyst(r) for r in await self._session.scalars(stmt)]
 
     async def get(self, user_id: str) -> AnalystRecord | None:

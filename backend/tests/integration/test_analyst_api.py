@@ -184,8 +184,21 @@ def test_actions_follow_the_state_machine_and_are_all_audited(db: Database) -> N
             steps = [
                 ({"action": "assign"}, 200),
                 ({"action": "note", "note": "Customer called; card not with them."}, 200),
-                ({"action": "escalate"}, 200),
+                ({"action": "escalate"}, 200),  # clears the assignee (M14, ADR-052)
                 ({"action": "escalate"}, 409),  # already escalated
+                ({"action": "decline", "note": "Confirmed fraud."}, 403),  # no longer assignee
+            ]
+            for body, expected in steps:
+                r = await http.post(url, json=body, headers=headers)
+                assert r.status_code == expected, (body, r.text)
+            # An admin hands the escalated case back to ana, who may then close it.
+            r = await http.post(
+                url,
+                json={"action": "assign", "assignee": "ana"},
+                headers=bearer("admin", None, sub="root"),
+            )
+            assert r.status_code == 200, r.text
+            steps = [
                 ({"action": "decline", "note": "Confirmed fraud."}, 200),
                 ({"action": "approve"}, 409),  # closed: only notes now
                 ({"action": "note", "note": "Chargeback filed."}, 200),
@@ -201,6 +214,7 @@ def test_actions_follow_the_state_machine_and_are_all_audited(db: Database) -> N
             "assign",
             "note",
             "escalate",
+            "assign",
             "decline",
             "note",
         ]
@@ -229,6 +243,7 @@ def test_actions_follow_the_state_machine_and_are_all_audited(db: Database) -> N
             "case.assign",
             "case.note",
             "case.escalate",
+            "case.assign",
             "case.decline",
             "case.note",
         ]

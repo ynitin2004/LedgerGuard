@@ -16,7 +16,7 @@ LedgerGuard/
 ├── backend/                      everything Python (one uv project: pyproject.toml, uv.lock)
 │   ├── apps/                     the two PROGRAMS (thin: wiring + HTTP/CLI only)
 │   │   ├── api/main.py           API entry: builds the FastAPI app, connects DB/Redis
-│   │   ├── api/routers/          HTTP endpoints: transactions, outcomes (M13), investigations, overview (overview + risk config, M9), webhooks, admin, health
+│   │   ├── api/routers/          HTTP endpoints: transactions, outcomes (M13), investigations, overview (overview + risk config, M9; analysts + models, M14), webhooks, admin, health
 │   │   ├── api/deps.py           auth (API key), rate limit, hands use cases to routes
 │   │   ├── api/problems.py       every error as RFC 9457 problem+json
 │   │   ├── rag_service/          internal retrieval service: models + index loaded once, POST /v1/retrieve (M8.1)

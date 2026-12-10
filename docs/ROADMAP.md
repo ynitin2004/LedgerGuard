@@ -31,7 +31,7 @@ commercial fraud product.
 | Risk overview; model and rule visibility | **Built** (committed in M9.1): `/v1/overview`, `/v1/risk/config`, console pages Overview and Rules | M9.1 ✅ |
 | Case timeline | **Built** in M9 (case actions). No customer or transaction timeline | M14 |
 | Entity graph view, related entities | Absent; needs M11 data first | M14 |
-| Case SLA and priority | Priority exists (1 decline, 2 review). No due time, no assignee list | M14 |
+| Case SLA and priority | Priority exists (1 decline, 2 review). No due time, no assignee list (due time and assignee directory added in M14, ADR-052) | M14 |
 | Live case updates (SSE) | Absent. Pages revalidate after each action | M14, only if justified |
 | Event replay, DLQ operations, reconciliation, failure drills | **Built** in M3 and M6 (`replay-dlq`, `reconcile --strict`, `scripts/chaos.py`) | — |
 | Webhook redelivery | Operator command added in M9.1 (`webhook-redeliver`, ADR-049); no delivery-log endpoint | M9.1 ✅ (command), M15 (endpoint) |
@@ -55,7 +55,7 @@ Found by reading the code on 2026-12-07. Each one still needs a failing test bef
 Weaknesses that are not bugs but belong on the list:
 - Nothing refuses the dev values of `LG_JWT_SECRET` and `LG_WEBHOOK_MASTER_KEY` from `.env.example`, or `webhook_allow_insecure` set to true, when `LG_ENV=production`.
 - `JwtVerifier.verify` is synchronous and fetches the JWKS over the network on a cache miss, inside the event loop.
-- `assigned_to` is free text; any analyst can approve or decline an escalated case (no role gate on escalation).
+- `assigned_to` is free text; any analyst can approve or decline an escalated case (no role gate on escalation). (Fixed in M14, ADR-052.)
 - The model evaluation is optimistic: synthetic labels the features were designed to catch, no customer-disjoint
   split, no label delay or noise.
 

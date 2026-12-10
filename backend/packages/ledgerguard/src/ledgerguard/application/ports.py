@@ -496,8 +496,11 @@ class CaseRepository(Protocol):
         status: str,
         assigned_to: str | None,
         resolution: str | None = None,
+        *,
+        unassign: bool = False,
     ) -> None:
-        """``resolution``: the override decision when approve/decline closes the case."""
+        """``resolution``: the override decision when approve/decline closes the case;
+        ``unassign`` clears the assignee (escalation, M14)."""
         ...
 
     async def finish(
@@ -577,7 +580,7 @@ class AnalystRepository(Protocol):
         ...
 
     async def list_for_tenant(self, tenant_id: UUID | None) -> list[AnalystRecord]:
-        """Analysts of one tenant; None = every analyst and admin (admin view)."""
+        """Analysts (role analyst) of one tenant; None = of every tenant (admin view)."""
         ...
 
     async def get(self, user_id: str) -> AnalystRecord | None: ...

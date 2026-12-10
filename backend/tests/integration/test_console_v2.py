@@ -41,6 +41,7 @@ def test_queue_rows_carry_score_current_decision_and_due_time(db: Database) -> N
                 assert 0.0 <= item["score"] <= 1.0
                 assert item["current_decision"] == item["decision"]
                 assert item["customer_token"] == "cus_m14q"
+                assert item["tenant_id"] == str(merchant.client.tenant_id)
                 due = datetime.fromisoformat(item["due_at"])
                 created = datetime.fromisoformat(item["created_at"])
                 hours = 4 if item["priority"] == 1 else 24
@@ -127,8 +128,21 @@ def test_assignees_come_from_the_tenants_analyst_directory(db: Database) -> None
             r = await http.post(url, json={"action": "assign", "assignee": "bea"}, headers=ana)
             assert r.status_code == 200
             assert r.json()["assigned_to"] == "bea"
-            everyone = (await http.get("/v1/analysts", headers=bearer("admin", None))).json()
-            assert {"ana", "bea", "olu"} <= {a["user_id"] for a in everyone["items"]}
+            root = bearer("admin", None, sub="m14-root")
+            everyone = (await http.get("/v1/analysts", headers=root)).json()["items"]
+            by_id = {a["user_id"]: a for a in everyone}
+            assert by_id["olu"]["tenant_id"] == str(tb)  # an admin sees each analyst's tenant
+            assert "m14-root" not in by_id  # admins are not assignees
+            # An admin is checked against the case's tenant, not their own (they have none).
+            other_admin = bearer("admin", None, sub="m14-root-2")
+            await http.get("/v1/overview", headers=other_admin)
+            for assignee in ("olu", "m14-root-2"):  # another tenant's analyst, another admin
+                r = await http.post(
+                    url, json={"action": "assign", "assignee": assignee}, headers=root
+                )
+                assert r.status_code == 422, r.text
+            r = await http.post(url, json={"action": "assign", "assignee": "ana"}, headers=root)
+            assert r.status_code == 200
 
     asyncio.run(scenario())
 
@@ -147,8 +161,9 @@ def test_only_the_assignee_or_an_admin_closes_an_escalated_case(db: Database) ->
             await http.get("/v1/overview", headers=bea)  # bea is in the directory
             url = f"/v1/investigations/{case_id}/actions"
             steps = [
-                (ana, {"action": "escalate"}, 200),
-                (ana, {"action": "decline"}, 403),  # not the assignee (nobody is)
+                (ana, {"action": "assign"}, 200),  # ana takes the case...
+                (ana, {"action": "escalate"}, 200),  # ...escalates it, which unassigns her
+                (ana, {"action": "decline"}, 403),  # so she cannot close it herself
                 (ana, {"action": "assign"}, 403),  # cannot take an escalated case
                 (ana, {"action": "note", "note": "Looks like a ring."}, 200),
                 (admin, {"action": "assign", "assignee": "sod-bea"}, 200),
@@ -166,11 +181,20 @@ def test_only_the_assignee_or_an_admin_closes_an_escalated_case(db: Database) ->
             c=case_id,
         )
         assert actions == [
+            ("assign", "sod-ana"),
             ("escalate", "sod-ana"),
             ("note", "sod-ana"),
             ("assign", "sod-admin"),
             ("decline", "sod-bea"),
         ]  # refused actions left no trace
+        case = await owner_query(
+            db,
+            "SELECT c.resolution, c.assigned_to, (SELECT d.decision FROM risk_decisions d "
+            "WHERE d.transaction_id = c.transaction_id ORDER BY d.created_at DESC, d.id DESC "
+            "LIMIT 1) FROM investigation_cases c WHERE c.id = :c",
+            c=case_id,
+        )
+        assert case == [("decline", "sod-bea", "decline")]
 
     asyncio.run(scenario())
 

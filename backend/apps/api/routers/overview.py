@@ -50,8 +50,8 @@ async def risk_config(
 async def analysts(
     request: Request, principal: Annotated[Principal, Depends(analyst_or_admin)]
 ) -> JSONResponse:
-    """Analysts of the caller's tenant who have signed in to the console (admin: every user).
-    An assignment to anyone else is refused (M14, ADR-052)."""
+    """Analysts of the caller's tenant who have signed in to the console (admin: every
+    tenant's, each with ``tenant_id``). An assignment to anyone else is refused (M14)."""
     rows = await list_analysts(request.app.state.uow_factory, principal)
     return JSONResponse({"items": [analyst_view(a) for a in rows]})
 
