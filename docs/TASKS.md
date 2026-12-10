@@ -290,10 +290,10 @@ Provisional targets: the four reference layouts in [DESIGN.md](DESIGN.md) with t
 - [x] Clean-up listed in DESIGN.md (one shared error component, type-scale tokens, unused `badge` and `dark:` classes removed, stale screenshots removed); the landing page, outside the console, keeps two `text-[0.8125rem]` and one `rounded-[5px]`
 - [x] Playwright: `analyst-flow` (queue, triage, stale 409, escalation then admin assignment, tenant isolation; mobile tabs in view and no analysis fetch at 390 px) and `console-pages` (Models tiles, empty state, partial week never quoted); 45 screenshots at 1440 / 834 / 390
 
-## M15 — Reliability (planned)
+## M15 — Reliability (in progress; design agreed 2026-12-10)
 Provisional targets: every released `(event type, version)` has a contract test; a dead webhook delivery can be listed and redelivered through the API; the benchmark regression check compares against the M9.1 numbers.
 
-- [ ] `backend/tests/contract/`: consumers accept every released schema version (planned in M3, never built)
+- [x] `backend/tests/contract/`: consumers accept every released schema version (planned in M3, never built). Each released `(type, version)` has a frozen shape and an example in `tests/contract/released/`; a changed released model fails `test_schemas.py`; all four worker consumers handle every example through the inbox, and the app's real outbox events parse as their released version with exactly the example's fields (`test_consumers.py`)
 - [ ] Webhook delivery log and redelivery endpoint for merchants
 - [ ] Failure drills extended to the M11–M13 consumers; FAILURE_MATRIX rows for them
 - [ ] Benchmark regression script

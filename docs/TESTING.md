@@ -49,6 +49,10 @@ Test counts on this page and in TASKS.md are the counts on the dates shown (210 
 - `backend/tests/concurrency/test_idempotency_race.py`: 50 concurrent identical requests → 50×201 with identical bodies, 49 `Idempotent-Replayed`, 1 transaction row, 1 audit event; 20 concurrent different bodies on one key → 1×201 + 19×409, 1 row.
 - `backend/tests/integration/test_db_readiness.py` now round-trips `0002` too (downgrade to base, upgrade head).
 
+## M15 test inventory (in progress)
+- `backend/tests/contract/test_schemas.py` (unit): the released set equals the files in `tests/contract/released/`; each released version keeps its frozen shape (field names, types, formats, required, extra forbidden); each example covers every field and survives the Kafka round trip; an extra or missing field and an unreleased version are poison. Adding a version: `uv run --directory backend python -m tests.contract.released` writes the missing shape file and never overwrites one.
+- `backend/tests/contract/test_consumers.py` (integration): feature-updater, shadow-scorer, investigator and webhook-sender handle each released example (ids swapped for real rows) through the inbox; `transaction.evaluated` v1 does each consumer's work, a redelivery is dropped by every inbox, `transaction.decision_overridden` v1 is acted on only by the webhook sender; the outbox events of a real payment and a real analyst override parse as their released version with exactly the example's fields.
+
 ## M14 test inventory (done)
 - `backend/apps/web/e2e/analyst-flow.spec.ts` and `console-pages.spec.ts` (Playwright, needs the stack and seeded users): the flows listed in TASKS.md M14; `screenshots.spec.ts` writes the review screenshots at 1440, 834 and 390 px (`SCREENSHOTS=1`).
 - `backend/tests/unit/test_case_duties.py`: due time by priority (4 h, 24 h); no restriction outside escalation for any status and action; an admin may do anything on an escalated case; an analyst may close an escalated case only as its assignee, may never reassign it, and may always add a note.

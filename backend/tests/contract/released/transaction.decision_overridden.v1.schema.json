@@ -1,0 +1,44 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "actor_id": {
+      "type": "string"
+    },
+    "case_id": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "client_id": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "decision": {
+      "type": "string"
+    },
+    "previous_decision": {
+      "type": "string"
+    },
+    "risk_decision_id": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "transaction_id": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "actor_id",
+    "case_id",
+    "client_id",
+    "created_at",
+    "decision",
+    "previous_decision",
+    "risk_decision_id",
+    "transaction_id"
+  ]
+}
