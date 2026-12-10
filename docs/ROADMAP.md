@@ -1,6 +1,6 @@
 # Roadmap after M9
 
-> **Status: M9.1 implemented (Supabase key rotation pending, user); M11, M12 and M13 done (2026-12-09); M14 in progress (backend done 2026-12-10), M15 and M10 planned.** The "State on 2026-12-07" table below is a snapshot from before M9.1; [TASKS.md](TASKS.md) has the current state of each item. Milestone checklists live in
+> **Status: M9.1 implemented (Supabase key rotation pending, user); M11, M12 and M13 done (2026-12-09); M14 built (2026-12-10, ADR-052), M15 and M10 planned.** The "State on 2026-12-07" table below is a snapshot from before M9.1; [TASKS.md](TASKS.md) has the current state of each item. Milestone checklists live in
 > [TASKS.md](TASKS.md); the decisions behind this roadmap are ADR-046, ADR-047 and ADR-048 in [DECISIONS.md](DECISIONS.md);
 > the console design direction is [DESIGN.md](DESIGN.md).
 

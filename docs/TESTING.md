@@ -49,7 +49,8 @@ Test counts on this page and in TASKS.md are the counts on the dates shown (210 
 - `backend/tests/concurrency/test_idempotency_race.py`: 50 concurrent identical requests → 50×201 with identical bodies, 49 `Idempotent-Replayed`, 1 transaction row, 1 audit event; 20 concurrent different bodies on one key → 1×201 + 19×409, 1 row.
 - `backend/tests/integration/test_db_readiness.py` now round-trips `0002` too (downgrade to base, upgrade head).
 
-## M14 test inventory (backend done)
+## M14 test inventory (done)
+- `backend/apps/web/e2e/analyst-flow.spec.ts` and `console-pages.spec.ts` (Playwright, needs the stack and seeded users): the flows listed in TASKS.md M14; `screenshots.spec.ts` writes the review screenshots at 1440, 834 and 390 px (`SCREENSHOTS=1`).
 - `backend/tests/unit/test_case_duties.py`: due time by priority (4 h, 24 h); no restriction outside escalation for any status and action; an admin may do anything on an escalated case; an analyst may close an escalated case only as its assignee, may never reassign it, and may always add a note.
 - `backend/tests/integration/test_console_v2.py`: queue items carry score, current decision, due time (created + 4 h / 24 h), customer, payment time and tenant; after an approve the case appears only under `current_decision=approve`, and the stored resolution equals the latest risk decision; `/v1/overview` `previous` counts the window before; the analyst directory (recorded on first request, listed per tenant, admin sees tenants and no admins), assignee 422 for unknown, other-tenant analysts and admins, also when an admin assigns; escalation clears the assignee: take, escalate, then close is 403, reassigning is 403, an admin assigns, the assignee declines (resolution `decline`), refused actions leave no trace; `/v1/models` scoped to the tenant's clients (other tenant 404, admin sees all). `test_analyst_api.py`'s state-machine walk now has an admin reassign after the escalation.
 

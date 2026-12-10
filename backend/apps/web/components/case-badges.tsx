@@ -27,7 +27,7 @@ export function DecisionBadge({
     <span
       className={cn(
         "inline-flex items-center rounded-sm font-medium whitespace-nowrap ring-1 ring-inset",
-        size === "md" ? "h-6 px-2 text-[0.8125rem]" : "h-5 px-1.5 text-xs",
+        size === "md" ? "h-6 px-2 text-code" : "h-5 px-1.5 text-xs",
         DECISION_TONE[decision],
         className,
       )}
@@ -37,7 +37,7 @@ export function DecisionBadge({
   );
 }
 
-const STATUS_DOT: Record<CaseStatus, string> = {
+export const STATUS_DOT: Record<CaseStatus, string> = {
   open: "bg-primary",
   summarizing: "bg-advisory",
   summarized: "bg-advisory",
@@ -85,6 +85,26 @@ export function PriorityMark({ priority, withMeaning = false }: { priority: Prio
       ) : (
         <span className="sr-only">, {PRIORITY_MEANING[priority]}</span>
       )}
+    </span>
+  );
+}
+
+/** The case header's status: the same dot and word, framed as a pill so it reads as state. */
+export function StatusPill({ status, className }: { status: CaseStatus; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap",
+        status === "escalated"
+          ? "border-decline/40 bg-decline-soft text-decline"
+          : status === "closed"
+            ? "border-border bg-muted text-muted-foreground"
+            : "border-rule-strong text-foreground",
+        className,
+      )}
+    >
+      <span aria-hidden className={cn("size-1.5 rounded-full", STATUS_DOT[status])} />
+      {STATUS_LABEL[status]}
     </span>
   );
 }

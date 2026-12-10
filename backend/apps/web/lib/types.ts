@@ -53,10 +53,21 @@ export interface EvidenceItem {
 export interface CaseListItem {
   id: string;
   transaction_id: string;
+  /** Tenant that owns the case (admins see every tenant's cases). */
+  tenant_id: string;
+  /** What the engine decided. */
   decision: Decision;
+  /** The analyst's override if any, else the engine's decision (M14). */
+  current_decision: Decision;
+  /** The engine's combined score (0-1) from the case's scores evidence; null if missing. */
+  score: number | null;
   priority: Priority;
   status: CaseStatus;
   assigned_to: string | null;
+  /** Stored when the case opens: +4 h for declines, +24 h for reviews (ADR-052). */
+  due_at: string | null;
+  customer_token: string | null;
+  payment_at: string | null;
   summary: CaseSummary | null;
   /** From the case's payment evidence; null only if the case has none. */
   payment: PaymentBrief | null;
@@ -89,7 +100,6 @@ export interface CaseDetail extends CaseListItem {
   attempts: number;
   last_error: string | null;
   actions: CaseActionRecord[];
-  current_decision: Decision;
 }
 
 export interface CasePage {
@@ -127,6 +137,85 @@ export interface Overview {
   analyst_actions: Partial<Record<CaseAction, number>>;
   /** Admin only. */
   llm?: { spend_usd: string; budget_usd: string };
+  /** M14: engine decisions of the equally long window before `since`. Cases have no previous figure. */
+  previous?: { since: string; until: string; decisions: DecisionCounts };
+}
+
+/** GET /v1/analysts (M14): analysts who have signed in. Admin callers get every tenant's. */
+export interface AnalystEntry {
+  user_id: string;
+  role: "analyst";
+  tenant_id: string;
+  email: string | null;
+  last_seen_at: string | null;
+}
+
+/** GET /v1/investigations/{id}/related (M11): customer -> devices -> customers, 30 days. */
+export interface RelatedNode {
+  id: string; // "customer:<token>" | "device:<id>"
+  type: "customer" | "device" | string;
+}
+
+export interface RelatedEdge {
+  source: string;
+  target: string;
+  payments: number;
+  failed: number;
+  last_seen: string | null;
+}
+
+export interface RelatedGraph {
+  case_id: string;
+  transaction_id: string;
+  customer_token: string | null;
+  device_id: string | null;
+  window: { days: number; until: string };
+  nodes: RelatedNode[];
+  edges: RelatedEdge[];
+  truncated: boolean;
+}
+
+/** GET /v1/models (M14). Metrics are read defensively: artifacts differ by algorithm. */
+export type ModelRole = "active" | "shadow" | "inactive";
+
+export interface RegisteredModel {
+  model_version: string;
+  algo: string;
+  role: ModelRole;
+  trained_at: string | null;
+  activated_at: string | null;
+  training_metrics: Record<string, unknown>;
+}
+
+export interface MetricWeek {
+  week_start: string;
+  payments: number;
+  frauds: number;
+  flagged: number;
+  declined: number;
+  precision_flag: number | null;
+  recall_flag: number | null;
+  precision_decline: number | null;
+  recall_decline: number | null;
+  pr_auc: number | null;
+  degraded: boolean;
+}
+
+export interface MetricRun {
+  run_id: string;
+  cutoff: string;
+  computed_at: string;
+  maturity_days: number;
+  rules_version: string;
+  thresholds_version: string;
+  models: { model_version: string; role: "active" | "shadow"; weeks: MetricWeek[] }[];
+}
+
+export interface ModelsOverview {
+  models: RegisteredModel[];
+  metrics_clients: { client_id: string; name: string; last_computed_at: string | null }[];
+  client_id: string | null;
+  runs: MetricRun[];
 }
 
 /** GET /v1/risk/config: the rules, thresholds and model the engine serves now. */

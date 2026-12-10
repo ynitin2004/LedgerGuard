@@ -1,13 +1,19 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { getAccessToken } from "@/lib/session";
 import type {
+  AnalystEntry,
   CaseAction,
   CaseDetail,
   CasePage,
   CaseStatus,
+  Decision,
+  ModelsOverview,
   Overview,
   Problem,
+  RelatedGraph,
   RiskConfig,
 } from "@/lib/types";
 
@@ -55,6 +61,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 export interface CaseQuery {
   status?: CaseStatus;
   priority?: 1 | 2;
+  currentDecision?: Decision;
   cursor?: string;
   limit?: number;
 }
@@ -63,6 +70,7 @@ export function listCases(query: CaseQuery = {}): Promise<CasePage> {
   const params = new URLSearchParams();
   if (query.status) params.set("status", query.status);
   if (query.priority) params.set("priority", String(query.priority));
+  if (query.currentDecision) params.set("current_decision", query.currentDecision);
   if (query.cursor) params.set("cursor", query.cursor);
   params.set("limit", String(query.limit ?? 25));
   return request<CasePage>(`/v1/investigations?${params}`);
@@ -88,7 +96,30 @@ export function getOverview(hours: number): Promise<Overview> {
   return request<Overview>(`/v1/overview?hours=${h}`);
 }
 
-/** The active rules, thresholds and model (read-only). */
-export function getRiskConfig(): Promise<RiskConfig> {
-  return request<RiskConfig>("/v1/risk/config");
+/** The active rules, thresholds and model (read-only). Deduplicated per render. */
+export const getRiskConfig = cache((): Promise<RiskConfig> => request<RiskConfig>("/v1/risk/config"));
+
+/**
+ * Case counts by status for the sidebar. `cases_by_status` is not windowed, so the
+ * cheapest window (1 hour) is enough. Deduplicated per render.
+ */
+export const getCaseCounts = cache(
+  async (): Promise<Overview["cases_by_status"]> => (await getOverview(1)).cases_by_status,
+);
+
+/** Analysts who can be assigned (the caller's tenant; admins get every tenant's). */
+export const getAnalysts = cache(
+  async (): Promise<AnalystEntry[]> => (await request<{ items: AnalystEntry[] }>("/v1/analysts")).items,
+);
+
+/** The case customer's devices and the other customers seen on them (M11). */
+export function getRelated(id: string): Promise<RelatedGraph> {
+  return request<RelatedGraph>(`/v1/investigations/${encodeURIComponent(id)}/related`);
+}
+
+/** Registered models with training-time metrics, and weekly metric runs for one client. */
+export function getModels(clientId?: string, runs = 1): Promise<ModelsOverview> {
+  const params = new URLSearchParams({ runs: String(runs) });
+  if (clientId) params.set("client_id", clientId);
+  return request<ModelsOverview>(`/v1/models?${params}`);
 }

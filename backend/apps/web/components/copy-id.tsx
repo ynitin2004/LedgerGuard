@@ -21,7 +21,7 @@ export function CopyId({ value, label, className }: { value: string; label: stri
 
   return (
     <span className={cn("inline-flex items-center gap-1", className)}>
-      <span translate="no" className="font-mono text-[0.8125rem] tabular" title={value}>
+      <span translate="no" className="font-mono text-code tabular" title={value}>
         {shortId(value)}
       </span>
       <button

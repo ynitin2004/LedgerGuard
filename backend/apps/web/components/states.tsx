@@ -48,21 +48,21 @@ export function StateMessage({
   );
 }
 
-export function ApiUnreachable({ action }: { action?: ReactNode }) {
+/** `what` names this page's data in the sentence: "the case queue", "the overview". */
+export function ApiUnreachable({ what = "this page", action }: { what?: string; action?: ReactNode }) {
   return (
     <StateMessage icon={<PlugZap />} title="API unreachable" tone="error" role="alert" action={action}>
-      The dashboard can&apos;t reach the LedgerGuard API, so no cases can be shown. Check that the API is
-      running, then reload this page.
+      The console can&apos;t reach the LedgerGuard API, so {what} can&apos;t be loaded. Check that the API
+      is running, then try again.
     </StateMessage>
   );
 }
 
 export function NoAccess({ email }: { email: string | null }) {
   return (
-    <StateMessage icon={<ShieldOff />} title="No dashboard access" role="alert">
+    <StateMessage icon={<ShieldOff />} title="No console access" role="alert">
       {email ? <>You&apos;re signed in as {email}, but this</> : "This"} account has no analyst or admin
-      role, so it can&apos;t see cases. Ask a LedgerGuard admin to grant your account the analyst role,
-      then sign in again.
+      role. Ask a LedgerGuard admin to grant your account the analyst role, then sign in again.
     </StateMessage>
   );
 }

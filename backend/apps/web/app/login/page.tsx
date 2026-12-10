@@ -30,7 +30,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       <div className="w-full max-w-sm">
         <div className="rounded-lg border bg-surface shadow-[0_1px_2px_rgb(24_35_45/0.06)]">
           <div className="flex h-14 items-center border-b px-6">
-            <Brand className="text-[0.9375rem]" />
+            <Brand className="text-base" />
           </div>
           <div className="space-y-6 px-6 pt-5 pb-6">
             <div className="space-y-1">

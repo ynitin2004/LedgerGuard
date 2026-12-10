@@ -76,7 +76,7 @@ function Rows({ rows }: { rows: Row[] }) {
           </dt>
           <dd
             translate="no"
-            className={cn("shrink-0 text-right tabular", r.mono !== false && "font-mono text-[0.8125rem]")}
+            className={cn("shrink-0 text-right tabular", r.mono !== false && "font-mono text-code")}
           >
             {r.value}
           </dd>
@@ -131,10 +131,12 @@ function minutesBefore(value: unknown): string {
 function PaymentsTable({ payment, prior }: { payment?: EvidenceItem; prior: EvidenceItem[] }) {
   const rows = [...(payment ? [payment] : []), ...prior];
   return (
-    <div className="-mx-4 overflow-x-auto sm:mx-0">
-      <table className="w-full min-w-[32rem] text-sm">
+    // Phones: each payment stacks into two lines (when + amount, then merchant, category and
+    // status) instead of a table that scrolls sideways; the same elements, so anchors stay unique.
+    <div className="sm:overflow-x-auto">
+      <table className="w-full text-sm max-sm:block sm:min-w-[32rem]">
         <caption className="sr-only">This payment and the customer&apos;s earlier payments</caption>
-        <thead className="text-left text-xs text-muted-foreground">
+        <thead className="text-left text-xs text-muted-foreground max-sm:sr-only">
           <tr className="h-9 border-b">
             <th scope="col" className="sticky left-0 bg-surface pr-3 pl-4 font-medium sm:pl-0">When</th>
             <th scope="col" className="px-3 text-right font-medium">Amount</th>
@@ -143,7 +145,7 @@ function PaymentsTable({ payment, prior }: { payment?: EvidenceItem; prior: Evid
             <th scope="col" className="pr-4 pl-3 font-medium sm:pr-0">Status</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="max-sm:block">
           {rows.map((r) => {
             const current = r.kind === "payment";
             return (
@@ -151,23 +153,30 @@ function PaymentsTable({ payment, prior }: { payment?: EvidenceItem; prior: Evid
                 key={r.id}
                 item={r}
                 as="tr"
-                className={cn("h-9 border-b border-border/70 last:border-0", current && "bg-muted/40")}
+                className={cn(
+                  "h-9 border-b border-border/70 last:border-0",
+                  "max-sm:-mx-4 max-sm:grid max-sm:h-auto max-sm:grid-cols-[auto_auto_minmax(0,1fr)] max-sm:gap-x-3 max-sm:gap-y-0.5 max-sm:px-4 max-sm:py-2",
+                  current && "bg-muted/40",
+                )}
               >
                 <th
                   scope="row"
                   className={cn(
-                    "sticky left-0 pr-3 pl-4 text-left whitespace-nowrap sm:pl-0",
+                    "sticky left-0 pr-3 pl-4 text-left whitespace-nowrap sm:pl-0 max-sm:static max-sm:col-span-2 max-sm:bg-transparent max-sm:p-0",
                     current ? "bg-[color-mix(in_srgb,var(--muted)_40%,var(--surface))] font-medium" : "bg-surface font-normal text-muted-foreground",
                   )}
                 >
                   {current ? "This payment" : minutesBefore(r.minutes_before)}
                 </th>
-                <td className={cn("px-3 text-right whitespace-nowrap tabular", current && "font-medium")}>
+                <td className={cn("px-3 text-right whitespace-nowrap tabular max-sm:p-0", current && "font-medium")}>
                   {formatMoney(r.amount_minor, r.currency)}
                 </td>
-                <td translate="no" className="px-3 font-mono text-[0.8125rem]">{formatValue(r.merchant)}</td>
-                <td translate="no" className="px-3 font-mono text-[0.8125rem]">{formatValue(r.mcc)}</td>
-                <td className="pr-4 pl-3 sm:pr-0">{current ? <span className="text-muted-foreground">This case</span> : formatValue(r.status)}</td>
+                <td translate="no" className="px-3 font-mono text-code max-sm:p-0">{formatValue(r.merchant)}</td>
+                <td translate="no" className="px-3 font-mono text-code max-sm:p-0">
+                  <span className="font-sans text-muted-foreground sm:hidden">category </span>
+                  {formatValue(r.mcc)}
+                </td>
+                <td className="pr-4 pl-3 sm:pr-0 max-sm:p-0 max-sm:text-right">{current ? <span className="text-muted-foreground">This case</span> : formatValue(r.status)}</td>
               </Anchor>
             );
           })}
@@ -211,6 +220,59 @@ function MerchantBlock({ item }: { item: EvidenceItem }) {
   );
 }
 
+/** A customer on the device: the API sends tokens; read an object defensively too. */
+function customerToken(c: unknown): string {
+  if (typeof c === "string") return c;
+  if (c && typeof c === "object") {
+    const o = c as Record<string, unknown>;
+    const v = o.customer_token ?? o.customer ?? o.id;
+    if (typeof v === "string") return v;
+  }
+  return formatValue(c);
+}
+
+/**
+ * The shared-device signal (M11): the device, how many customers and payments it saw over
+ * its earlier 30 days (this payment excluded) and its recent failures, then the other
+ * customers on it. The Related tab draws the same link as a graph.
+ */
+function DeviceBlock({ item }: { item: EvidenceItem }) {
+  const count = (v: unknown) => (typeof v === "number" ? nf.format(v) : formatValue(v));
+  const others = Array.isArray(item.other_customers) ? item.other_customers : [];
+  return (
+    <Anchor item={item} className="space-y-3">
+      <Rows
+        rows={[
+          { key: "device", label: "Device", value: formatValue(item.device_id) },
+          { key: "customers", label: "Customers on it, 30 d (payer included)", value: count(item.customers_30d), mono: false },
+          { key: "payments", label: "Earlier payments on it, 30 d", value: count(item.payments_30d), mono: false },
+          { key: "failed", label: "Failed on it, 24 h", value: count(item.failed_24h), mono: false },
+        ]}
+      />
+      <div className="space-y-1.5">
+        <p className="text-xs text-muted-foreground">
+          Other customers on this device{others.length ? ` (${others.length}${others.length >= 10 ? ", at most 10 listed" : ""})` : ""}
+        </p>
+        {others.length ? (
+          <ul className="flex flex-wrap gap-1.5">
+            {others.map((c, i) => (
+              <li
+                key={i}
+                translate="no"
+                className="inline-flex h-7 items-center rounded-sm border bg-muted/50 px-2 font-mono text-xs"
+              >
+                {customerToken(c)}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">None: only this customer used it.</p>
+        )}
+      </div>
+    </Anchor>
+  );
+}
+
 function PolicyList({ items }: { items: EvidenceItem[] }) {
   return (
     <ul className="space-y-3 py-1.5">
@@ -239,7 +301,17 @@ export function Evidence({ items }: { items: EvidenceItem[] }) {
   const prior = by("prior_payment");
   const merchant = by("merchant_stats");
   const policy = by("policy");
-  const knownKinds = new Set(["scores", "rule_hit", "features", "payment", "prior_payment", "merchant_stats", "policy"]);
+  const devices = by("device_link");
+  const knownKinds = new Set([
+    "scores",
+    "rule_hit",
+    "features",
+    "payment",
+    "prior_payment",
+    "merchant_stats",
+    "policy",
+    "device_link",
+  ]);
   const other = items.filter((e) => !knownKinds.has(e.kind));
 
   return (
@@ -272,7 +344,7 @@ export function Evidence({ items }: { items: EvidenceItem[] }) {
                 key={r.id}
                 item={r}
                 as="li"
-                className="inline-flex h-7 items-center rounded-sm border bg-muted/50 px-2 font-mono text-[0.8125rem]"
+                className="inline-flex h-7 items-center rounded-sm border bg-muted/50 px-2 font-mono text-code"
               >
                 {formatValue(r.rule)}
               </Anchor>
@@ -284,6 +356,12 @@ export function Evidence({ items }: { items: EvidenceItem[] }) {
           </p>
         )}
       </Group>
+
+      {devices.map((d) => (
+        <Group key={d.id} title="Shared device">
+          <DeviceBlock item={d} />
+        </Group>
+      ))}
 
       {features.map((f) => (
         <Group key={f.id} title="Features">

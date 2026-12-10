@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
 import { Sparkles } from "lucide-react";
 
+import { Fact } from "@/components/fact";
 import { cn } from "@/lib/utils";
 import { citationLabel, evidenceAnchor } from "@/lib/format";
 import type { CaseDetail, CaseSummary } from "@/lib/types";
@@ -47,16 +47,6 @@ function Citation({ id, known }: { id: string; known: boolean }) {
       <span className="sr-only">Evidence </span>
       {label}
     </a>
-  );
-}
-
-/** Label + value on one 24px line, so every pair in the strip shares a baseline. */
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex h-6 items-center gap-2">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-medium">{children}</dd>
-    </div>
   );
 }
 

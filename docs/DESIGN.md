@@ -1,6 +1,6 @@
 # Console design direction
 
-> **Status: M14 in progress (backend done 2026-12-10, ADR-052; the frontend follows).** The console as built in M9 is described in [ARCHITECTURE.md](ARCHITECTURE.md) and
+> **Status: built in M14 (2026-12-10, ADR-052).** The tables below record what each reference needed; all of it is built except the time scrubber and the map. The console as built in M9 is described in [ARCHITECTURE.md](ARCHITECTURE.md) and
 > [M9_WALKTHROUGH.md](M9_WALKTHROUGH.md). The working standards for frontend code are in `backend/apps/web/CLAUDE.md`.
 > This file records the direction the user set on 2026-12-07 from four reference designs.
 

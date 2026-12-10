@@ -54,30 +54,6 @@ export function formatMoney(amountMinor: unknown, currency: unknown): string {
   }
 }
 
-const relative = new Intl.RelativeTimeFormat(LOCALE, { numeric: "always", style: "narrow" });
-
-/** Compact age for queue scanning: "45s", "12m", "3h", "4d". */
-export function formatAge(iso: string, now: number): string {
-  const ms = Math.max(0, now - Date.parse(iso));
-  const s = Math.floor(ms / 1000);
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  if (h < 48) return `${h}h`;
-  return `${Math.floor(h / 24)}d`;
-}
-
-/** Long, unambiguous form for titles and screen readers: "3 hours ago". */
-export function formatAgeLong(iso: string, now: number): string {
-  const s = Math.round((Date.parse(iso) - now) / 1000);
-  const abs = Math.abs(s);
-  if (abs < 60) return relative.format(s, "second");
-  if (abs < 3600) return relative.format(Math.round(s / 60), "minute");
-  if (abs < 172800) return relative.format(Math.round(s / 3600), "hour");
-  return relative.format(Math.round(s / 86400), "day");
-}
-
 const dateTime = new Intl.DateTimeFormat(LOCALE, {
   year: "numeric",
   month: "short",
@@ -210,4 +186,19 @@ const dayUtc = new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric",
 /** Day label in UTC: "Dec 7". */
 export function formatDayUtc(ms: number): string {
   return dayUtc.format(ms);
+}
+
+/**
+ * How a user id reads in the console: "You", the analyst's email from the directory
+ * (GET /v1/analysts), or the first 8 characters of the id when the directory doesn't know
+ * them (admins are not in it; analysts appear after their first sign-in).
+ */
+export function personLabel(id: string, me: string, emails: ReadonlyMap<string, string>): string {
+  if (id === me) return "You";
+  return emails.get(id) ?? shortId(id);
+}
+
+/** user_id -> email, from the analyst directory. */
+export function emailMap(analysts: readonly { user_id: string; email: string | null }[]): Map<string, string> {
+  return new Map(analysts.filter((a) => a.email).map((a) => [a.user_id, a.email as string]));
 }

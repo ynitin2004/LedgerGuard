@@ -1,29 +1,43 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 
-import { ActionPanel } from "@/app/cases/[id]/action-panel";
+import { ActivityFeed } from "@/app/cases/[id]/activity-feed";
 import { AiSummary } from "@/app/cases/[id]/ai-summary";
 import { CaseHeader } from "@/app/cases/[id]/case-header";
-import { CaseTimeline } from "@/app/cases/[id]/case-timeline";
 import { Evidence } from "@/app/cases/[id]/evidence";
+import { GraphPanel, GraphSkeleton, Related } from "@/app/cases/[id]/related";
 import { ApiUnreachable, GenericError, NoAccess } from "@/components/states";
+import { UnderlineTabs } from "@/components/underline-tabs";
 import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { ApiError, getCase } from "@/lib/api";
+import { ApiError, getAnalysts, getCase, getRiskConfig } from "@/lib/api";
+import { emailMap, personLabel, shortId } from "@/lib/format";
 import { requireAnalyst } from "@/lib/session";
-import type { CaseDetail } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import type { AnalystEntry, CaseDetail } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Case" };
 
-type CaseResult = { ok: true; detail: CaseDetail } | { ok: false; error: ApiError };
+type CaseResult = { ok: true; detail: CaseDetail; now: number } | { ok: false; error: ApiError };
 
 async function loadCase(id: string): Promise<CaseResult> {
   try {
-    return { ok: true, detail: await getCase(id) };
+    const detail = await getCase(id);
+    // Due times are measured against the moment the case was fetched (request time).
+    return { ok: true, detail, now: Date.now() };
   } catch (err) {
     if (err instanceof ApiError) return { ok: false, error: err };
+    throw err;
+  }
+}
+
+async function optional<T>(load: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await load();
+  } catch (err) {
+    if (err instanceof ApiError) return fallback;
     throw err;
   }
 }
@@ -41,11 +55,16 @@ function BackLink() {
 }
 
 /** Loading data happens inside the segment's Suspense boundary (loading.tsx). */
-export default async function CasePage({ params }: PageProps<"/cases/[id]">) {
-  const [analyst, { id }] = await Promise.all([requireAnalyst(), params]);
+export default async function CasePage({ params, searchParams }: PageProps<"/cases/[id]">) {
+  const [analyst, { id }, sp] = await Promise.all([requireAnalyst(), params, searchParams]);
   if (!analyst.role) return <NoAccess email={analyst.email} />;
+  const view = sp.view === "related" ? "related" : "evidence";
 
-  const result = await loadCase(id);
+  const [result, config, analysts] = await Promise.all([
+    loadCase(id),
+    optional(getRiskConfig, null),
+    optional(getAnalysts, [] as AnalystEntry[]),
+  ]);
   if (!result.ok) {
     const { error } = result;
     // 404: missing or another tenant's case (never revealed as 403). 422: not a case id.
@@ -56,6 +75,7 @@ export default async function CasePage({ params }: PageProps<"/cases/[id]">) {
         <BackLink />
         {error.status === 503 ? (
           <ApiUnreachable
+            what="this case"
             action={
               <Link href={`/cases/${encodeURIComponent(id)}`} className={cn(buttonVariants({ variant: "outline" }), "h-9")}>
                 Try again
@@ -69,39 +89,59 @@ export default async function CasePage({ params }: PageProps<"/cases/[id]">) {
     );
   }
 
-  const { detail } = result;
+  const { detail, now } = result;
+  const viewer = { userId: analyst.userId, role: analyst.role };
+  const emails = emailMap(analysts);
+  // The picker lists analysts of the case's own tenant (admins receive every tenant's).
+  const assignees = analysts
+    .filter((a) => a.tenant_id === detail.tenant_id && a.user_id !== analyst.userId)
+    .map((a) => ({ userId: a.user_id, label: a.email ?? shortId(a.user_id) }))
+    .toSorted((a, b) => a.label.localeCompare(b.label));
+  const assignedLabel = detail.assigned_to ? personLabel(detail.assigned_to, analyst.userId, emails) : null;
+  const base = `/cases/${detail.id}`;
+
   return (
     <div className="space-y-4">
       <BackLink />
-      <CaseHeader detail={detail} />
+      <CaseHeader
+        detail={detail}
+        viewer={viewer}
+        thresholds={config?.thresholds ?? null}
+        now={now}
+        assignedLabel={assignedLabel}
+        assignees={assignees}
+      />
 
-      {/*
-        Desktop: content left, actions and history in a right rail.
-        Phones: the wrappers dissolve (display: contents) and `order` puts the action
-        panel right after the summary, before the long evidence list.
-      */}
-      <div className="flex flex-col gap-6 pt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="contents lg:block lg:space-y-6">
-          <div className="order-1">
-            <AiSummary detail={detail} />
-          </div>
-          <div className="order-3">
-            <Evidence items={detail.evidence} />
-          </div>
-        </div>
-        <aside aria-label="Case actions and history" className="contents lg:block lg:space-y-6">
-          <div className="order-2">
-            <ActionPanel
-              caseId={detail.id}
-              status={detail.status}
-              assignedTo={detail.assigned_to}
+      <div className="grid gap-6 pt-2 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="min-w-0 space-y-4">
+          <UnderlineTabs
+            label="Case views"
+            current={view}
+            tabs={[
+              { key: "evidence", href: base, label: "Evidence" },
+              { key: "related", href: `${base}?view=related`, label: "Related" },
+            ]}
+          />
+          {view === "evidence" ? (
+            <div className="space-y-6">
+              <AiSummary detail={detail} />
+              <Evidence items={detail.evidence} />
+            </div>
+          ) : (
+            <Related
+              detail={detail}
               me={analyst.userId}
-              currentDecision={detail.current_decision}
+              emails={emails}
+              graph={
+                <Suspense fallback={<GraphSkeleton />}>
+                  <GraphPanel caseId={detail.id} />
+                </Suspense>
+              }
             />
-          </div>
-          <div className="order-4">
-            <CaseTimeline detail={detail} me={analyst.userId} />
-          </div>
+          )}
+        </div>
+        <aside aria-label="Case activity" className="min-w-0">
+          <ActivityFeed detail={detail} me={analyst.userId} emails={emails} />
         </aside>
       </div>
     </div>

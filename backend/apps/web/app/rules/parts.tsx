@@ -1,7 +1,4 @@
-import type { ReactNode } from "react";
-
 import { Panel, PanelHeader } from "@/components/panel";
-import { formatDateTime, formatCount, humanizeKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { RiskConfig, RiskRule, RuleCondition } from "@/lib/types";
 
@@ -13,24 +10,6 @@ const num = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 });
 export function conditionText(c: RuleCondition): string {
   return `${c.feature} ${OP[c.op] ?? c.op} ${num.format(c.value)}`;
 }
-
-/** Reads a nested metric (`["model", "at_0_5", "precision"]`) without trusting its shape. */
-function metric(source: Record<string, unknown>, path: string[]): number | null {
-  let cur: unknown = source;
-  for (const key of path) {
-    if (typeof cur !== "object" || cur === null) return null;
-    cur = (cur as Record<string, unknown>)[key];
-  }
-  return typeof cur === "number" && Number.isFinite(cur) ? cur : null;
-}
-
-function text(source: Record<string, unknown>, key: string): string | null {
-  const v = source[key];
-  return typeof v === "string" || typeof v === "number" ? String(v) : null;
-}
-
-const fixed = (v: number | null, digits: number) => (v === null ? "—" : v.toFixed(digits));
-const pct = (v: number | null, digits = 2) => (v === null ? "—" : `${(v * 100).toFixed(digits)}%`);
 
 /* ---------- version + read-only note ------------------------------------- */
 
@@ -222,7 +201,7 @@ export function RulesTable({ config }: { config: RiskConfig }) {
     <Panel aria-labelledby="rules-title">
       <PanelHeader
         id="rules-title"
-        title="Rules"
+        title="Rule set"
         aside={
           <>
             <span translate="no" className="font-mono">rules@{config.rules.version}</span>, {rules.length} rules
@@ -245,7 +224,7 @@ export function RulesTable({ config }: { config: RiskConfig }) {
           <tbody>
             {rules.map((r) => (
               <tr key={r.code} className="border-b align-top last:border-b-0">
-                <th scope="row" translate="no" className="py-3 pr-3 pl-5 text-left font-mono text-[0.8125rem] font-medium whitespace-nowrap">
+                <th scope="row" translate="no" className="py-3 pr-3 pl-5 text-left font-mono text-code font-medium whitespace-nowrap">
                   {r.code}
                 </th>
                 <td className="px-3 py-3"><Severity rule={r} /></td>
@@ -264,7 +243,7 @@ export function RulesTable({ config }: { config: RiskConfig }) {
         {rules.map((r) => (
           <li key={r.code} className="space-y-2.5 px-4 py-4">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <span translate="no" className="font-mono text-[0.8125rem] font-medium">{r.code}</span>
+              <span translate="no" className="font-mono text-code font-medium">{r.code}</span>
               <Severity rule={r} />
               {r.severity === "soft" ? (
                 <span className="ml-auto font-mono text-sm tabular">+{r.weight.toFixed(2)}</span>
@@ -322,118 +301,6 @@ export function Coefficients({ config }: { config: RiskConfig }) {
           Logistic regression: each coefficient is the change in log-odds for one standard deviation of the feature.
           Intercept <span className="font-mono text-foreground">{config.model.intercept.toFixed(3)}</span>. The
           model is exported as JSON and scored with a dot product in pure Python; it never decides alone.
-        </p>
-      </div>
-    </Panel>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="mt-1 font-mono text-[1.75rem] leading-9 font-medium tracking-tight">{value}</dd>
-    </div>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-h-9 items-baseline gap-3 py-1.5">
-      <dt className="w-36 shrink-0 text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 break-words">{children}</dd>
-    </div>
-  );
-}
-
-export function ModelMetrics({ config }: { config: RiskConfig }) {
-  const m = config.model.metrics;
-  const t = config.model.training;
-  const testRows = metric(m, ["test_rows"]);
-  const trainRows = metric(m, ["train_rows"]);
-  const testFraud = metric(m, ["test_fraud_rate"]);
-  const days = metric(m, ["test_window_days"]);
-  const gb = metric(m, ["gradient_boosting_pr_auc"]);
-  const parity = metric(m, ["parity_max_abs_diff"]);
-  const trainedAt = text(t, "trained_at");
-
-  const rows = [
-    { label: "Model alone, p ≥ 0.5", path: ["model", "at_0_5"] },
-    { label: "Policy: decline", path: ["policy", "decline"] },
-    { label: "Policy: review or decline", path: ["policy", "review_or_decline"] },
-  ];
-
-  return (
-    <Panel aria-labelledby="metrics-title" className="flex flex-col">
-      <PanelHeader
-        id="metrics-title"
-        title="Held-out results"
-        aside={
-          testRows !== null
-            ? `Last ${days ?? "?"} days, ${formatCount(testRows)} synthetic payments, ${pct(testFraud, 3)} fraud`
-            : "Synthetic test window"
-        }
-      />
-      <div className="flex-1 space-y-5 px-4 py-4 sm:px-5">
-        <dl className="grid grid-cols-2 gap-4">
-          <Stat label="ROC-AUC" value={fixed(metric(m, ["model", "roc_auc"]), 4)} />
-          <Stat label="PR-AUC" value={fixed(metric(m, ["model", "pr_auc"]), 4)} />
-        </dl>
-
-        <div className="-mx-4 overflow-x-auto sm:mx-0">
-          <table className="w-full min-w-[30rem] text-sm">
-            <caption className="sr-only">Precision, recall and false-positive rate at the policy thresholds</caption>
-            <thead className="text-xs text-muted-foreground">
-              <tr className="border-b">
-                <th scope="col" className="py-2 pr-3 pl-4 text-left font-medium sm:pl-0">At</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Flagged</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Precision</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Recall</th>
-                <th scope="col" className="py-2 pr-4 pl-3 text-right font-medium sm:pr-0">FPR</th>
-              </tr>
-            </thead>
-            <tbody className="font-mono tabular">
-              {rows.map((r) => (
-                <tr key={r.label} className="border-b last:border-b-0">
-                  <th scope="row" className="py-2.5 pr-3 pl-4 text-left font-sans font-normal sm:pl-0">{r.label}</th>
-                  <td className="px-3 py-2.5 text-right">
-                    {(() => {
-                      const f = metric(m, [...r.path, "flagged"]);
-                      return f === null ? "—" : formatCount(f);
-                    })()}
-                  </td>
-                  <td className="px-3 py-2.5 text-right">{fixed(metric(m, [...r.path, "precision"]), 3)}</td>
-                  <td className="px-3 py-2.5 text-right">{fixed(metric(m, [...r.path, "recall"]), 3)}</td>
-                  <td className="py-2.5 pr-4 pl-3 text-right sm:pr-0">{pct(metric(m, [...r.path, "fpr"]), 3)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <dl className="divide-y border-t text-sm">
-          <Fact label="Algorithm">{humanizeKey(config.model.algo)}</Fact>
-          {text(t, "estimator") ? <Fact label="Estimator"><span className="font-mono text-xs">{text(t, "estimator")}</span></Fact> : null}
-          {trainRows !== null && testRows !== null ? (
-            <Fact label="Rows">
-              {formatCount(trainRows)} train, {formatCount(testRows)} test ({text(t, "split") ?? "time-based split"})
-            </Fact>
-          ) : null}
-          {trainedAt ? <Fact label="Trained">{formatDateTime(trainedAt)}</Fact> : null}
-          {parity !== null ? (
-            <Fact label="Serving parity">
-              max |Δ| <span className="font-mono">{parity.toExponential(1)}</span> vs scikit-learn
-            </Fact>
-          ) : null}
-          {gb !== null ? (
-            <Fact label="Challenger">
-              Gradient boosting PR-AUC <span className="font-mono">{gb.toFixed(4)}</span>,{" "}
-              {m.gradient_boosting_adopted === true ? "adopted" : "not adopted"}
-            </Fact>
-          ) : null}
-        </dl>
-        <p className="text-xs text-muted-foreground">
-          All training and test data is synthetic: these numbers describe the generated data, not real-world fraud.
         </p>
       </div>
     </Panel>

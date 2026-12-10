@@ -52,7 +52,7 @@ async function OverviewBody({ searchParams }: { searchParams: PageProps<"/overvi
       </Link>
     );
     return err.status === 503 ? (
-      <ApiUnreachable action={retry} />
+      <ApiUnreachable what="the overview" action={retry} />
     ) : (
       <GenericError message={`The overview couldn't be loaded: ${err.message}`} action={retry} />
     );

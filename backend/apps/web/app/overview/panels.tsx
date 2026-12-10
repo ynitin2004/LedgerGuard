@@ -1,62 +1,79 @@
-import type { ReactNode } from "react";
-
 import { Panel, PanelHeader } from "@/components/panel";
+import { StatTile, type Change } from "@/components/stat";
 import { formatCount, formatShare, STATUS_LABEL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CASE_ACTIONS, CASE_STATUSES, type CaseAction, type CaseStatus, type Overview } from "@/lib/types";
 
 /* ---------- KPI strip ---------------------------------------------------- */
 
-function Kpi({
-  label,
-  value,
-  detail,
-  tone,
-}: {
-  label: string;
-  value: string;
-  detail: ReactNode;
-  tone?: "decline" | "review";
-}) {
-  return (
-    <div className="min-w-0 px-4 py-4 sm:px-5">
-      <dt className="flex items-center gap-2 text-sm text-muted-foreground">
-        {tone ? (
-          <span aria-hidden className={cn("h-3 w-1 rounded-full", tone === "decline" ? "bg-decline" : "bg-review")} />
-        ) : null}
-        {label}
-      </dt>
-      <dd className="mt-1.5 font-mono text-[1.75rem] leading-9 font-medium tracking-tight">{value}</dd>
-      <dd className="mt-0.5 text-xs text-muted-foreground">{detail}</dd>
-    </div>
-  );
-}
-
 export function openCases(byStatus: Overview["cases_by_status"]): number {
   return CASE_STATUSES.filter((s) => s !== "closed").reduce((sum, s) => sum + (byStatus[s] ?? 0), 0);
 }
 
+function direction(delta: number): Change["direction"] {
+  return delta > 0 ? "up" : delta < 0 ? "down" : "flat";
+}
+
+/** Relative change of a count: "+12.4%". */
+function countChange(cur: number, prev: number, against: string): Change {
+  const pct = ((cur - prev) / prev) * 100;
+  const rounded = Math.round(pct * 10) / 10;
+  return {
+    text: rounded === 0 ? "no change" : `${rounded > 0 ? "+" : "−"}${Math.abs(rounded).toFixed(1)}%`,
+    direction: direction(rounded),
+    against,
+  };
+}
+
+/** Change of a rate in percentage points: "+0.8 pts" (a relative change of a rate misleads). */
+function rateChange(cur: number, prev: number, against: string): Change {
+  const pts = Math.round((cur - prev) * 1000) / 10;
+  return {
+    text: pts === 0 ? "no change" : `${pts > 0 ? "+" : "−"}${Math.abs(pts).toFixed(1)} pts`,
+    direction: direction(pts),
+    against,
+  };
+}
+
+/**
+ * Four figures for the window. The first three compare with the equally long window before
+ * (`previous`, M14) when it had payments; open cases are a current state with no previous
+ * figure, so that tile never shows a change.
+ */
 export function KpiStrip({ overview, windowLabel }: { overview: Overview; windowLabel: string }) {
   const { approve, review, decline } = overview.decisions;
   const total = approve + review + decline;
   const open = openCases(overview.cases_by_status);
+  const prev = overview.previous?.decisions;
+  const prevTotal = prev ? prev.approve + prev.review + prev.decline : 0;
+  const against = `vs previous ${windowLabel}`;
+  const comparable = prev !== undefined && prevTotal > 0 && total > 0;
+  const noPrevious = prev !== undefined && prevTotal === 0 ? `None in the previous ${windowLabel}` : undefined;
+
   return (
     <Panel aria-label="Key figures">
       <dl className="grid grid-cols-2 lg:grid-cols-4 lg:divide-x max-lg:[&>div:nth-child(-n+2)]:border-b max-lg:[&>div:nth-child(odd)]:border-r">
-        <Kpi label="Payments decided" value={formatCount(total)} detail={`Last ${windowLabel}`} />
-        <Kpi
+        <StatTile
+          label="Payments decided"
+          value={formatCount(total)}
+          change={prev && prevTotal > 0 ? countChange(total, prevTotal, against) : undefined}
+          detail={noPrevious ? `Last ${windowLabel}. ${noPrevious}` : `Last ${windowLabel}`}
+        />
+        <StatTile
           label="Decline rate"
           tone="decline"
           value={formatShare(decline, total)}
+          change={comparable ? rateChange(decline / total, prev.decline / prevTotal, against) : undefined}
           detail={`${formatCount(decline)} declined`}
         />
-        <Kpi
+        <StatTile
           label="Review rate"
           tone="review"
           value={formatShare(review, total)}
+          change={comparable ? rateChange(review / total, prev.review / prevTotal, against) : undefined}
           detail={`${formatCount(review)} sent to review`}
         />
-        <Kpi label="Open cases" value={formatCount(open)} detail="Not closed, any age" />
+        <StatTile label="Open cases" value={formatCount(open)} detail="Not closed, any age. No previous figure." />
       </dl>
     </Panel>
   );
@@ -82,7 +99,7 @@ function BarList({
     <ul aria-label={label} className="space-y-3">
       {rows.map((r) => (
         <li key={r.key} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5">
-          <span className={cn("min-w-0 truncate text-sm", mono && "font-mono text-[0.8125rem]")} title={r.label}>
+          <span className={cn("min-w-0 truncate text-sm", mono && "font-mono text-code")} title={r.label}>
             {r.label}
           </span>
           <span className="font-mono text-sm font-medium tabular">{formatCount(r.value)}</span>
@@ -215,7 +232,7 @@ export function LlmBudget({ llm }: { llm: NonNullable<Overview["llm"]> }) {
       <PanelHeader id="llm-title" title="LLM spend" aside="Admin only, all-time ledger" />
       <div className="flex-1 space-y-4 px-4 py-4 sm:px-5">
         <p className="flex flex-wrap items-baseline gap-x-2">
-          <span className="font-mono text-[1.75rem] leading-9 font-medium tracking-tight">{usd(llm.spend_usd)}</span>
+          <span className="font-mono text-figure font-medium tracking-tight">{usd(llm.spend_usd)}</span>
           <span className="text-sm text-muted-foreground">of a ${budget.toFixed(2)} cap</span>
         </p>
         <div

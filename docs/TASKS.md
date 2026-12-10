@@ -277,17 +277,18 @@ Provisional targets: a training set built at time T contains no label that becam
 - [x] Dataset builder that takes a cut-off time; leakage test: `risk/dataset.py` `build_dataset` (21-day maturity, unlabelled matured rows counted as assumed legit) shares one feature walk with the synthetic `build_rows`; `application/datasets.py` `load_dataset` reads one client's payments and labels (`test_dataset_cut.py`, `test_outcomes.py`)
 - [x] Metrics over time (precision, recall at the decline threshold) with a fixed rule for "degraded": `scripts/model_metrics.py` per week for the active and shadow model, appended to `model_metric_snapshots` (migration 0015), `GET /v1/admin/model-metrics`; run on 120 days of simulated history (MODEL_CARD): friendly-fraud labels make label-based recall far lower than the truth, and the rule flags one week only against the truth
 
-## M14 — Analyst console v2 (in progress; design agreed 2026-12-10: analyst directory from verified tokens, stored due time 4 h / 24 h, escalated cases closed only by the assignee or an admin, analyst-readable Models endpoint, no SSE, Recharts and React Flow)
+## M14 — Analyst console v2 (built 2026-12-10; design agreed 2026-12-10: analyst directory from verified tokens, stored due time 4 h / 24 h, escalated cases closed only by the assignee or an admin, analyst-readable Models endpoint, no SSE, Recharts and React Flow)
 Provisional targets: the four reference layouts in [DESIGN.md](DESIGN.md) with the dark palette kept; no screen shows a value the backend does not produce; Playwright flows and screenshots at 1440 / 834 / 390 px. Built by the frontend agent.
 
 - [x] Backend (ADR-052, migration 0016, `test_console_v2.py`, `test_case_duties.py`): queue items carry `score`, `current_decision`, `due_at`, `customer_token`, `payment_at`, filter `current_decision` (stored `resolution`: the "approve" tab 0.1 ms over 378k local cases); overview `previous` window; `analysts` directory and `GET /v1/analysts`, assignee validated (422); escalated cases reassigned only by an admin and closed only by the assignee or an admin (403); `GET /v1/models` for analysts, scoped to the tenant's clients
 
-- [ ] Sidebar shell with status counts; queue tabs; score and band per row (needs the score in the list payload)
-- [ ] Analysis panel beside the queue; header actions and status pill on the case page; merged activity feed with comment box
-- [ ] "Related" tab: timeline plus connection graph with a table fallback (needs M11)
-- [ ] Models page: held-out tiles, calibration and challenger views (M12), metrics over time (M13)
-- [ ] Assignee picker and due-time badge (endpoints ready, ADR-052)
-- [ ] Clean-up listed in DESIGN.md
+- [x] Sidebar shell with status counts (drawer below `lg`); queue tabs including "Approved after review"; score bar and band (from the served thresholds) per row; due and overdue badges
+- [x] Analysis panel beside the queue (from `xl`, fetched only when shown); header actions and status pill on the case page; merged activity feed with comment box; `device_link` evidence in its own group
+- [x] "Related" tab: timeline plus connection graph (React Flow, fixed radial layout) with a Graph / Table switch
+- [x] Models page: held-out tiles (labelled training-time, F1 computed), challenger against champion, weekly metrics with the degraded marker and the partial last week marked, a call-out from a fixed template on the latest complete week. The reliability plot stays in MODEL_CARD (its data is not served)
+- [x] Assignee picker (tenant's analysts; escalation rules shown in the UI) and due-time badge
+- [x] Clean-up listed in DESIGN.md (one shared error component, type-scale tokens, unused `badge` and `dark:` classes removed, stale screenshots removed); one `text-[0.8125rem]` remains on the landing page, outside the console
+- [x] Playwright: `analyst-flow` (queue, triage, stale 409, escalation then admin assignment, tenant isolation) and `console-pages` (Models tiles, empty state, partial week never quoted; mobile tabs in view; no analysis fetch at 390 px); 45 screenshots at 1440 / 834 / 390
 
 ## M15 — Reliability (planned)
 Provisional targets: every released `(event type, version)` has a contract test; a dead webhook delivery can be listed and redelivered through the API; the benchmark regression check compares against the M9.1 numbers.

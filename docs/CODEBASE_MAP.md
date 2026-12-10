@@ -20,7 +20,7 @@ LedgerGuard/
 │   │   ├── api/deps.py           auth (API key), rate limit, hands use cases to routes
 │   │   ├── api/problems.py       every error as RFC 9457 problem+json
 │   │   ├── rag_service/          internal retrieval service: models + index loaded once, POST /v1/retrieve (M8.1)
-│   │   ├── web/                  analyst dashboard, Next.js 16 + Supabase Auth (M9, ADR-045): app/ pages, lib/ auth + API client,
+│   │   ├── web/                  analyst console, Next.js 16 + Supabase Auth (M9, ADR-045; v2 in M14): app/ pages (overview, cases, models, rules), lib/ auth + API client,
 │   │   │                         components/ (shadcn/ui), proxy.ts, e2e/ Playwright flow; its own CLAUDE.md
 │   │   └── worker/               worker entry + loops (publisher, consumers, janitor), rag.py (rag-ingest, retriever wiring)
 │   ├── packages/ledgerguard/src/ledgerguard/   the shared LIBRARY (all business logic)

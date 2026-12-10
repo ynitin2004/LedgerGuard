@@ -13,6 +13,7 @@ interface Login {
 }
 const users = JSON.parse(readFileSync(path.join(__dirname, ".users.json"), "utf-8")) as Login[];
 const analystA = users.find((u) => u.email.startsWith("analyst-a"))!;
+const admin = users.find((u) => u.email.startsWith("admin"));
 
 async function signIn(page: Page, login: Login) {
   await page.goto("/login");
@@ -81,12 +82,47 @@ test("analyst A sees the overview with KPI numbers and the rules table", async (
   await expect(page).toHaveURL(/window=7d/);
   await expect(kpis.getByText("Last 7 days")).toBeVisible();
 
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /rules/i }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Rules" }).click();
   await expect(page).toHaveURL(/\/rules/);
-  await expect(page.getByRole("heading", { name: "Rules & models" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Rules", exact: true })).toBeVisible();
   const table = page.getByRole("table", { name: /risk rules/i });
   await expect(table).toBeVisible();
   await expect(table.getByRole("rowheader", { name: "VELOCITY_5M" })).toBeVisible();
   await expect(table.getByText("velocity_5m ≥ 4")).toBeVisible();
   await expect(page.getByText(/rules@\d+\.\d+\+model@v\d+\+thresholds@\d+\.\d+/).first()).toBeVisible();
+});
+
+test("the Models page shows training-time tiles, and an empty state without weekly metrics", async ({ page }) => {
+  await signIn(page, analystA);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Models" }).click();
+  await expect(page).toHaveURL(/\/models/);
+  const tiles = page.getByRole("region", { name: /held-out at training time/i });
+  for (const label of ["Precision", "Recall", "F1", "PR-AUC"]) {
+    await expect(tiles.getByText(label, { exact: true })).toBeVisible();
+  }
+  // Every tile value is a percentage or a 4-decimal PR-AUC, never invented text.
+  for (const v of await tiles.locator("dd.font-mono").allTextContents()) expect(v).toMatch(/^(\d+\.\d%|0\.\d{4}|—)$/);
+  await expect(page.getByRole("heading", { name: "Challenger against champion" })).toBeVisible();
+  await expect(page.getByRole("table", { name: /registered models/i })).toBeVisible();
+  // Analyst A's tenant has no metric runs: a real empty state, no chart.
+  await expect(page.getByText("No weekly metrics for your API clients yet")).toBeVisible();
+  await expect(page.getByRole("img", { name: /per week/i })).toHaveCount(0);
+});
+
+test("an admin sees weekly metrics with the templated call-out", async ({ page }) => {
+  test.skip(!admin, "no admin login in .users.json");
+  await signIn(page, admin!);
+  await page.goto("/models");
+  await expect(page.getByRole("img", { name: /per week/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What the numbers say" })).toBeVisible();
+  await expect(page.getByText(/In the week of/)).toBeVisible();
+  // A week that isn't fully matured is named as partial and kept out of the latest-week figures.
+  const callout = page.getByRole("region", { name: "What the numbers say" });
+  const partial = callout.getByText(/is partial \(payments up to/);
+  if (await partial.count()) {
+    const partialWeek = (await partial.textContent())!.match(/The week of (\w+ \d+)/)![1];
+    await expect(callout.getByText(/^In the week of/)).not.toContainText(partialWeek);
+  }
+  await page.getByRole("tab", { name: "Recall, decline" }).click();
+  await expect(page.getByRole("img", { name: /Recall at decline per week/i })).toBeVisible();
 });

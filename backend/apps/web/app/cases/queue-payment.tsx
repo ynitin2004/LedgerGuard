@@ -13,15 +13,18 @@ export function PaymentAmount({ payment, className }: { payment: PaymentBrief | 
 export function PaymentMerchant({
   payment,
   withCategory = false,
+  small = false,
   className,
 }: {
   payment: PaymentBrief | null;
   withCategory?: boolean;
+  /** 12px instead of the 13px inline-mono size (secondary lines). */
+  small?: boolean;
   className?: string;
 }) {
   if (!payment?.merchant) return <Dash />;
   return (
-    <span translate="no" className={cn("font-mono text-[0.8125rem]", className)}>
+    <span translate="no" className={cn("font-mono", small ? "text-xs" : "text-code", className)}>
       {payment.merchant}
       {withCategory && payment.mcc ? <span className="ml-2 text-muted-foreground">{payment.mcc}</span> : null}
     </span>
