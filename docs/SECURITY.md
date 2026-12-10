@@ -54,13 +54,13 @@ All data is synthetic. `customer_token` is an opaque token, not a PAN or persona
 - **The summariser can no longer reset a case an analyst acted on** (`test_an_analyst_action_during_summarising_is_not_overwritten`).
 - **JWKS key fetch** runs off the event loop (`JwtVerifier.verify_async`).
 - **Cross-tenant tests** for `GET /v1/transactions/{id}/decisions` and webhook endpoint list and delete (`test_merchants_cannot_reach_each_others_decisions_or_endpoints`).
+- **Assignment and escalation (M14, ADR-052).** An assignee must be an analyst of the case's tenant (the `analysts` directory, filled from verified tokens only); on an escalated case only an admin reassigns, and only the assignee or an admin approves or declines (`test_console_v2.py`). Replaces the open item "`assigned_to` is free text; any analyst can close an escalated case".
 
 ## Open items (2026-12-07, tracked in TASKS.md)
 | Item | Risk | Owner |
 |---|---|---|
 | Rotate the Supabase secret key that was pasted in chat during M9 setup | A leaked admin key can create users with any role and tenant | user |
 | Turn off public sign-up in the Supabase project | A self-registered user gets no role, so the API refuses them, but the account should not exist | user |
-| `assigned_to` is free text; any analyst can close an escalated case | Weak separation of duties | M14 |
 | Tenant isolation rests on query filters, not row-level security | One missing filter would leak across tenants | RLS is a design question for M11 (the M9.1 cross-tenant tests cover `/decisions` and webhook endpoints) |
 | Test users' passwords in `e2e/.users.json` | Low while the Supabase project holds no real data | rotate with the key |
 

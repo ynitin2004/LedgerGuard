@@ -277,14 +277,16 @@ Provisional targets: a training set built at time T contains no label that becam
 - [x] Dataset builder that takes a cut-off time; leakage test: `risk/dataset.py` `build_dataset` (21-day maturity, unlabelled matured rows counted as assumed legit) shares one feature walk with the synthetic `build_rows`; `application/datasets.py` `load_dataset` reads one client's payments and labels (`test_dataset_cut.py`, `test_outcomes.py`)
 - [x] Metrics over time (precision, recall at the decline threshold) with a fixed rule for "degraded": `scripts/model_metrics.py` per week for the active and shadow model, appended to `model_metric_snapshots` (migration 0015), `GET /v1/admin/model-metrics`; run on 120 days of simulated history (MODEL_CARD): friendly-fraud labels make label-based recall far lower than the truth, and the rule flags one week only against the truth
 
-## M14 — Analyst console v2 (planned)
+## M14 — Analyst console v2 (in progress; design agreed 2026-12-10: analyst directory from verified tokens, stored due time 4 h / 24 h, escalated cases closed only by the assignee or an admin, analyst-readable Models endpoint, no SSE, Recharts and React Flow)
 Provisional targets: the four reference layouts in [DESIGN.md](DESIGN.md) with the dark palette kept; no screen shows a value the backend does not produce; Playwright flows and screenshots at 1440 / 834 / 390 px. Built by the frontend agent.
+
+- [x] Backend (ADR-052, migration 0016, `test_console_v2.py`, `test_case_duties.py`): queue items carry `score`, `current_decision`, `due_at`, `customer_token`, `payment_at`, filter `current_decision` (stored `resolution`: the "approve" tab 0.1 ms over 378k local cases); overview `previous` window; `analysts` directory and `GET /v1/analysts`, assignee validated (422); escalated cases reassigned only by an admin and closed only by the assignee or an admin (403); `GET /v1/models` for analysts, scoped to the tenant's clients
 
 - [ ] Sidebar shell with status counts; queue tabs; score and band per row (needs the score in the list payload)
 - [ ] Analysis panel beside the queue; header actions and status pill on the case page; merged activity feed with comment box
 - [ ] "Related" tab: timeline plus connection graph with a table fallback (needs M11)
 - [ ] Models page: held-out tiles, calibration and challenger views (M12), metrics over time (M13)
-- [ ] Assignee picker (needs an analyst list endpoint); case due time if agreed
+- [ ] Assignee picker and due-time badge (endpoints ready, ADR-052)
 - [ ] Clean-up listed in DESIGN.md
 
 ## M15 — Reliability (planned)

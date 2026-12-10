@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from ledgerguard.application.ports import (
+    AnalystRecord,
     ApiClient,
     AuditEvent,
     CaseActionRecord,
@@ -33,6 +34,7 @@ from ledgerguard.application.ports import (
     OutboxBacklog,
     OutboxMessage,
     OverviewStats,
+    Principal,
     RelatedGraph,
     RelatedLink,
     RiskDecisionRecord,
@@ -41,6 +43,7 @@ from ledgerguard.application.ports import (
     UnknownModelError,
     WebhookEndpoint,
 )
+from ledgerguard.domain.cases import sla_for
 from ledgerguard.domain.labels import Label, LabelEvent, LabelSource, OutcomeKind
 from ledgerguard.domain.transactions import (
     Decision,
@@ -50,6 +53,7 @@ from ledgerguard.domain.transactions import (
 )
 from ledgerguard.events.schemas import Envelope
 from ledgerguard.infrastructure.db.models import (
+    AnalystRow,
     ApiClientRow,
     AuditEventRow,
     CaseActionRow,
@@ -624,6 +628,18 @@ class SqlMetricSnapshotRepository:
             for r in rows
         ]
 
+    async def clients_with_runs(self, tenant_id: UUID | None) -> list[tuple[UUID, str, datetime]]:
+        m, k = ModelMetricSnapshotRow, ApiClientRow
+        stmt = (
+            select(k.id, k.name, func.max(m.computed_at).label("at"))
+            .join(m, m.client_id == k.id)
+            .group_by(k.id, k.name)
+            .order_by(func.max(m.computed_at).desc(), k.id)
+        )
+        if tenant_id is not None:
+            stmt = stmt.where(k.tenant_id == tenant_id)
+        return [(r.id, r.name, r.at) for r in await self._session.execute(stmt)]
+
 
 # Advisory lock key for model role changes (arbitrary, fixed; "LGMODEL" as bytes).
 MODEL_ROLE_LOCK = 0x4C474D4F44454C
@@ -1134,6 +1150,7 @@ class SqlCaseRepository:
                 decision=decision,
                 priority=priority,
                 evidence=evidence,
+                due_at=func.now() + literal(sla_for(priority), Interval()),
             )
             .on_conflict_do_nothing(index_elements=["transaction_id"])
             .returning(InvestigationCaseRow.id)
@@ -1172,45 +1189,57 @@ class SqlCaseRepository:
         after: tuple[int, datetime, UUID] | None,
         limit: int,
     ) -> list[CaseRecord]:
-        c = InvestigationCaseRow
-        stmt = select(c)
+        c, k = InvestigationCaseRow, ApiClientRow
+        # The page of ids first; the payment columns are joined to those rows only.
+        ids = select(c.id).join(k, k.id == c.client_id)
         if tenant_id is not None:
-            stmt = stmt.join(ApiClientRow, ApiClientRow.id == c.client_id).where(
-                ApiClientRow.tenant_id == tenant_id
-            )
+            ids = ids.where(k.tenant_id == tenant_id)
+        if filters.current_decision == "approve":
+            # Cases open only for review/decline, so "approve" is always an override: the
+            # equivalent form uses the partial resolution index.
+            ids = ids.where(c.resolution == "approve")
+        elif filters.current_decision:
+            ids = ids.where(func.coalesce(c.resolution, c.decision) == filters.current_decision)
         if filters.status:
-            stmt = stmt.where(c.status == filters.status)
+            ids = ids.where(c.status == filters.status)
         if filters.priority:
-            stmt = stmt.where(c.priority == filters.priority)
+            ids = ids.where(c.priority == filters.priority)
         if filters.created_from:
-            stmt = stmt.where(c.created_at >= filters.created_from)
+            ids = ids.where(c.created_at >= filters.created_from)
         if filters.created_to:
-            stmt = stmt.where(c.created_at < filters.created_to)
+            ids = ids.where(c.created_at < filters.created_to)
         if after is not None:
-            stmt = stmt.where(tuple_(c.priority, c.created_at, c.id) > tuple_(*after))
-        rows = await self._session.scalars(
-            stmt.order_by(c.priority, c.created_at, c.id).limit(limit)
+            ids = ids.where(tuple_(c.priority, c.created_at, c.id) > tuple_(*after))
+        page = ids.order_by(c.priority, c.created_at, c.id).limit(limit).subquery()
+        rows = await self._session.execute(
+            _case_select(c).join(page, page.c.id == c.id).order_by(c.priority, c.created_at, c.id)
         )
-        return [_to_case(r) for r in rows]
+        return [_to_case(*r) for r in rows]
 
     async def get_for_tenant(
         self, case_id: UUID, tenant_id: UUID | None, *, for_update: bool = False
     ) -> CaseRecord | None:
         c = InvestigationCaseRow
-        stmt = select(c).where(c.id == case_id)
+        stmt = _case_select(c).where(c.id == case_id)
         if tenant_id is not None:
-            stmt = stmt.join(ApiClientRow, ApiClientRow.id == c.client_id).where(
-                ApiClientRow.tenant_id == tenant_id
-            )
+            stmt = stmt.where(ApiClientRow.tenant_id == tenant_id)
         if for_update:
             stmt = stmt.with_for_update(of=c)
-        row = await self._session.scalar(stmt)
-        return _to_case(row) if row else None
+        row = (await self._session.execute(stmt)).first()
+        return _to_case(*row) if row else None
 
-    async def set_status(self, case_id: UUID, status: str, assigned_to: str | None) -> None:
+    async def set_status(
+        self,
+        case_id: UUID,
+        status: str,
+        assigned_to: str | None,
+        resolution: str | None = None,
+    ) -> None:
         values: dict[str, Any] = {"status": status, "updated_at": func.now()}
         if assigned_to is not None:
             values["assigned_to"] = assigned_to
+        if resolution is not None:
+            values["resolution"] = resolution
         await self._session.execute(
             update(InvestigationCaseRow)
             .where(InvestigationCaseRow.id == case_id)
@@ -1326,7 +1355,21 @@ class SqlLlmUsageRepository:
         return Decimal(total or 0)
 
 
-def _to_case(r: InvestigationCaseRow) -> CaseRecord:
+def _case_select(c: type[InvestigationCaseRow]) -> Any:
+    t, k = TransactionRow, ApiClientRow
+    return (
+        select(c, t.customer_token, t.created_at, k.tenant_id)
+        .join(t, t.id == c.transaction_id)
+        .join(k, k.id == c.client_id)
+    )
+
+
+def _to_case(
+    r: InvestigationCaseRow,
+    customer_token: str | None = None,
+    payment_at: datetime | None = None,
+    tenant_id: UUID | None = None,
+) -> CaseRecord:
     return CaseRecord(
         id=r.id,
         transaction_id=r.transaction_id,
@@ -1344,6 +1387,11 @@ def _to_case(r: InvestigationCaseRow) -> CaseRecord:
         assigned_to=r.assigned_to,
         created_at=r.created_at,
         updated_at=r.updated_at,
+        due_at=r.due_at,
+        current_decision=r.resolution or r.decision,
+        customer_token=customer_token,
+        payment_at=payment_at,
+        tenant_id=tenant_id,
     )
 
 
@@ -1790,3 +1838,65 @@ class SqlOverviewRepository:
             cases_by_status={str(k): int(n) for k, n in cases.all()},
             actions={str(k): int(n) for k, n in actions.all()},
         )
+
+    async def decision_counts(
+        self, tenant_id: UUID | None, since: datetime, until: datetime
+    ) -> dict[str, int]:
+        t = TransactionRow
+        stmt = select(t.decision, func.count()).where(
+            t.created_at >= since, t.created_at < until, t.decision.is_not(None)
+        )
+        if tenant_id is not None:
+            stmt = stmt.join(ApiClientRow, ApiClientRow.id == t.client_id).where(
+                ApiClientRow.tenant_id == tenant_id
+            )
+        rows = await self._session.execute(stmt.group_by(t.decision))
+        return {str(k): int(n) for k, n in rows.all()}
+
+
+class SqlAnalystRepository:
+    """The assignee directory (M14, ADR-052). The app role may insert and update rows."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def record(self, principal: Principal) -> None:
+        a = AnalystRow
+        stmt = pg_insert(a).values(
+            user_id=principal.user_id,
+            tenant_id=principal.tenant_id,
+            role=principal.role,
+            email=principal.email,
+        )
+        await self._session.execute(
+            stmt.on_conflict_do_update(
+                index_elements=[a.user_id],
+                set_={
+                    "tenant_id": stmt.excluded.tenant_id,
+                    "role": stmt.excluded.role,
+                    "email": stmt.excluded.email,
+                    "last_seen_at": func.now(),
+                },
+            )
+        )
+
+    async def list_for_tenant(self, tenant_id: UUID | None) -> list[AnalystRecord]:
+        a = AnalystRow
+        stmt = select(a).order_by(a.email.nulls_last(), a.user_id)
+        if tenant_id is not None:
+            stmt = stmt.where(a.tenant_id == tenant_id, a.role == "analyst")
+        return [_to_analyst(r) for r in await self._session.scalars(stmt)]
+
+    async def get(self, user_id: str) -> AnalystRecord | None:
+        row = await self._session.get(AnalystRow, user_id)
+        return _to_analyst(row) if row else None
+
+
+def _to_analyst(r: AnalystRow) -> AnalystRecord:
+    return AnalystRecord(
+        user_id=r.user_id,
+        role=r.role,
+        tenant_id=r.tenant_id,
+        email=r.email,
+        last_seen_at=r.last_seen_at,
+    )

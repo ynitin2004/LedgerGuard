@@ -248,6 +248,11 @@ class MetricSnapshotRepository(Protocol):
         and week."""
         ...
 
+    async def clients_with_runs(self, tenant_id: UUID | None) -> list[tuple[UUID, str, datetime]]:
+        """(client id, client name, newest computed_at) for clients with snapshots, newest
+        first; ``tenant_id`` None = every tenant (M14 Models page)."""
+        ...
+
 
 class ModelRegistryRepository(Protocol):
     """Only logistic models decide or replay (``get_active``/``get``); any registered
@@ -485,7 +490,15 @@ class CaseRepository(Protocol):
         self, case_id: UUID, tenant_id: UUID | None, *, for_update: bool = False
     ) -> CaseRecord | None: ...
 
-    async def set_status(self, case_id: UUID, status: str, assigned_to: str | None) -> None: ...
+    async def set_status(
+        self,
+        case_id: UUID,
+        status: str,
+        assigned_to: str | None,
+        resolution: str | None = None,
+    ) -> None:
+        """``resolution``: the override decision when approve/decline closes the case."""
+        ...
 
     async def finish(
         self,
@@ -544,6 +557,30 @@ class Principal:
     user_id: str
     role: str
     tenant_id: UUID | None
+    email: str | None = None  # display only (assignee picker); never used to authorise
+
+
+@dataclass(frozen=True, slots=True)
+class AnalystRecord:
+    """A console user seen with a verified token (M14, ADR-052)."""
+
+    user_id: str
+    role: str
+    tenant_id: UUID | None
+    email: str | None
+    last_seen_at: datetime
+
+
+class AnalystRepository(Protocol):
+    async def record(self, principal: Principal) -> None:
+        """Insert or refresh the caller's row (role, tenant, email, last seen)."""
+        ...
+
+    async def list_for_tenant(self, tenant_id: UUID | None) -> list[AnalystRecord]:
+        """Analysts of one tenant; None = every analyst and admin (admin view)."""
+        ...
+
+    async def get(self, user_id: str) -> AnalystRecord | None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -564,6 +601,12 @@ class CaseRecord:
     assigned_to: str | None
     created_at: datetime
     updated_at: datetime
+    # M14 (ADR-052)
+    due_at: datetime | None = None
+    current_decision: str | None = None  # the analyst's override if any, else the engine's
+    customer_token: str | None = None
+    payment_at: datetime | None = None
+    tenant_id: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -572,6 +615,7 @@ class CaseFilters:
     priority: int | None = None
     created_from: datetime | None = None
     created_to: datetime | None = None
+    current_decision: str | None = None  # M14: e.g. "approve" = approved after review
 
 
 @dataclass(frozen=True, slots=True)
@@ -800,6 +844,12 @@ class OverviewRepository(Protocol):
         """``tenant_id`` None = all tenants (admin)."""
         ...
 
+    async def decision_counts(
+        self, tenant_id: UUID | None, since: datetime, until: datetime
+    ) -> dict[str, int]:
+        """Engine decisions in ``[since, until)``: the previous window's figures (M14)."""
+        ...
+
 
 class UnitOfWork(Protocol):
     """One database transaction. Nothing is committed unless ``commit()`` is called."""
@@ -857,6 +907,9 @@ class UnitOfWork(Protocol):
 
     @property
     def overview(self) -> OverviewRepository: ...
+
+    @property
+    def analysts(self) -> AnalystRepository: ...
 
     async def commit(self) -> None: ...
 

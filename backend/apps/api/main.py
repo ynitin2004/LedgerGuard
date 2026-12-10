@@ -29,7 +29,13 @@ from apps.api.routers import (
     webhooks,
 )
 from ledgerguard import __version__
-from ledgerguard.application.analyst import ApplyCaseAction, GetCase, GetRelated, ListCases
+from ledgerguard.application.analyst import (
+    ApplyCaseAction,
+    GetCase,
+    GetRelated,
+    ListCases,
+    RecordAnalyst,
+)
 from ledgerguard.application.api_clients import CachingAuthenticator
 from ledgerguard.application.outcomes import RecordOutcome
 from ledgerguard.application.overview import GetOverview, GetRiskConfig
@@ -134,6 +140,7 @@ def create_app(settings: Settings | None = None, probes: list[Probe] | None = No
         )
         # M5: analyst API, webhooks, admin
         app.state.list_cases = ListCases(uow_factory)
+        app.state.record_analyst = RecordAnalyst(uow_factory)
         app.state.get_overview = GetOverview(uow_factory, settings.llm_budget_usd)
         app.state.get_risk_config = GetRiskConfig(engines)
         app.state.get_case = GetCase(uow_factory)

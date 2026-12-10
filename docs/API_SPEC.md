@@ -5,6 +5,7 @@
 > M2 risk decision on every `POST`, `GET /v1/transactions/{id}/decisions`, rate limiting (`429`), `503` when no risk engine is available.
 > M5 `/v1/investigations` (analyst JWT), `/v1/webhook-endpoints` (API key), `/v1/admin/*` (admin JWT), 413 body limit, CORS. Full request/response schemas: `/openapi.json`.
 > M9 `payment` on queue items; `GET /v1/overview` and `GET /v1/risk/config` (console Overview and Rules pages, committed in M9.1).
+> M14 queue fields and decision filter, overview `previous`, `GET /v1/analysts`, `GET /v1/models`, assignee and escalation checks (ADR-052).
 > Endpoints under **Planned** are proposals for M11–M15, not yet code.
 
 ## Conventions
@@ -93,11 +94,13 @@ Per API client, fixed one-second window, `LG_RATE_LIMIT_PER_SECOND` (default 100
 ### Analyst API (M5): `Authorization: Bearer <Supabase JWT>`
 | Method & path | Who | What |
 |---|---|---|
-| `GET /v1/investigations?status=&priority=&created_from=&created_to=&cursor=&limit=` | analyst (own tenant), admin (all) | Case queue, priority then oldest first; `next_cursor` for the next page (keyset, constant cost). Each item has `payment` `{amount_minor, currency, merchant, mcc}` from the case's payment evidence (M9, so the queue needs no per-row call) |
+| `GET /v1/investigations?status=&priority=&current_decision=&created_from=&created_to=&cursor=&limit=` | analyst (own tenant), admin (all) | Case queue, priority then oldest first; `next_cursor` for the next page (keyset, constant cost). Each item has `payment` `{amount_minor, currency, merchant, mcc}` from the case's payment evidence (M9, so the queue needs no per-row call). Since M14 (ADR-052) also `score` (the engine's combined score), `current_decision` (the analyst's override if any, else the engine's), `due_at`, `customer_token` and `payment_at`; `current_decision=approve` lists the cases approved after review |
 | `GET /v1/investigations/{id}` | same | Case with evidence, AI summary, actions history, current decision. Another tenant's case = 404. Since M11 a payment with a `device_id` adds a `device_link` evidence item, ID `<risk_decision_id>:DEVICE`: `device_id`, `customers_30d` (payer included), `payments_30d`, `failed_24h` and up to 10 `other_customers`, all from the same API client and counted over the device's **earlier** payments (the case payment excluded; at most the newest 500) |
 | `GET /v1/investigations/{id}/related` | same | Related-entities graph (M11, ADR-047): the case's customer, their devices, and every customer seen on those devices, in the same API client over the 30 days up to the payment (two hops). `{case_id, transaction_id, customer_token, device_id, window: {days, until}, nodes: [{id: "customer:…"\|"device:…", type}], edges: [{source, target, payments, failed, last_seen}], truncated}`; edge counts include the case payment; at most 10 devices and 25 other customers per device (the payer's own edges are always kept), `truncated: true` when cut. A customer with no device in the window = the customer alone, no edges (a device-less payment from a customer who used devices earlier still shows those devices). Another tenant's case = 404 |
-| `POST /v1/investigations/{id}/actions` `{action, note?, assignee?}` | same | `assign` / `note` / `escalate` / `approve` / `decline`; invalid in the current state = 409 `case-transition-invalid`; approve/decline add an override decision and a `transaction.decision_overridden` event |
-| `GET /v1/overview?hours=24` (1–168) | same | Dashboard overview (M9): engine decision mix and hourly series, top reason codes, case backlog by status, analyst actions in the window. Admin: all tenants plus `llm` `{spend_usd, budget_usd}` |
+| `POST /v1/investigations/{id}/actions` `{action, note?, assignee?}` | same | `assign` / `note` / `escalate` / `approve` / `decline`; invalid in the current state = 409 `case-transition-invalid`; approve/decline add an override decision and a `transaction.decision_overridden` event. Since M14 (ADR-052): `assignee` other than the caller must be an analyst of the case's tenant (422 `unknown-assignee`); on an escalated case only an admin may `assign`, and only the assignee or an admin may approve or decline (403 `case-action-forbidden`) |
+| `GET /v1/overview?hours=24` (1–168) | same | Dashboard overview (M9): engine decision mix and hourly series, top reason codes, case backlog by status, analyst actions in the window. Admin: all tenants plus `llm` `{spend_usd, budget_usd}`. Since M14: `previous` `{since, until, decisions}`, the engine decisions of the equally long window before |
+| `GET /v1/analysts` | same | M14 (ADR-052): `{items: [{user_id, role, email, last_seen_at}]}`, the analysts of the caller's tenant who have signed in (admin: every user); the assignee picker |
+| `GET /v1/models?client_id=&runs=5` | same | M14 (ADR-052), the console's Models page: `{models: [{model_version, algo, role (active, shadow, inactive), trained_at, activated_at, training_metrics}], metrics_clients: [{client_id, name, last_computed_at}], client_id, runs}`. `training_metrics` are the artifact's held-out numbers from training. `runs` has the shape of `GET /v1/admin/model-metrics` items for `client_id` (default: the caller's client with the newest run). A client outside the caller's tenant is 404 |
 | `GET /v1/risk/config` | same | The rules, thresholds and model the engine serves now (read-only); 503 if no model is active |
 
 ### Webhooks (M5): `X-API-Key`
@@ -116,10 +119,6 @@ Body `{transaction_id, kind, occurred_at, reference}`, unknown fields rejected. 
 | Method & path | Auth | Purpose | Milestone |
 |---|---|---|---|
 | Related entities by IP, email hash or card fingerprint (the identifiers are stored since M11; only devices are linked) | JWT | Further scenarios, each only with a measured need (ADR-047) | later |
-| `GET /v1/investigations`: `score` and current decision in each item; filter on the current decision | JWT | Risk score and band per queue row; "approved after review" tab | M14 |
-| `GET /v1/overview`: previous-window figures | JWT | Change against the previous period on the stat tiles | M14 |
-| `GET /v1/analysts` | JWT | Analysts in the caller's tenant, for an assignee picker; `assignee` is validated against it | M14 |
-| Analyst-readable model metrics (the admin endpoint `GET /v1/admin/model-metrics` exists since M13) | JWT | Models page in the console, if analysts are to see it | M14 |
 | `GET /v1/webhook-endpoints/{id}/deliveries`, `POST …/deliveries/{id}/redeliver` | `X-API-Key` | Delivery log and redelivery of a `dead` delivery | M15 |
 
 Paths and field names in this table are proposals; each is fixed in its milestone's design. See [ROADMAP.md](ROADMAP.md).

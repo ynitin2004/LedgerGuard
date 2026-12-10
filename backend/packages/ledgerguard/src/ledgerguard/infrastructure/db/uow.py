@@ -8,6 +8,7 @@ from typing import Self
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ledgerguard.infrastructure.db.repositories import (
+    SqlAnalystRepository,
     SqlApiClientRepository,
     SqlAuditRepository,
     SqlCaseActionRepository,
@@ -53,6 +54,7 @@ class SqlAlchemyUnitOfWork:
         self.documents = SqlDocumentRepository(self._session)
         self.chunks = SqlChunkRepository(self._session)
         self.overview = SqlOverviewRepository(self._session)
+        self.analysts = SqlAnalystRepository(self._session)
 
     async def commit(self) -> None:
         await self._session.commit()

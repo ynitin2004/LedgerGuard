@@ -32,3 +32,6 @@ Thumbs.db
 
 # Ground-truth labels of a local shadow run: transaction IDs exist only in that database (M12)
 backend/evals/results/*-labels.jsonl
+
+# Third-party reference screenshots for the console design (DESIGN.md); local only, not ours to publish
+docs/design-refs/

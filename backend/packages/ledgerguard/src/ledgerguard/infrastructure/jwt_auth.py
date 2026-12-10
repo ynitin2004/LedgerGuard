@@ -83,4 +83,10 @@ class JwtVerifier:
             raise AuthenticationError("invalid tenant_id in app_metadata") from exc
         if role == "analyst" and tenant_id is None:
             raise AuthenticationError("analyst token has no tenant_id")
-        return Principal(user_id=str(claims["sub"]), role=role, tenant_id=tenant_id)
+        email = claims.get("email")
+        return Principal(
+            user_id=str(claims["sub"]),
+            role=role,
+            tenant_id=tenant_id,
+            email=email if isinstance(email, str) and email else None,
+        )

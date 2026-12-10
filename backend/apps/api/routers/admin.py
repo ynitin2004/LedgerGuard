@@ -4,7 +4,7 @@ Every change is audited."""
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -21,10 +21,9 @@ from ledgerguard.application.analyst import (
     set_client_status,
 )
 from ledgerguard.application.api_clients import register_api_client
-from ledgerguard.application.model_metrics import metrics_history
+from ledgerguard.application.model_metrics import metrics_history, runs_view
 from ledgerguard.application.ports import (
     ApiClient,
-    MetricSnapshot,
     ModelNotServableError,
     Principal,
 )
@@ -113,42 +112,7 @@ async def get_model_metrics(
     """Weekly metrics of the active and shadow models from the newest ``runs`` runs of
     ``scripts/model_metrics.py`` for one client, newest run first (M13, ADR-051)."""
     rows = await metrics_history(request.app.state.uow_factory, client_id, runs=runs)
-    items: list[dict[str, Any]] = []
-    for s in rows:
-        if not items or items[-1]["run_id"] != str(s.run_id):
-            items.append(
-                {
-                    "run_id": str(s.run_id),
-                    "cutoff": s.cutoff.isoformat(),
-                    "computed_at": None if s.computed_at is None else s.computed_at.isoformat(),
-                    "maturity_days": s.maturity_days,
-                    "rules_version": s.rules_version,
-                    "thresholds_version": s.thresholds_version,
-                    "models": [],
-                }
-            )
-        models: list[dict[str, Any]] = items[-1]["models"]
-        if not models or models[-1]["model_version"] != s.model_version:
-            models.append({"model_version": s.model_version, "role": s.role, "weeks": []})
-        models[-1]["weeks"].append(_week_view(s))
-    return JSONResponse({"items": items})
-
-
-def _week_view(s: MetricSnapshot) -> dict[str, Any]:
-    w = s.week
-    return {
-        "week_start": w.week_start.isoformat(),
-        "payments": w.payments,
-        "frauds": w.frauds,
-        "flagged": w.flagged,
-        "declined": w.declined,
-        "precision_flag": w.precision_flag,
-        "recall_flag": w.recall_flag,
-        "precision_decline": w.precision_decline,
-        "recall_decline": w.recall_decline,
-        "pr_auc": w.pr_auc,
-        "degraded": w.degraded,
-    }
+    return JSONResponse({"items": runs_view(rows)})
 
 
 @router.post(

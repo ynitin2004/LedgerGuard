@@ -335,6 +335,17 @@ class InvestigationCaseRow(Base):
             "created_at",
             postgresql_where=text("status IN ('open', 'summarizing')"),
         ),
+        CheckConstraint(
+            "resolution IS NULL OR resolution IN ('approve', 'decline')", name="resolution"
+        ),
+        # M14: the queue's "approved/declined after review" tabs; few rows, queue order.
+        Index(
+            "ix_investigation_cases_resolution",
+            "resolution",
+            "priority",
+            "created_at",
+            postgresql_where=text("resolution IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = _uuid_pk()
@@ -358,8 +369,37 @@ class InvestigationCaseRow(Base):
     last_error: Mapped[str | None] = mapped_column(Text)
     lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     assigned_to: Mapped[str | None] = mapped_column(Text)
+    # M14 (ADR-052): set when the case opens (created_at + SLA by priority); nullable
+    # only so the column could be added and backfilled without a table rewrite.
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # M14: the analyst's override when approve/decline closed the case. Overrides are only
+    # made through these actions, so COALESCE(resolution, decision) is the transaction's
+    # current decision without reading risk_decisions per row.
+    resolution: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _created_at()
+
+
+class AnalystRow(Base):
+    """Console users seen with a verified token (M14, ADR-052): the assignee directory.
+
+    Recorded from the token's claims on a user's first request (and when role, tenant or
+    email change), so the API never needs a Supabase admin key. Admins have no tenant.
+    """
+
+    __tablename__ = "analysts"
+    __table_args__ = (
+        CheckConstraint("role IN ('analyst', 'admin')", name="role"),
+        CheckConstraint("role = 'admin' OR tenant_id IS NOT NULL", name="analyst_has_tenant"),
+        Index("ix_analysts_tenant_id", "tenant_id"),
+    )
+
+    user_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    tenant_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True))
+    role: Mapped[str] = mapped_column(Text, nullable=False)
+    email: Mapped[str | None] = mapped_column(Text)
+    first_seen_at: Mapped[datetime] = _created_at()
+    last_seen_at: Mapped[datetime] = _created_at()
 
 
 class LlmUsageRow(Base):

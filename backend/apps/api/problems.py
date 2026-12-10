@@ -19,7 +19,8 @@ from pydantic import BaseModel
 from sqlalchemy import exc as sa_exc
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ledgerguard.application.analyst import CaseNotFoundError
+from ledgerguard.application.analyst import CaseNotFoundError, UnknownAssigneeError
+from ledgerguard.application.model_metrics import MetricsClientNotFoundError
 from ledgerguard.application.outcomes import OutcomeReferenceExistsError
 from ledgerguard.application.ports import RiskEngineUnavailableError
 from ledgerguard.application.transactions import (
@@ -27,7 +28,7 @@ from ledgerguard.application.transactions import (
     TransactionNotFoundError,
 )
 from ledgerguard.application.webhooks import WebhookEndpointNotFoundError
-from ledgerguard.domain.cases import InvalidTransitionError
+from ledgerguard.domain.cases import ActionNotPermittedError, InvalidTransitionError
 from ledgerguard.domain.labels import InvalidOutcomeError
 from ledgerguard.domain.pagination import InvalidCursorError
 from ledgerguard.domain.transactions import InvalidTransactionError
@@ -231,6 +232,18 @@ def install_problem_handlers(app: FastAPI) -> None:
     app.add_exception_handler(
         InvalidTransitionError,
         _simple(409, "case-transition-invalid", "Action not allowed", detail=True),
+    )
+    app.add_exception_handler(
+        ActionNotPermittedError,
+        _simple(403, "case-action-forbidden", "Not allowed for you on this case", detail=True),
+    )
+    app.add_exception_handler(
+        UnknownAssigneeError,
+        _simple(422, "unknown-assignee", "Assignee is not an analyst of this tenant"),
+    )
+    app.add_exception_handler(
+        MetricsClientNotFoundError,
+        _simple(404, "not-found", "No model metrics for this client"),
     )
     app.add_exception_handler(InvalidCursorError, _simple(400, "invalid-cursor", "Invalid cursor"))
     app.add_exception_handler(

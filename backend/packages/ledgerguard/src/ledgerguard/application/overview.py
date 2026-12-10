@@ -25,6 +25,10 @@ class GetOverview:
         since = now - timedelta(hours=hours)
         async with self._uow_factory() as uow:
             stats = await uow.overview.stats(principal.tenant_id, since)
+            # M14: the window before, same length, for the change on the stat tiles. Case
+            # counts are a current state, not windowed, so they have no previous figure.
+            before = since - timedelta(hours=hours)
+            previous = await uow.overview.decision_counts(principal.tenant_id, before, since)
             spend = await uow.llm_usage.total_spend() if principal.role == "admin" else None
         series: dict[str, dict[str, Any]] = {}
         for hour, decision, n in stats.hourly:
@@ -39,6 +43,11 @@ class GetOverview:
             "top_reasons": [{"code": k, "count": n} for k, n in stats.top_reasons],
             "cases_by_status": stats.cases_by_status,
             "analyst_actions": stats.actions,
+            "previous": {
+                "since": before.isoformat(),
+                "until": since.isoformat(),
+                "decisions": {d: previous.get(d, 0) for d in DECISIONS},
+            },
         }
         if spend is not None:
             view["llm"] = {"spend_usd": str(spend), "budget_usd": str(self._llm_budget_usd)}

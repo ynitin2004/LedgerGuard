@@ -14,6 +14,7 @@ from fastapi import Depends, Request, Security
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 
 from apps.api.problems import URN, ProblemError
+from ledgerguard.application.analyst import RecordAnalyst
 from ledgerguard.application.api_clients import CachingAuthenticator
 from ledgerguard.application.outcomes import RecordOutcome
 from ledgerguard.application.ports import ApiClient, Principal, UnitOfWorkFactory
@@ -129,7 +130,7 @@ async def get_principal(
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
-        return await verifier.verify_async(credentials.credentials)
+        principal = await verifier.verify_async(credentials.credentials)
     except AuthenticationError as exc:
         raise ProblemError(
             401,
@@ -138,6 +139,10 @@ async def get_principal(
             detail=str(exc),
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
+    record: RecordAnalyst | None = getattr(request.app.state, "record_analyst", None)
+    if record is not None:
+        await record(principal)  # M14: the assignee directory (ADR-052)
+    return principal
 
 
 def require_roles(*roles: str) -> Callable[..., Awaitable[Principal]]:

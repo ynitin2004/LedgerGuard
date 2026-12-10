@@ -45,13 +45,20 @@ async def list_cases(
     priority: Annotated[int | None, Query(ge=1, le=2)] = None,
     created_from: datetime | None = None,
     created_to: datetime | None = None,
+    current_decision: Annotated[
+        Literal["approve", "review", "decline"] | None,
+        Query(description="latest decision, overrides included (M14)"),
+    ] = None,
     cursor: Annotated[str | None, Query(max_length=512)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
 ) -> JSONResponse:
     """Queue order: priority (1 = declines) then oldest first. Pass ``next_cursor`` back to page."""
     use_case: ListCases = request.app.state.list_cases
     items, next_cursor = await use_case(
-        principal, CaseFilters(status, priority, created_from, created_to), cursor, limit
+        principal,
+        CaseFilters(status, priority, created_from, created_to, current_decision),
+        cursor,
+        limit,
     )
     return JSONResponse({"items": items, "next_cursor": next_cursor})
 
@@ -78,7 +85,9 @@ async def get_related(
     responses={
         **_ERRORS,
         404: {"model": Problem},
+        403: {"model": Problem, "description": "Escalated case: not the assignee or admin"},
         409: {"model": Problem, "description": "Not allowed in this state"},
+        422: {"model": Problem, "description": "Assignee is not an analyst of this tenant"},
     },
 )
 async def act_on_case(

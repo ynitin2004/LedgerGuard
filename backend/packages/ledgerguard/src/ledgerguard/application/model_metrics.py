@@ -10,10 +10,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid4
 
 from ledgerguard.application.datasets import load_dataset
-from ledgerguard.application.ports import MetricSnapshot, UnitOfWorkFactory
+from ledgerguard.application.ports import (
+    MetricSnapshot,
+    ModelSummary,
+    Principal,
+    UnitOfWorkFactory,
+)
 from ledgerguard.risk.dataset import MATURITY, DatasetCut
 from ledgerguard.risk.monitoring import (
     ScoredRow,
@@ -29,6 +35,10 @@ from ledgerguard.risk.tree_model import ScoringModel
 
 class NoActiveModelError(RuntimeError):
     """There is no active model to measure."""
+
+
+class MetricsClientNotFoundError(LookupError):
+    """No metric snapshots for this client are visible to the caller (M14)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,3 +127,82 @@ async def metrics_history(
 ) -> list[MetricSnapshot]:
     async with uow_factory() as uow:
         return await uow.metric_snapshots.latest_runs(client_id, runs=runs)
+
+
+# --- read views (M13 admin endpoint, M14 Models page) ---------------------------------------
+
+
+def week_view(s: MetricSnapshot) -> dict[str, Any]:
+    w = s.week
+    return {
+        "week_start": w.week_start.isoformat(),
+        "payments": w.payments,
+        "frauds": w.frauds,
+        "flagged": w.flagged,
+        "declined": w.declined,
+        "precision_flag": w.precision_flag,
+        "recall_flag": w.recall_flag,
+        "precision_decline": w.precision_decline,
+        "recall_decline": w.recall_decline,
+        "pr_auc": w.pr_auc,
+        "degraded": w.degraded,
+    }
+
+
+def runs_view(rows: list[MetricSnapshot]) -> list[dict[str, Any]]:
+    """Snapshot rows (``latest_runs`` order) grouped by run, then model, then week."""
+    items: list[dict[str, Any]] = []
+    for s in rows:
+        if not items or items[-1]["run_id"] != str(s.run_id):
+            items.append(
+                {
+                    "run_id": str(s.run_id),
+                    "cutoff": s.cutoff.isoformat(),
+                    "computed_at": None if s.computed_at is None else s.computed_at.isoformat(),
+                    "maturity_days": s.maturity_days,
+                    "rules_version": s.rules_version,
+                    "thresholds_version": s.thresholds_version,
+                    "models": [],
+                }
+            )
+        models: list[dict[str, Any]] = items[-1]["models"]
+        if not models or models[-1]["model_version"] != s.model_version:
+            models.append({"model_version": s.model_version, "role": s.role, "weeks": []})
+        models[-1]["weeks"].append(week_view(s))
+    return items
+
+
+def model_view(m: ModelSummary) -> dict[str, Any]:
+    return {
+        "model_version": m.model_version,
+        "algo": m.algo,
+        "role": "active" if m.active else "shadow" if m.shadow else "inactive",
+        "trained_at": m.trained_at.isoformat(),
+        "activated_at": None if m.activated_at is None else m.activated_at.isoformat(),
+        # Held-out numbers from training (the artifact's own metrics), not live performance.
+        "training_metrics": m.metrics,
+    }
+
+
+async def models_page(
+    uow_factory: UnitOfWorkFactory, principal: Principal, *, client_id: UUID | None, runs: int
+) -> dict[str, Any]:
+    """Registered models with their training-time metrics, plus the weekly metric runs of
+    one API client of the caller's tenant (default: the client with the newest run)."""
+    async with uow_factory() as uow:
+        models = await uow.models.list_models()
+        clients = await uow.metric_snapshots.clients_with_runs(principal.tenant_id)
+        visible = {c[0] for c in clients}
+        if client_id is not None and client_id not in visible:
+            raise MetricsClientNotFoundError(str(client_id))
+        chosen = client_id if client_id is not None else (clients[0][0] if clients else None)
+        rows = await uow.metric_snapshots.latest_runs(chosen, runs=runs) if chosen else []
+    return {
+        "models": [model_view(m) for m in models],
+        "metrics_clients": [
+            {"client_id": str(cid), "name": name, "last_computed_at": at.isoformat()}
+            for cid, name, at in clients
+        ],
+        "client_id": None if chosen is None else str(chosen),
+        "runs": runs_view(rows),
+    }

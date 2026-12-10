@@ -14,6 +14,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from ledgerguard.application.ports import (
+    AnalystRecord,
     ApiClient,
     AuditEvent,
     CaseActionRecord,
@@ -25,7 +26,7 @@ from ledgerguard.application.ports import (
     UnitOfWork,
     UnitOfWorkFactory,
 )
-from ledgerguard.domain.cases import next_status, override_decision
+from ledgerguard.domain.cases import check_permitted, next_status, override_decision
 from ledgerguard.domain.labels import LabelSource, OutcomeKind, analyst_label
 from ledgerguard.domain.pagination import InvalidCursorError, decode_cursor, encode_cursor
 from ledgerguard.events.schemas import Envelope, TransactionDecisionOverriddenV1
@@ -33,6 +34,10 @@ from ledgerguard.events.schemas import Envelope, TransactionDecisionOverriddenV1
 
 class CaseNotFoundError(Exception):
     """No case with this id is visible to the caller (missing or another tenant's)."""
+
+
+class UnknownAssigneeError(Exception):
+    """The assignee is not an analyst of the case's tenant (M14, ADR-052)."""
 
 
 def payment_brief(evidence: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -43,14 +48,31 @@ def payment_brief(evidence: list[dict[str, Any]]) -> dict[str, Any] | None:
     return None
 
 
+def engine_score(evidence: list[dict[str, Any]]) -> float | None:
+    """The combined risk score the engine decided with, from the case's scores evidence."""
+    for item in evidence:
+        if item.get("kind") == "scores" and item.get("combined_score") is not None:
+            return float(item["combined_score"])
+    return None
+
+
+def _iso(value: datetime | None) -> str | None:
+    return None if value is None else value.isoformat()
+
+
 def case_view(c: CaseRecord, *, detail: bool = False) -> dict[str, Any]:
     view: dict[str, Any] = {
         "id": str(c.id),
         "transaction_id": str(c.transaction_id),
         "decision": c.decision,
+        "current_decision": c.current_decision or c.decision,
+        "score": engine_score(c.evidence),
         "priority": c.priority,
         "status": c.status,
         "assigned_to": c.assigned_to,
+        "due_at": _iso(c.due_at),
+        "customer_token": c.customer_token,
+        "payment_at": _iso(c.payment_at),
         "summary": c.summary,
         "payment": payment_brief(c.evidence),
         "created_at": c.created_at.isoformat(),
@@ -194,6 +216,13 @@ class ApplyCaseAction:
             if case is None:
                 raise CaseNotFoundError(str(case_id))
             new_status = next_status(case.status, action)  # raises InvalidTransitionError
+            check_permitted(  # raises ActionNotPermittedError (M14, ADR-052)
+                case.status,
+                action,
+                actor_id=principal.user_id,
+                actor_role=principal.role,
+                assigned_to=case.assigned_to,
+            )
             metadata: dict[str, Any] = {"from": case.status, "to": new_status}
             override = override_decision(action)
             if override is not None:
@@ -244,9 +273,13 @@ class ApplyCaseAction:
                     aggregate_type="transaction",
                 )
             assigned = (assignee or principal.user_id) if action == "assign" else None
+            if assigned and assigned != principal.user_id:
+                target = await uow.analysts.get(assigned)
+                if target is None or target.role != "analyst" or target.tenant_id != case.tenant_id:
+                    raise UnknownAssigneeError(assigned)
             if assigned:
                 metadata["assigned_to"] = assigned
-            await uow.cases.set_status(case.id, new_status, assigned)
+            await uow.cases.set_status(case.id, new_status, assigned, override)
             await uow.case_actions.add(
                 CaseActionRecord(
                     case_id=case.id,
@@ -271,6 +304,46 @@ class ApplyCaseAction:
             )
             await uow.commit()
         return await GetCase(self._uow_factory)(principal, case_id)
+
+
+# --- analyst directory (M14, ADR-052) ------------------------------------------------------
+
+
+class RecordAnalyst:
+    """Keeps the caller in the analyst directory. Writes only when this process has not yet
+    seen the user with these exact claims, so a steady session costs no extra writes."""
+
+    def __init__(self, uow_factory: UnitOfWorkFactory, *, max_cached: int = 10_000) -> None:
+        self._uow_factory = uow_factory
+        self._seen: set[Principal] = set()
+        self._max_cached = max_cached
+
+    async def __call__(self, principal: Principal) -> None:
+        if principal in self._seen:
+            return
+        async with self._uow_factory() as uow:
+            await uow.analysts.record(principal)
+            await uow.commit()
+        if len(self._seen) >= self._max_cached:
+            self._seen.clear()
+        self._seen.add(principal)
+
+
+def analyst_view(a: AnalystRecord) -> dict[str, Any]:
+    return {
+        "user_id": a.user_id,
+        "role": a.role,
+        "email": a.email,
+        "last_seen_at": a.last_seen_at.isoformat(),
+    }
+
+
+async def list_analysts(
+    uow_factory: UnitOfWorkFactory, principal: Principal
+) -> list[AnalystRecord]:
+    """Analysts of the caller's tenant; an admin (no tenant) sees every user."""
+    async with uow_factory() as uow:
+        return await uow.analysts.list_for_tenant(principal.tenant_id)
 
 
 # --- admin ---------------------------------------------------------------------------------

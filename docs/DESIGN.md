@@ -1,6 +1,6 @@
 # Console design direction
 
-> **Status: planned (M14).** The console as built in M9 is described in [ARCHITECTURE.md](ARCHITECTURE.md) and
+> **Status: M14 in progress (backend done 2026-12-10, ADR-052; the frontend follows).** The console as built in M9 is described in [ARCHITECTURE.md](ARCHITECTURE.md) and
 > [M9_WALKTHROUGH.md](M9_WALKTHROUGH.md). The working standards for frontend code are in `backend/apps/web/CLAUDE.md`.
 > This file records the direction the user set on 2026-12-07 from four reference designs.
 
@@ -78,5 +78,10 @@ page; sizes outside the type scale (`text-[0.8125rem]`, `text-[1.75rem]`, `round
 apply because no `.dark` class is set; unused `ui/badge.tsx`; screenshots in `e2e/screenshots/` that no spec produces.
 
 ## Libraries
-One chart library and one graph library will be added in M14. Both must be open source and free; the choice is part of
-the M14 design. Until then charts stay hand-built.
+Chosen in the M14 design (2026-12-10): **Recharts** (MIT) for charts, the base of shadcn/ui's chart components, and
+**React Flow** (`@xyflow/react`, MIT) for the connection graph, with a fixed layout computed in our code (case
+customer in the centre, devices around it, linked customers outside), so no layout library is needed.
+
+## Reference images
+The four reference screenshots are kept locally in `docs/design-refs/` (git-ignored: they show other companies'
+products and are not ours to publish). Only their structure is used.

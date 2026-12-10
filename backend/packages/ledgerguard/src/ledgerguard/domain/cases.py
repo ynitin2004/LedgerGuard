@@ -8,6 +8,7 @@ needs_review ┘── approve / decline ──> closed (final; only note afterw
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Literal
 
 CaseAction = Literal["assign", "approve", "decline", "escalate", "note"]
@@ -38,3 +39,32 @@ def next_status(status: str, action: str) -> str:
 def override_decision(action: str) -> str | None:
     """The decision an action records as an override, if any."""
     return {"approve": "approve", "decline": "decline"}.get(action)
+
+
+# --- M14 (ADR-052): due time and separation of duties ---------------------------------------
+
+# Time to a final decision, by priority (1 = engine decline, 2 = review). Stored on the case
+# when it opens, so a later change of these values never moves an existing case's due time.
+SLA: dict[int, timedelta] = {1: timedelta(hours=4), 2: timedelta(hours=24)}
+
+
+def sla_for(priority: int) -> timedelta:
+    return SLA[priority]
+
+
+class ActionNotPermittedError(Exception):
+    """The caller may not take this action on this case (separation of duties)."""
+
+
+def check_permitted(
+    status: str, action: str, *, actor_id: str, actor_role: str, assigned_to: str | None
+) -> None:
+    """Escalated cases: only an admin reassigns them, and only the assignee or an admin
+    closes them. Without the first rule anyone could assign the case to themselves and
+    close it, which would make the second meaningless."""
+    if status != "escalated" or actor_role == "admin":
+        return
+    if action == "assign":
+        raise ActionNotPermittedError("only an admin can reassign an escalated case")
+    if override_decision(action) is not None and assigned_to != actor_id:
+        raise ActionNotPermittedError("only the assignee or an admin can close an escalated case")
