@@ -31,7 +31,9 @@ param(
     [ValidateSet('hot', 'mixed', 'soak')]
     [string]$Scenario = 'hot',
     # Used by bench-check: ./scripts/dev.ps1 bench-check -Runs load/benchmarks/<dir>/r1.txt,r2.txt,r3.txt
-    [string[]]$Runs = @()
+    [string[]]$Runs = @(),
+    # Used by bench-check: baseline runs of the same session (ADR-054); omit for the M15 fixed file
+    [string[]]$Base = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -176,9 +178,14 @@ switch ($Target) {
         Invoke-Step python @('scripts/chaos.py', '--api-key', $ApiKey)
     }
     'bench-check' {
-        # M15: >= 3 k6 runs against load/benchmarks/baseline.json. Exit 0 = PASS, 1 = regression.
+        # ADR-054: -Base and -Runs are >= 3 k6 runs each from the SAME session, interleaved.
+        # Without -Base: the M15 fixed file (a record only). Exit 0 = PASS, 1 = regression.
         if ($Runs.Count -lt 3) { throw 'Pass -Runs <three or more k6 summaries>' }
-        Invoke-Step python (@('scripts/bench_regression.py', 'check') + $Runs)
+        if ($Base.Count -gt 0) {
+            Invoke-Step python (@('scripts/bench_regression.py', 'compare', '--baseline') + $Base + @('--candidate') + $Runs)
+        } else {
+            Invoke-Step python (@('scripts/bench_regression.py', 'check') + $Runs)
+        }
     }
     'test' { Invoke-Step uv @('run', '--directory', 'backend', 'python', '-m', 'pytest') }
     'test-linux' {

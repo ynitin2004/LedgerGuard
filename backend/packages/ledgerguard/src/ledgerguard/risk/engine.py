@@ -6,9 +6,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from ledgerguard.domain.transactions import Decision
-from ledgerguard.risk.model import LogisticModel
 from ledgerguard.risk.policy import Policy
 from ledgerguard.risk.rules import RuleHit, RuleSet
+from ledgerguard.risk.tree_model import ScoringModel
 
 
 def composite_version(rules_version: str, model_version: str, thresholds_version: str) -> str:
@@ -38,7 +38,7 @@ class RiskOutcome:
 @dataclass(frozen=True, slots=True)
 class RiskEngine:
     rules: RuleSet
-    model: LogisticModel
+    model: ScoringModel  # logistic, or a tree ensemble since ADR-054
     policy: Policy
 
     @property

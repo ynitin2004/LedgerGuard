@@ -67,3 +67,55 @@ def test_the_rule(capsys: pytest.CaptureFixture[str]) -> None:
     assert "dropped iterations" in out
     assert "above the 100 ms target" in out
     assert check("iso1.txt", "iso2.txt") == 2  # fewer than 3 runs
+
+
+def _summary(path: Path, p99: float, failed: int = 0, dropped: int = 0) -> Path:
+    path.write_text(
+        json.dumps(
+            {
+                "metrics": {
+                    "http_reqs": {"count": 12000},
+                    "http_req_failed": {"passes": failed},
+                    "dropped_iterations": {"count": dropped},
+                    "http_req_duration": {
+                        "med": 12.0,
+                        "p(93)": 20.0,
+                        "p(97)": 30.0,
+                        "p(99)": p99,
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_same_session_rule(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """M16 (ADR-054): the candidate is judged against baseline runs of the same session."""
+
+    def runs(prefix: str, *p99s: float, failed: int = 0, dropped: int = 0) -> list[str]:
+        return [
+            str(_summary(tmp_path / f"{prefix}{i}.json", p, failed if i == 0 else 0, dropped))
+            for i, p in enumerate(p99s)
+        ]
+
+    def compare(base: list[str], cand: list[str]) -> int:
+        code: int = br.main(["compare", "--baseline", *base, "--candidate", *cand])
+        return code
+
+    slow_session = runs("b", 70.0, 80.0, 75.0)  # a session where everything is slower
+    # The same code in the same session passes, although 76 ms would fail the fixed file.
+    assert compare(slow_session, runs("same", 72.0, 76.0, 81.0)) == 0
+    # 25 % above this session's median (75 ms -> limit 93.75 ms) is a regression.
+    assert compare(slow_session, runs("slow", 95.0, 94.0, 99.0)) == 1
+    assert "more than 25% above the baseline" in capsys.readouterr().out
+    # The 100 ms target still applies, whatever the baseline was.
+    assert compare(runs("hb", 95.0, 96.0, 97.0), runs("hc", 101.0, 102.0, 99.0)) == 1
+    # One failed request or dropped iteration in the candidate fails it.
+    assert compare(slow_session, runs("f", 70.0, 70.0, 70.0, failed=1)) == 1
+    assert compare(slow_session, runs("d", 70.0, 70.0, 70.0, dropped=3)) == 1
+    # A broken baseline run means the session proves nothing: bad input, not a regression.
+    assert compare(runs("bb", 70.0, 70.0, 70.0, failed=2), runs("ok", 70.0, 70.0, 70.0)) == 2
+    assert "INVALID SESSION" in capsys.readouterr().err
+    assert compare(slow_session[:2], runs("two", 70.0, 70.0, 70.0)) == 2

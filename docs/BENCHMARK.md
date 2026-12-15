@@ -5,7 +5,7 @@ This file only ever contains numbers produced by scripts in `load/`, with the en
 ## Targets (from the plan)
 | Scenario | Target | Milestone | Status |
 |---|---|---|---|
-| `POST /v1/transactions` hot path, local | 200 RPS, p99 < 100 ms, error rate < 0.1 % | M2 (first run), M6 (suite) | **Met (M2, M3, M5, M6), 3 of 3 runs each; M12 re-measure 5 of 5 (4 of 5 with device IDs); not met with the investigators on the same host (ADR-050); M15: 3 of 3 isolated, with the investigators 3 of 3 only when they are CPU-capped on a realistic load (ADR-053)** |
+| `POST /v1/transactions` hot path, local | 200 RPS, p99 < 100 ms, error rate < 0.1 % | M2 (first run), M6 (suite) | **M16 breaking point (realistic profile, isolated): holds at 200 RPS, breaks at 300 RPS (p99 676 ms); with the investigator on the same host 2 of 3 uncapped, 1 of 3 with a case-opening cap (not kept). Met (M2, M3, M5, M6), 3 of 3 runs each; M12 re-measure 5 of 5 (4 of 5 with device IDs); not met with the investigators on the same host (ADR-050); M15: 3 of 3 isolated, with the investigators 3 of 3 only when they are CPU-capped on a realistic load (ADR-053)** |
 | Failure matrix under load: no loss, no double processing, bounded latency | reconciled counts | M6 | **Met (M6 chaos drill; M15 drill with the shadow-scorer killed too)** |
 | Event pipeline: no loss, no double processing under publisher/consumer kills | reconciled counts | M3 | **Met (M3)** |
 | Retrieval baseline (tsvector) recall@6 | measured, no target | M7 | **Measured (M7): 0.800 (`or`), hit@6 0.933; pgvector not justified (ADR-040)** |
@@ -15,6 +15,76 @@ This file only ever contains numbers produced by scripts in `load/`, with the en
 Every hot-path run reports **p50, p93, p97 and p99** (plus p90/p95/max), on every milestone that touches the request path.
 
 ## Results
+
+### 2026-12-14: M16 breaking point, realistic profile (ADR-054 §5)
+**Code:** commit `284ee1a` plus the uncommitted M16 changes (API image built from the working tree at 06:46 UTC); `bench-up` (4 uvicorn workers), sized Postgres (ADR-050). k6 `grafana/k6:1.7.0`, constant arrival rate, 60 s per step. Evidence: `load/benchmarks/2026-12-14-m16/` (`steps.sh`, `run.sh`, one `.txt` per run with the k6 output, decision mix, Postgres counters and per-stage p50/p99).
+**Condition:** isolated (investigator and webhook-sender stopped; outbox-publisher, feature-updater, shadow-scorer running). A new client seeded with **40,000 customers** (1,891,409 payments over 30 days, 88 s), used for the warm-up and every step (ADR-054 §5 as amended before the run, when the host had 13 GB of free disk; 9.3 GB were left after this pool was seeded).
+**Rule (fixed before the run):** a step breaks at p99 ≥ 100 ms, failed requests ≥ 0.1 %, or any dropped iteration.
+
+| Run | Rate | Requests | Errors | Dropped | **p50** | **p93** | **p97** | **p99** | max | Flagged | Worst stage p99 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| warm-up | 200 | 11,988 | 0 | 13 | **15.0** | **34.3** | **84.2** | **349.9** | 867 | 12.9 % | persist 11.9 |
+| step200 | 200 | 12,002 | 0 | 0 | **14.4** | **26.6** | **37.5** | **77.1** | 375 | 12.7 % | persist 11.6 |
+| step300 | 300 | 17,927 | 0 | **75** | **19.7** | **278.3** | **455.9** | **676.2** | 2,476 | 13.2 % | **idempotency 613.5**, persist 179.7 |
+
+**Holds to 200 RPS, breaks at 300 RPS, on this laptop.** One run per step, as the protocol says, so the edge is somewhere between 200 and 300 and could move run to run. At 300 RPS the median barely moved (14.4 → 19.7 ms) while the tail went to 676 ms. The slow stages are the ones that wait on Postgres (idempotency insert, persist, commit), so the database on this machine is the limit, not the Python workers. The flag rate stayed at 13 % across the session: the 40,000-customer pool did not fill the velocity windows. The warm-up (first run on a cold cache: 306,931 reads outside shared buffers against 43,082 in step200) missed the target on its own, as M15's warm-ups did. M10 repeats this on the EC2 host.
+
+### 2026-12-14: M16 promotion gate 2, `lgbm-v3` against `lr-v2` on the hot path (ADR-054 §1)
+**Code and pool:** working tree with per-model thresholds and tree activation (API image rebuilt 08:44 UTC); the breaking point's 40,000-customer client. Isolated (investigator and webhook-sender stopped), realistic profile, 200 RPS for 60 s. Evidence: `gate2.sh`, `gate2_*.txt` in `load/benchmarks/2026-12-14-m16/`; each file ends with the rules/model/thresholds triple of every decision made during the run.
+**Rule (fixed before the run):** `v3` passes with p99 < 100 ms, no failed request and no dropped iteration in 3 of 3 runs, and `bench_regression.py compare` passing against the `v2` runs of the same session.
+**Deviation:** the session stopped during the last run (09:26 UTC) and Docker Desktop then hung. That run (`gate2_v3_3`) was repeated alone at 11:06 UTC, after a Docker restart, without a warm-up. The outcome was already decided by the two earlier `v3` runs.
+
+| Run | Served by | Requests | Errors | Dropped | **p50** | **p93** | **p97** | **p99** | Flagged | Model stage p50 / p99 | Worst stage p99 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| warm-up | v2, thr 1.1 | 12,002 | 0 | 0 | **13.2** | **23.9** | **38.8** | **153.7** | 9.7 % | 0.1 / 0.2 | persist 11.6 |
+| v2 run 1 | v2, thr 1.1 | 11,975 | 0 | **26** | **13.8** | **54.0** | **284.7** | **572.4** | 9.3 % | 0.1 / 0.4 | idempotency 224.4 |
+| v3 run 1 | v3, thr 1.2 | 12,001 | 0 | 0 | **14.0** | **29.6** | **55.3** | **100.6** | 10.3 % | 0.7 / 1.1 | persist 19.5 |
+| v2 run 2 | v2, thr 1.1 | 12,001 | 0 | 0 | **13.1** | **24.4** | **38.6** | **85.4** | 11.2 % | 0.2 / 0.2 | persist 13.7 |
+| v3 run 2 | v3, thr 1.2 | 12,002 | 0 | 0 | **15.7** | **70.5** | **200.2** | **437.9** | 10.6 % | 0.7 / 1.9 | persist 48.9 |
+| v2 run 3 | v2, thr 1.1 | 12,002 | 0 | 0 | **12.5** | **23.0** | **33.3** | **66.0** | 9.9 % | 0.1 / 0.2 | persist 13.7 |
+| v3 run 3 (repeated) | v3, thr 1.2 | 11,960 | 0 | **42** | **18.1** | **70.0** | **274.3** | **583.2** | 8.8 % | 0.5 / 1.2 | persist 58.7 |
+| **median v2 / v3** | | | | | **13.1 / 15.7** | **24.4 / 70.0** | **38.6 / 200.2** | **85.4 / 437.9** | | | |
+
+**Gate 2 failed, so `lgbm-v3` stays the shadow.** `v3` missed the p99 target in all three runs, and its median p99 is five times `v2`'s. Scoring the trees costs about 0.5–0.7 ms per decision at the median (1–2 ms at p99) against 0.1–0.2 ms for logistic regression. The measured stages of `v3` runs stay under 60 ms at p99, so most of the extra tail is spent outside them, probably as queueing in the four API workers. These runs do not show where. `v2` also missed once (run 1), so this host's database adds its own noise; still, `v3` was slower at p93 and above in two of the three interleaved pairs (pair 1 is the exception, where `v2` had its worst run), and its medians are higher at every percentile. `bench_regression.py compare` with the `v2` runs as the baseline also fails: candidate median p99 437.9 ms against a baseline median of 85.4 ms, and 42 dropped iterations in run 3. Making the tree scorer cheaper (for example, compiled or vectorised scoring), or giving the API more CPU, would come before another attempt.
+
+### 2026-12-14: M16 cap on case opening, investigator on the same host (ADR-054 §5)
+**Code and pool:** as the breaking point above (same image, same 40,000-customer client). Started at 08:03 UTC, one hour after the last step, so the one-hour velocity windows were empty. Evidence: `cap.sh`, `cap_warm.txt`, `uncapped1-3.txt`, `capped1-3.txt` in `load/benchmarks/2026-12-14-m16/`.
+**Condition:** investigator running on the same host with the **mock** LLM and no CPU cap; webhook-sender stopped. Before each run the investigator is restarted in that run's mode and its backlog drained to 0. Order: one uncapped warm-up, then uncapped and capped interleaved three times, 200 RPS for 60 s each. Cap = `LG_INVESTIGATOR_MAX_CASES_PER_S=20`.
+**Rule (fixed before the run):** a run meets the target at p99 < 100 ms, errors < 0.1 % and no dropped iteration; the cap is kept only if 3 of 3 capped runs meet it.
+
+| Run | Cap | Requests | Errors | Dropped | **p50** | **p93** | **p97** | **p99** | max | Flagged | Worst stage p99 | Backlog after |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| warm-up | none | 12,002 | 0 | 0 | **14.0** | **25.0** | **43.5** | **133.5** | 562 | 11.5 % | persist 11.3 | 0 |
+| uncapped1 | none | 12,001 | 0 | 0 | **13.9** | **23.5** | **32.7** | **62.7** | 215 | 11.6 % | persist 12.8 | 0 |
+| capped1 | 20/s | 12,002 | 0 | 0 | **13.0** | **22.6** | **34.5** | **91.3** | 386 | 12.5 % | persist 11.8 | 4,901 |
+| uncapped2 | none | 12,002 | 0 | 0 | **12.8** | **18.9** | **23.1** | **39.9** | 176 | 12.2 % | persist 10.9 | 0 |
+| capped2 | 20/s | 11,991 | 0 | **11** | **13.2** | **31.3** | **74.1** | **378.7** | 895 | 12.3 % | **idempotency 150.6**, persist 88.6 | 4,640 |
+| uncapped3 | none | 12,001 | 0 | 0 | **14.6** | **36.5** | **76.8** | **189.3** | 385 | 12.5 % | persist 32.9 | 0 |
+| capped3 | 20/s | 12,002 | 0 | 0 | **14.6** | **30.9** | **50.9** | **104.3** | 393 | 12.4 % | persist 16.6 | 4,451 |
+
+**The cap is not kept.** Capped runs met the target in **1 of 3** (91.3, 378.7, 104.3 ms), uncapped runs in **2 of 3** (62.7, 39.9, 189.3 ms). The cap did not protect the tail, and it left 4,451–4,901 events waiting after each run (case opening falls minutes behind). Two things this set shows that M15 could not:
+- **On the realistic profile the uncapped investigator keeps up.** At a 12 % flag rate its backlog was 0 at the end of every uncapped run, so it is not starved for CPU the way it was at M15's 70–88 % flag rate.
+- **The misses come in both arms and sit in the Postgres stages** (idempotency, persist), the same stages that broke at 300 RPS. They look like this host's database tail rather than the investigator.
+
+The investigator ran on the mock LLM; a real LLM adds network waits, not CPU, so this is the CPU side only. `LG_INVESTIGATOR_MAX_CASES_PER_S` stays in the code with default 0 (off); the CPU cap (ADR-053) or separate resources stay the answer, and M10 measures this on a host with its own database disk.
+
+### 2026-12-14: M16 retrieval on real text (Regulation E and Z, golden v3; ADR-054 §4)
+**What:** the shipped retrieval configuration (`recursive/hybrid_rerank`: bge-small embeddings, MiniLM reranker over 15 candidates, kind routing on), unchanged and evaluated **once**, on a corpus it was never tuned for. Plain lexical search over the same chunks is reported beside it. Script `scripts/eval_real_corpus.py`; result `backend/evals/results/m16-real-corpus.json`, intervals `m16-real-corpus-intervals.json` (10,000 resamples over questions, seed 44).
+**Corpus:** Regulation E (12 CFR 1005) and Regulation Z (12 CFR 1026) from the eCFR as of 2026-12-10 (`scripts/fetch_regulations.py`), sections only: 85 documents, 163,633 words (the longest 11,514 words), 2,830 recursive chunks. US federal text, public domain. It lives in its own database (`ledgerguard_regs`); the synthetic corpus and its CI gate are untouched.
+**Questions:** golden v3, 60 questions (30 per regulation, 6 needing two sections), written by a separate agent that read only the two regulation files: no code, configuration or result. 39 of the 60 share less than half their terms with the section that answers them.
+**Host:** this laptop, in-process, 3 latency samples per question (180 per configuration), while no load test ran.
+
+| Configuration | recall@6 (95 % interval) | hit@6 | MRR | Misses (vocabulary mismatch) | **p50** | **p93** | **p97** | **p99** ms |
+|---|---|---|---|---|---|---|---|---|
+| `recursive/hybrid_rerank` (shipped) | **0.675** (0.558–0.783) | 0.700 (0.583–0.817) | 0.523 (0.417–0.630) | 21 (18) | **243.0** | **305.8** | **378.9** | **420.4** |
+| `recursive/lexical` (baseline) | 0.375 (0.258–0.492) | 0.400 (0.283–0.533) | 0.249 (0.162–0.344) | 39 (27) | **42.1** | **73.9** | **77.4** | **84.3** |
+
+**Reading it.**
+- **On real text the shipped retrieval finds the right section in the top 6 for 70 % of questions, against 96.7 % on the synthetic golden v2** (recall@6 0.675 against 0.942). The two numbers come from different corpora and question sets, so the gap is a direction, not a measured difference. What it shows: the 0.94 was earned on documents averaging about 65 words that the project wrote itself; regulation sections run to thousands of words in legal language.
+- **The learned parts earn their cost here more clearly than on the synthetic corpus.** Hybrid with rerank nearly doubles lexical search (0.675 against 0.375; the intervals do not overlap). On the synthetic corpus Postgres full-text search alone already reached 0.80 (M7).
+- **18 of the 21 misses are vocabulary mismatches**: the question shares less than half its terms with the answering section (e.g. "sweep the savings" for a set-off rule). Routing had nothing to do (one document kind), as ADR-054 expected.
+- Latency is in-process on a laptop with 2,830 chunks loaded (6 times the synthetic corpus's chunk count); the M8.1 service figure (p99 195 ms) was measured differently and is not comparable.
+- Nothing was tuned after this run. Improving it (larger embedding model, section-aware chunking, query rewriting) would be new work under a new protocol.
 
 ### 2026-12-10: M15 reliability runs (regression check, realistic load, capped investigators, chaos with F14)
 **Code:** commit `4360661` (API image built from it; the uncommitted compose change only adds `LOAD_CUSTOMERS` and the optional `LG_INVESTIGATOR_CPUS`), `bench-up` (4 uvicorn workers), sized Postgres (ADR-050). k6 `grafana/k6:1.7.0`, 200 iterations/s for 60 s, one warm-up run before each set (all five in table 5 below; one of them failed badly). Helper and every k6 summary (Postgres counter deltas, per-stage p50/p99, and since M15 the run's decision mix and the cases opened): `load/benchmarks/2026-12-10-m15/`. Default trace sampling 10 %.

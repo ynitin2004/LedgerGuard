@@ -1,0 +1,96 @@
+{
+  "candidate": "v3",
+  "constraints": {
+    "legit_flagged_share_max": 0.02,
+    "precision_at_decline_min_on_judge": 0.89389,
+    "precision_at_decline_min_on_tune": 0.86241
+  },
+  "decision": {
+    "decline_threshold": 0.375,
+    "gate_1_passed": true,
+    "review_threshold": 0.05,
+    "thresholds": "searched"
+  },
+  "on_judge": {
+    "candidate_current_thresholds": {
+      "fraud": 478,
+      "fraud_amount_flagged": 5255085.0,
+      "fraud_amount_flagged_share": 0.8803,
+      "fraud_declined": 387,
+      "fraud_flagged": 417,
+      "legit_declined": 37,
+      "legit_declined_share": 0.00128,
+      "legit_flagged_share": 0.01758,
+      "precision_at_decline": 0.91274,
+      "within_constraints": true
+    },
+    "candidate_searched_thresholds": {
+      "fraud": 478,
+      "fraud_amount_flagged": 5334773.0,
+      "fraud_amount_flagged_share": 0.8936,
+      "fraud_declined": 404,
+      "fraud_flagged": 424,
+      "legit_declined": 47,
+      "legit_declined_share": 0.00163,
+      "legit_flagged_share": 0.01792,
+      "precision_at_decline": 0.89579,
+      "within_constraints": true
+    },
+    "serving": {
+      "fraud": 478,
+      "fraud_amount_flagged": 4966116.0,
+      "fraud_amount_flagged_share": 0.8319,
+      "fraud_declined": 278,
+      "fraud_flagged": 372,
+      "legit_declined": 33,
+      "legit_declined_share": 0.00114,
+      "legit_flagged_share": 0.01803,
+      "precision_at_decline": 0.89389,
+      "within_constraints": true
+    }
+  },
+  "on_tune": {
+    "candidate_current_thresholds": {
+      "fraud": 1006,
+      "fraud_amount_flagged": 14447541.0,
+      "fraud_amount_flagged_share": 0.9259,
+      "fraud_declined": 857,
+      "fraud_flagged": 917,
+      "legit_declined": 109,
+      "legit_declined_share": 0.0019,
+      "legit_flagged_share": 0.0189,
+      "precision_at_decline": 0.88716,
+      "within_constraints": true
+    },
+    "serving": {
+      "fraud": 1006,
+      "fraud_amount_flagged": 14193817.0,
+      "fraud_amount_flagged_share": 0.9096,
+      "fraud_declined": 608,
+      "fraud_flagged": 827,
+      "legit_declined": 97,
+      "legit_declined_share": 0.00169,
+      "legit_flagged_share": 0.0196,
+      "precision_at_decline": 0.86241,
+      "within_constraints": true
+    }
+  },
+  "protocol": "ADR-054 section 1, gate 1 second protocol: precision at decline (fixed 2026-12-14, after gate 1 failed)",
+  "rules": "1.1",
+  "searched": {
+    "decline_threshold": 0.375,
+    "on_tune": {
+      "fraud": 1006,
+      "fraud_amount_flagged_share": 0.9311,
+      "fraud_declined": 892,
+      "fraud_flagged": 928,
+      "legit_declined_share": 0.00231,
+      "legit_flagged_share": 0.0192
+    },
+    "review_threshold": 0.05
+  },
+  "serving": {
+    "model": "v2",
+    "thresholds": "1.1"
+  }
+}

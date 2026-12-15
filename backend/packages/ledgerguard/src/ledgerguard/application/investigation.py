@@ -47,6 +47,14 @@ log = get_logger(__name__)
 INVESTIGATED_DECISIONS = {"review": 2, "decline": 1}  # decision -> priority (1 = most urgent)
 
 
+def pace_delay(cases: int, max_per_s: float, elapsed_s: float) -> float:
+    """Seconds to wait after a batch that opened ``cases`` in ``elapsed_s`` so that case
+    opening stays at or under ``max_per_s`` (M16, ADR-054). 0 or less = no cap."""
+    if max_per_s <= 0:
+        return 0.0
+    return max(0.0, cases / max_per_s - elapsed_s)
+
+
 class CaseOpener:
     """Consumer handler: one case per review/decline transaction (idempotent).
 

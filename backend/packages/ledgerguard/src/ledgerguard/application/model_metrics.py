@@ -58,14 +58,22 @@ class MetricsRun:
     thresholds_version: str
 
 
+def score_rows(
+    cut: DatasetCut, rules: RuleSet, model: ScoringModel, policy: Policy
+) -> list[ScoredRow]:
+    """Each row of the cut decided again by ``model`` with the released rules and policy."""
+    rows = []
+    for r in cut.rows:
+        decision, model_score = decide(rules, model, policy, r.features)
+        rows.append(ScoredRow(r.created_at, r.is_fraud, decision, model_score, r.trusted_fraud))
+    return rows
+
+
 def score_weeks(
     cut: DatasetCut, rules: RuleSet, model: ScoringModel, policy: Policy
 ) -> tuple[list[WeekMetrics], WeekMetrics | None]:
     """Weekly metrics and the same over the whole cut (not stored: a summary)."""
-    rows = []
-    for r in cut.rows:
-        decision, model_score = decide(rules, model, policy, r.features)
-        rows.append(ScoredRow(r.created_at, r.is_fraud, decision, model_score))
+    rows = score_rows(cut, rules, model, policy)
     weeks = weekly_metrics(rows)
     return weeks, (period_metrics(weeks[0].week_start, rows) if weeks else None)
 

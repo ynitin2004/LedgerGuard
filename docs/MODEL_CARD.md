@@ -2,6 +2,42 @@
 
 > **`v2` (M11, ADR-047) is the active model**; `v1` stays registered so earlier decisions replay with their own versions. The `v2` section comes first; everything from **Intended use** on describes `v1` and still applies to `v2` unless the `v2` section says otherwise.
 
+## Real data: the IEEE-CIS fraud dataset (M16, ADR-054 §2)
+> **Status: measured 2026-12-14, two runs, offline only.** Every number is in `backend/evals/results/m16-real-data.json` and `m16-real-data-run2.json`, written by `scripts/evaluate_real_data.py`. The protocol (mapping, split, models, hyperparameters) was fixed in ADR-054 before the first run; nothing was tuned afterwards. The second run changes the customer key only and is labelled as chosen after the first result. The dataset is not in the repository: its rules allow non-commercial use and forbid redistribution. Nothing trained on it is registered or served.
+
+**These are the only numbers in this card measured on real payments, and they are the ones to quote.** Every other section is synthetic data.
+
+**Data.** `train_transaction.csv` and `train_identity.csv` of the Kaggle competition `ieee-fraud-detection`: 590,540 real card-not-present payments over 182 days, **3.50% fraud** (20,663). Split by time: the first 80% of the span trains (485,903 rows), the rest tests (104,637 rows, 3,562 fraud, 3.40%). A model that knows nothing scores a PR-AUC of about 0.034 on this test set.
+
+| Run | Model | PR-AUC (95% bootstrap) | ROC-AUC | Recall at 2% of legitimate flagged |
+|---|---|---|---|---|
+| A. The platform's 13 features | Logistic regression | 0.0847 (0.0805–0.0891) | 0.7239 | 3.2% |
+| A. The platform's 13 features | LightGBM | **0.0995 (0.0943–0.1047)** | 0.7605 | 6.6% |
+| B. Reference: the dataset's 431 columns | LightGBM | **0.5507 (0.5339–0.5677)** | 0.9088 | 54.2% |
+| C. Synthetic-trained, unchanged | `lr-v2` | 0.0767 (0.0731–0.0807) | 0.6942 | see note |
+| C. Synthetic-trained, unchanged | `lgbm-v3` | 0.0660 (0.0629–0.0696) | 0.6898 | 4.7% |
+
+**Reading these numbers.**
+- **The platform's features carry little of the signal in real data.** On them the better model reaches a PR-AUC of 0.10, about three times chance, where the same data's own columns give 0.55. The same features score 0.97 on the project's synthetic fraud.
+- **LightGBM's gain over logistic regression is +0.0148 (0.0121–0.0174).** It is real but far below ADR-005's 0.05 margin. On synthetic data the gain was +0.13.
+- **The synthetic-trained models do not transfer.** Unchanged, both are about twice chance and behind models trained on the real rows. `lr-v2` gives so many payments a score of 1.0 that no threshold flags only 2% of legitimate payments, so its recall at that capacity is not defined (the file records 0).
+- **Two causes that the first run cannot separate (the second run, below, rules out the customer key):**
+  - *The stand-ins are coarse.* The dataset has no customer, merchant or device identifier. "Customer" is a card at a billing region (43,018 of them; the average test payment has 122 earlier payments by the same "customer" in 30 days, so it is mostly a group of cards, not a person). "Merchant" is `ProductCD`, 5 values. "Device" is a browser and operating-system fingerprint (9,775 values) on the 24% of payments with identity data. Two of the 13 features are always 0, because the dataset has no failed payments.
+  - *The features are narrow.* They describe amount, velocity and novelty for one customer. Most of the reference model's signal comes from columns the platform has no equivalent of.
+**Second run: a finer customer key (2026-12-14, `m16-real-data-run2.json`).** This run was chosen after seeing the first result, to separate the two causes above; its protocol was added to ADR-054 before it ran. One thing changed: the customer stand-in gained the day the card was first seen (`floor(TransactionDT / 86,400) − D1`), the customer key commonly used for this dataset. That gives 222,493 "customers" against 43,018, and the average test payment has 12 earlier payments by its customer in 30 days against 122.
+
+| Run | Model | First run | Second run (finer customer key) |
+|---|---|---|---|
+| A | Logistic regression | 0.0847 (0.0805–0.0891) | 0.0816 (0.0778–0.0855) |
+| A | LightGBM | 0.0995 (0.0943–0.1047) | **0.0951 (0.0904–0.1001)** |
+| B | LightGBM, dataset's columns | 0.5507 | 0.5507 (does not use the key; reproduced exactly) |
+| C | `lr-v2`, unchanged | 0.0767 (0.0731–0.0807) | 0.0642 (0.0606–0.0677) |
+| C | `lgbm-v3`, unchanged | 0.0660 (0.0629–0.0696) | 0.0636 (0.0603–0.0671) |
+
+**A better customer key did not help.** PR-AUC on the platform's features stayed at about 0.10 (0.0951 against 0.0995, intervals overlapping), and LightGBM's gain over logistic regression stayed small (+0.0135, interval 0.0110–0.0162). So the coarse customer stand-in is not what holds the first result down. What remains is the features themselves, and the merchant and device stand-ins, which this run did not change and the dataset cannot improve.
+
+- One dataset, one split, two runs. It is real data from one processor, 2017–2018, with its own anonymised columns: a result on it says little about any other payment population.
+
 ## M12 evaluation (ADR-048 protocol, fixed before any challenger ran)
 > **Status: implemented (M12).** Every number here is in `backend/evals/results/m12-model-eval.json`, written by `scripts/evaluate_models.py` (`make evaluate-models`; on Windows `./scripts/dev.ps1 evaluate-models`). Two runs gave byte-identical output. scikit-learn 1.9.1, LightGBM 4.7.0, numpy 2.5.5; seeds 7–11 of the device-enabled synthetic data.
 
@@ -48,6 +84,42 @@
 
 `policy/v1.1.yaml` is now the default (`thresholds@1.1`). The decline threshold did not move. A decline is also a flag, so the decline threshold never changes what is flagged: every value from 0.80 to 0.975 tied on the objective. The search breaks that tie explicitly (ADR-048, `_search`): first more fraud amount declined automatically, then fewer legitimate declines. 0.80 is the lowest decline threshold within the legitimate-decline limit, so it declines the most fraud without an analyst. The script applies the ship rule itself on unrounded values (`thresholds.decision` in the JSON: raw scores, ship = true): on seed 7 both the calibrated variant and 1.1 must meet the 2% cap and 1.0's legitimate decline rate on those same rows (0.114%; 1.1 is exactly at it), and a unit test checks that `policy/v1.1.yaml` holds exactly those thresholds.
 
+### Promotion gate for `lgbm-v3`: thresholds (M16, ADR-054 §1)
+> **Status: measured 2026-12-14; gate 1 failed as written, so `lgbm-v3` stays the shadow model.** Numbers in `backend/evals/results/m16-thresholds-v3.json`, written by `scripts/search_thresholds.py`. The rule was fixed in ADR-054 before this run.
+
+The ADR-048 search was run for `lgbm-v3` with rules 1.1. Its decline limit is the legitimate decline rate of the serving system (`lr-v2`, thresholds 1.1) on the same rows. **No threshold pair on the grid met both constraints on the search set**, so the candidate was judged with thresholds 1.1 only.
+
+| Rules 1.1, thresholds 1.1 | Search set (seeds 10–11): `lr-v2` | `lgbm-v3` | Judging window (seed 7): `lr-v2` | `lgbm-v3` |
+|---|---|---|---|---|
+| Fraud flagged (review or decline) | 827 of 1,006 | 917 | 372 of 478 | 417 |
+| Fraud declined | 608 | 857 | 278 | 387 |
+| Fraud amount flagged | 90.96% | 92.59% | 83.19% | 88.03% |
+| Legitimate flagged (cap 2%) | 1.960% | 1.890% | 1.803% | 1.758% |
+| Legitimate declined (limit: the `lr-v2` column) | 0.169% | **0.190%** | 0.114% | **0.128%** |
+
+- **What failed:** the legitimate decline rate. `lgbm-v3` declines 109 legitimate payments on the search set against 97, and 37 against 33 on the judging window. It gives a few legitimate payments a score near 1, so no decline threshold up to the grid's 0.975 brings it under the limit.
+- **What it would have gained:** on the judging window, 109 more frauds declined without an analyst and 45 more flagged, with fewer legitimate payments flagged.
+- **Outcome under the rule:** not promoted. The rule allows no increase in legitimate declines, whatever the fraud gain; changing it is a new decision, recorded as a second protocol if it is made.
+
+#### Gate 1, second protocol: precision at decline (passed)
+> **Status: measured 2026-12-14.** The rule was chosen after the result above (user decision), written into ADR-054 before this run, and both results are kept. Numbers in `backend/evals/results/m16-thresholds-v3-precision.json`, written by `scripts/search_thresholds.py --rule precision`.
+
+One thing changed: a candidate's declines must be at least as precise (frauds declined ÷ all declined) as the serving system's on the same rows, in place of "no higher legitimate decline rate". The search chose **review 0.05, decline 0.375** (released as thresholds 1.2, paired with `v3` in `policy/by-model.yaml`).
+
+| Judging window (seed 7), rules 1.1 | `lr-v2`, thresholds 1.1 | `lgbm-v3`, thresholds 1.1 | `lgbm-v3`, thresholds 1.2 |
+|---|---|---|---|
+| Fraud flagged (of 478) | 372 | 417 | **424** |
+| Fraud declined | 278 | 387 | **404** |
+| Fraud amount flagged | 83.19% | 88.03% | **89.36%** |
+| Legitimate flagged (cap 2%) | 1.803% | 1.758% | 1.792% |
+| Legitimate declined | 33 | 37 | **47** |
+| Precision at decline (limit: `lr-v2`) | 0.894 | 0.913 | **0.896** |
+
+- **What it buys:** 52 more frauds flagged and 126 more declined without an analyst, 6.2 points more fraud amount caught.
+- **What it costs:** 14 more legitimate payments declined on the judging window (47 against 33, of 28,843). The search spent most of the precision headroom: 0.896 against the limit 0.894. A stricter reading of the cost, the first protocol's, fails.
+- **Gate 2 then failed** (hot-path latency, BENCHMARK.md): with `v3` deciding, p99 missed 100 ms in all three runs (median 437.9 ms against 85.4 ms for `v2`). **`lgbm-v3` stays the shadow model.**
+- **Caveats:** the review threshold is the lowest value on the grid (0.05), so the search hit its edge; all of this is on synthetic data, where the real-data evaluation above shows these features carry little signal.
+
 ### Shadow vs active on live decisions (M12)
 > **Status: implemented (M12), one local run.** Numbers in `backend/evals/results/m12-shadow-live.json`, written by `scripts/compare_shadow.py` after `scripts/drive_shadow_traffic.py` sent the traffic. Local stack: host API, Postgres, Redis, Redpanda, outbox-publisher, feature-updater and shadow-scorer containers. Active `v2` (`lr-v2`), shadow `v3` (`lgbm-v3`), `rules@1.1+thresholds@1.1`.
 
@@ -79,7 +151,7 @@ Mean score by pattern (active → shadow): device ring 0.646 → 0.828 (225 frau
 - **Time is compressed.** A day of payments was sent in about 7 minutes, so the velocity windows saw far more payments than they would in real time. That is why 8.9% of legitimate payments were flagged here, against 1.8% offline. Of the 1,535 legitimate payments flagged, `VELOCITY_5M` fired on 1,226, `VELOCITY_1H` on 123, `AMOUNT_ZSCORE` on 119, `NEW_MERCHANT` on 108; 54 were flagged by the model score alone. The flag and decline *rates* are therefore not comparable with the offline table above. The comparison between the two models is fair, because both scored the same inflated features.
 - **Live outcomes are unknown.** Each live payment stays `evaluated` when the next one is decided, so the failure features only see the seeded history. That probably weakens the fail-then-success pattern for both models.
 - **Synthetic data, one seed, one run, no confidence intervals.** The shadow model's lead matches the offline evaluation (PR-AUC +0.26 here, +0.13 offline). The absolute values are lower than offline for both models, probably mostly because of the compression; the data is also at a different scale (10,000 customers and 150 rings here, 2,000 and 30 offline).
-- **Shadow only.** `lgbm-v3` stays a shadow model: serving decisions with a tree needs its own ADR (ADR-048).
+- **Shadow only.** `lgbm-v3` stays a shadow model: serving decisions with a tree needs its own ADR (ADR-048). That ADR is ADR-054 (M16): a tree may decide since then, but `lgbm-v3` failed its latency gate and stays the shadow.
 
 **Reproduce:** run the stack with `workers-up` and the API, then `uv run --directory backend python scripts/drive_shadow_traffic.py --labels evals/results/m12-shadow-labels.jsonl`, then `uv run --directory backend python scripts/compare_shadow.py --labels evals/results/m12-shadow-labels.jsonl --out evals/results/m12-shadow-live.json`. The data is deterministic for a seed. Transaction IDs and lags differ on every run.
 
@@ -100,6 +172,40 @@ Mean score by pattern (active → shadow): device ring 0.646 → 0.828 (225 frau
 - **"Degraded" (fixed in ADR-051 before this run) did not fire on labels.** Against the truth it fires once, for v2 in the week of 2026-10-12 (recall at flag 75.0 % against a 4-week mean of 87.2 %, 68 frauds). With 56–164 fraud labels a full week, of which a large share are wrong, the rule can miss a real drop (as here) and could as well report a false one. It stays as fixed; a reader of it needs this caveat, and a version that discounts friendly fraud would be a new decision.
 - The last week (2026-11-16) is partial: rows stop at the cut-off minus 21 days.
 - Simulated data with simulated label noise: no claim about real chargeback mixes.
+
+### Monitoring under label noise (M16, ADR-054 §3)
+> **Status: implemented and measured 2026-12-14** (`risk/monitoring.py`, `scripts/model_metrics.py`, `scripts/retrain_on_labels.py`). The rules were fixed in ADR-054 before the run. Same client, cut-off and labels as the table above, so its numbers are reproduced exactly. Raw output: [`m16-model-metrics.txt`](../backend/evals/results/m16-model-metrics.txt) and `.json`, [`m16-retrain-on-labels.json`](../backend/evals/results/m16-retrain-on-labels.json). The new figures are printed and written to the JSON file; they are **not stored in `model_metric_snapshots` or shown in the console yet**.
+
+**Recall on trusted positives.** A trusted positive is a payment whose fraud the customer confirmed (`confirmed_fraud`), a label friendly fraud never produces. Recall at the flag threshold, all weeks, with 95% Wilson intervals:
+
+| Model | On all fraud labels (1,403) | On trusted positives (68) | Ground truth (540) |
+|---|---|---|---|
+| v2 (active) | 30.6% (28.3–33.1) | **88.2% (78.5–93.9)** | 82.6% (79.2–85.6) |
+| v3 (shadow) | 34.1% (31.7–36.7) | **95.6% (87.8–98.5)** | 92.2% (89.7–94.2) |
+
+The trusted estimate's interval contains the true recall for both models; the all-labels figure is wrong by more than 50 points. The cost is volume: 68 cases in the whole history, so the interval is 15 points wide. It also assumes that a customer's report does not depend on the model's score.
+
+**Degraded v2** (the latest 4 weeks against the 8 before; fires when the two intervals do not overlap) **fired in no window, for either model, on labels or against the truth.**
+- On platform labels each 4-week window holds 21–31 trusted positives. The report states the smallest drop that volume could show: **30.5 to 38.5 points** for v2. The rule cannot see the drop the truth shows.
+- Against the truth (every fraud trusted, 164–269 per window) the smallest visible drop is 10 to 11.5 points. v2's weak weeks of 2026-10-12 and 2026-10-19 (75.0% and 74.7%) give 77.7% (72.2–82.4) against 86.9% (81.7–90.7) for the window to 2026-11-02: the intervals overlap by 0.7 points, so it does not fire even with perfect labels.
+- Precision at decline rose in every window (the reference weeks include five weeks without fraud, when every decline is a false positive), so that signal did not fire either.
+- **What this means:** at about 8 confirmed frauds a week, no label-based rule can detect a 10-point recall drop within a month. The ADR-051 rule and this one both stay; neither is a working alarm at this volume.
+
+**Score drift without labels.** PSI of the model score per week against the first 4 weeks, over the 14 later weeks, including the three too young for labels: at most 0.086 for v2 and 0.015 for v3, against an alarm level of 0.2. No alarm. The simulated history contains no drift, so this shows only that the check raises no false alarm here; the unit test is the only case where it fires.
+
+**Retraining on platform labels.** Training set as it could have been built on 2026-11-09 (payments up to 2026-10-19): 210,906 rows with **878 fraud labels, 617 of them wrong** (friendly fraud), and 29 of the 290 true frauds unlabelled. Tested on the 92,674 later payments (470 true frauds) against the truth.
+
+| Recipe (ADR-048, untuned) | Trained on platform labels | Trained on true labels | Difference (95% bootstrap) |
+|---|---|---|---|
+| Logistic regression, PR-AUC | 0.7756 | 0.8023 | −0.0267 (−0.0482 to −0.0029) |
+| LightGBM, PR-AUC | 0.8107 | 0.7729 | +0.0378 (−0.0008 to +0.0750) |
+| Logistic regression, recall at 2% of legitimate flagged | 81.5% | 88.1% | |
+| LightGBM, recall at 2% of legitimate flagged | 86.6% | 91.7% | |
+
+For reference on the same test rows: registered `lr-v2` 0.7803, registered `lgbm-v3` **0.9478** (recall at 2%: 87.5% and 98.7%).
+- **Label noise cost little.** With 70% of the fraud labels wrong, logistic regression lost 2.7 points of PR-AUC; LightGBM's difference is not distinguishable from zero. The wrong labels fall on ordinary payments with no pattern to learn.
+- **The amount of fraud mattered more.** Both retrained LightGBM models are far behind `lgbm-v3`, which was trained on other synthetic data with about twice the frauds at six times the fraud rate. This is one cut on one simulated history, and the recipes were not tuned for it.
+- Nothing was registered: a model trained this way is a candidate under ADR-005.
 
 ## Model `v2`: `v1`'s features plus device features (M11)
 > **Status: implemented (M11).** Numbers from `scripts/train_model.py --model-version v2 --rules-version 1.1` (stored in `backend/models/lr-v2.json`, `metrics`) and `scripts/compare_device_policy.py`. A CI test retrains it and fails if the coefficients, the intercept or any stored metric differ.
@@ -131,7 +237,7 @@ Mean score by pattern (active → shadow): device ring 0.646 → 0.828 (225 frau
 Score a simulated payment's fraud probability as **one input** to the decision policy, together with rules and explicit thresholds. The model never decides alone: `combined = clamp(model_score + Σ soft-rule weights, 0, 1)`, and hard rules decline regardless of the score.
 
 ## Not intended for
-Real payments, real customers, or any claim about real-world fraud performance. **All training and evaluation data is synthetic.**
+Real payments, real customers, or any claim about real-world fraud performance. **All training data is synthetic**, and so is all evaluation data except the one offline run on the IEEE-CIS dataset at the top of this card.
 
 ## Data
 - **Source:** `ledgerguard.synthetic.generate(SyntheticConfig(seed=7))`: 2,000 customers, 400 merchants, 30 days ending 2026-01-31, 94,345 transactions. Customers have home categories, favourite merchants, log-normal amounts and a daily rhythm. Legitimate noise is deliberate: new merchants, occasional big purchases, a 3% failure rate, and short bursts of several purchases. About 4% of customers suffer one fraud incident of one of three kinds:
@@ -175,7 +281,7 @@ Rule hits on the test set: AMOUNT_ZSCORE 248, NEW_MERCHANT 202, CATEGORY_SHIFT 1
 - **Training labels are perfect and immediate.** Every incident payment is labelled by the generator at once. M13 simulates delayed, incomplete and partly wrong labels for monitoring (below); the models were not trained on them.
 - **The features were designed alongside the fraud patterns** they detect, which also makes these metrics optimistic.
 - PR curves, cohorts and the threshold search are in the M12 section; thresholds 1.0 were set by hand, 1.1 by that search.
-- Retraining was out of MVP scope and is still not done: M13 brought delayed, noisy labels into the platform and measures the models on them, but no model has been trained on them ([ROADMAP.md](ROADMAP.md)). A challenger model is adopted only under ADR-005 and runs in shadow first (ADR-048).
+- No served model has been trained on platform labels. M13 brought delayed, noisy labels into the platform; M16 trained two recipes on them once as an experiment (above) and registered nothing. A challenger model is adopted only under ADR-005 and runs in shadow first (ADR-048).
 
 ## Reproduce
 ```bash

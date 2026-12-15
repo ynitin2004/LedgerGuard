@@ -33,7 +33,6 @@ from ledgerguard.risk.features import (
     HistoryItem,
     VelocityCounts,
 )
-from ledgerguard.risk.model import LogisticModel
 from ledgerguard.risk.monitoring import WeekMetrics
 from ledgerguard.risk.tree_model import ScoringModel
 
@@ -255,10 +254,10 @@ class MetricSnapshotRepository(Protocol):
 
 
 class ModelRegistryRepository(Protocol):
-    """Only logistic models decide or replay (``get_active``/``get``); any registered
-    algorithm may be the shadow model (M12, ADR-048)."""
+    """Any registered algorithm may decide, replay or shadow: logistic since M2, tree
+    ensembles since ADR-054 (M12's ADR-048 kept trees in shadow)."""
 
-    async def get_active(self) -> LogisticModel | None: ...
+    async def get_active(self) -> ScoringModel | None: ...
 
     async def active_version(self) -> str | None:
         """The active version only (cheap: hot activation polls it)."""
@@ -271,7 +270,7 @@ class ModelRegistryRepository(Protocol):
         concurrent activations or rollbacks run one after the other (M12)."""
         ...
 
-    async def get(self, model_version: str) -> LogisticModel | None: ...
+    async def get(self, model_version: str) -> ScoringModel | None: ...
 
     async def get_any(self, model_version: str) -> ScoringModel | None: ...
 
@@ -288,7 +287,7 @@ class ModelRegistryRepository(Protocol):
     ) -> None: ...
 
     async def activate(self, model_version: str) -> None:
-        """Raises UnknownModelError, or ModelNotServableError for a tree model."""
+        """Raises UnknownModelError."""
         ...
 
     async def set_shadow(self, model_version: str | None) -> None:
@@ -754,10 +753,6 @@ class ModelSummary:
     metrics: dict[str, Any]
     shadow: bool = False
     activated_at: datetime | None = None
-
-
-class ModelNotServableError(Exception):
-    """The model may not decide payments: only logistic models are served (ADR-048)."""
 
 
 class UnknownModelError(LookupError):

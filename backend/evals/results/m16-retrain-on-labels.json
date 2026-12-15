@@ -1,0 +1,85 @@
+{
+  "client_id": "349b6a57-424b-489c-ac78-fb0157a4b4c1",
+  "features": [
+    "log_amount",
+    "velocity_5m",
+    "velocity_1h",
+    "history_count_30d",
+    "amount_zscore",
+    "is_new_merchant",
+    "category_share_30d",
+    "failed_24h",
+    "has_device",
+    "device_customers_30d",
+    "customer_devices_30d",
+    "device_new_for_customer",
+    "device_failed_24h"
+  ],
+  "models": {
+    "lightgbm": {
+      "platform_minus_true": {
+        "ci95_high": 0.075,
+        "ci95_low": -0.0008,
+        "pr_auc_difference": 0.0378
+      },
+      "trained_on_platform_labels": {
+        "pr_auc": 0.8107,
+        "recall_at_2pct_legit_flagged": 0.866,
+        "roc_auc": 0.9401
+      },
+      "trained_on_true_labels": {
+        "pr_auc": 0.7729,
+        "recall_at_2pct_legit_flagged": 0.917,
+        "roc_auc": 0.9577
+      }
+    },
+    "logistic_regression": {
+      "platform_minus_true": {
+        "ci95_high": -0.0029,
+        "ci95_low": -0.0482,
+        "pr_auc_difference": -0.0267
+      },
+      "trained_on_platform_labels": {
+        "pr_auc": 0.7756,
+        "recall_at_2pct_legit_flagged": 0.8149,
+        "roc_auc": 0.9724
+      },
+      "trained_on_true_labels": {
+        "pr_auc": 0.8023,
+        "recall_at_2pct_legit_flagged": 0.8809,
+        "roc_auc": 0.9618
+      }
+    },
+    "registered_v2": {
+      "pr_auc": 0.7803,
+      "recall_at_2pct_legit_flagged": 0.8745,
+      "roc_auc": 0.9635
+    },
+    "registered_v3": {
+      "pr_auc": 0.9478,
+      "recall_at_2pct_legit_flagged": 0.9872,
+      "roc_auc": 0.9951
+    }
+  },
+  "protocol": "ADR-054 section 3 (fixed 2026-12-14)",
+  "test": {
+    "from": "2026-11-09T13:00:33.619762+00:00",
+    "rows": 92674,
+    "to": "2026-12-09T13:00:33.619762+00:00",
+    "true_frauds": 470
+  },
+  "train": {
+    "cutoff": "2026-11-09T13:00:33.619762+00:00",
+    "platform_fraud_labels": 878,
+    "platform_labels_that_are_wrong": 617,
+    "rows": 210906,
+    "rows_up_to": "2026-10-19T13:00:33.619762+00:00",
+    "true_frauds": 290,
+    "true_frauds_without_a_label": 29
+  },
+  "versions": {
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.5",
+    "scikit_learn": "1.9.1"
+  }
+}

@@ -1,4 +1,14 @@
-"""Benchmark regression check (M15): hot-path k6 runs against a committed baseline.
+"""Benchmark regression check: hot-path k6 runs against a baseline (M15; M16 rule).
+
+    # M16 rule (ADR-054): baseline and candidate measured in the SAME session, interleaved
+    # (baseline, candidate, three times), each run on a fresh customer pool of one size
+    python scripts/bench_regression.py compare \
+        --baseline load/benchmarks/<dir>/base{1,2,3}.txt \
+        --candidate load/benchmarks/<dir>/cand{1,2,3}.txt
+
+The M15 form below compares with a fixed file. It is kept as a record only: that rule
+flagged runs of unchanged code, because p99 moves with the session (history depth, cache
+state, maintenance) by more than its 25 % tolerance (ADR-053).
 
     # once: build the baseline from runs that are already in the repo
     python scripts/bench_regression.py baseline --label "<what these runs were>" \
@@ -14,6 +24,9 @@ The rule, fixed before any run was measured (agreed 2026-12-10):
   - FAIL if any run has a failed request or a dropped iteration;
   - FAIL if the median p99 across the runs is more than 25 % above the baseline's median
     p99, or above the 100 ms plan target.
+``compare`` applies the same two tests to the candidate, with the same-session baseline
+median in place of the file's; a failed request or dropped iteration in a *baseline* run
+makes the session invalid (exit 2), not a regression.
 p50, p93 and p97 are reported next to it (the standing rule) but do not decide. A single
 run is noisy (the baseline's own runs range 37.9-71.8 ms p99), hence the median of at
 least 3. Exit code 0 = PASS, 1 = FAIL, 2 = bad input.
@@ -144,6 +157,30 @@ def verdict(runs: list[Run], base: dict[str, float]) -> list[str]:
     return reasons
 
 
+def _compare(base_runs: list[Run], runs: list[Run]) -> int:
+    if len(base_runs) < MIN_RUNS or len(runs) < MIN_RUNS:
+        print(f"bad input: need at least {MIN_RUNS} runs on each side", file=sys.stderr)
+        return 2
+    print("baseline (same session)")
+    print(table(base_runs, None))
+    print("candidate")
+    base = median_of(base_runs)
+    print(table(runs, base))
+    broken = [r.name for r in base_runs if r.failed or r.dropped]
+    if broken:
+        print(
+            f"INVALID SESSION: baseline runs with failed requests or dropped iterations: "
+            f"{', '.join(broken)}",
+            file=sys.stderr,
+        )
+        return 2
+    reasons = verdict(runs, base)
+    for reason in reasons:
+        print(f"FAIL: {reason}")
+    print("PASS" if not reasons else "REGRESSION")
+    return 0 if not reasons else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -151,16 +188,25 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--label", required=True, help="what these runs were (kept in the file)")
     b.add_argument("--out", type=Path, default=DEFAULT_BASELINE)
     b.add_argument("runs", nargs="+", type=Path)
-    c = sub.add_parser("check", help="compare new runs with the baseline")
+    c = sub.add_parser("check", help="compare new runs with the fixed baseline file (M15)")
     c.add_argument("--baseline", type=Path, default=DEFAULT_BASELINE)
     c.add_argument("runs", nargs="+", type=Path)
+    s = sub.add_parser("compare", help="candidate against a baseline of the same session (M16)")
+    s.add_argument("--baseline", nargs="+", type=Path, required=True)
+    s.add_argument("--candidate", nargs="+", type=Path, required=True)
     args = parser.parse_args(argv)
 
     try:
-        runs = [load_run(p) for p in args.runs]
+        if args.cmd == "compare":
+            base_runs = [load_run(p) for p in args.baseline]
+            runs = [load_run(p) for p in args.candidate]
+        else:
+            runs = [load_run(p) for p in args.runs]
     except (OSError, ValueError, KeyError) as exc:
         print(f"bad input: {exc}", file=sys.stderr)
         return 2
+    if args.cmd == "compare":
+        return _compare(base_runs, runs)
     if len(runs) < MIN_RUNS:
         print(f"bad input: need at least {MIN_RUNS} runs, got {len(runs)}", file=sys.stderr)
         return 2

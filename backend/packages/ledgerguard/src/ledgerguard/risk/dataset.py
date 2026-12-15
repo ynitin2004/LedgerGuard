@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Protocol
 
-from ledgerguard.domain.labels import Label, LabelEvent, effective_label
+from ledgerguard.domain.labels import Label, LabelEvent, OutcomeKind, effective_label
 from ledgerguard.risk.features import (
     HISTORY_WINDOW,
     DeviceHistoryItem,
@@ -66,6 +66,9 @@ class LabelledRow:
     device_id: str | None = None
     amount_minor: int = 0
     transaction_id: str | None = None
+    # A customer confirmed the fraud by the cut-off (M16, ADR-054): a label that friendly
+    # fraud never produces, so recall measured on these rows is not diluted by it.
+    trusted_fraud: bool = False
 
 
 def iter_features[P: PaymentLike](
@@ -199,9 +202,8 @@ def build_dataset(
             continue
         if since is not None and p.created_at < since:
             continue
-        label = effective_label(
-            labels.get(p.transaction_id, ()), cutoff, include_analyst=include_analyst
-        )
+        events = labels.get(p.transaction_id, ())
+        label = effective_label(events, cutoff, include_analyst=include_analyst)
         if label is Label.FRAUD:
             fraud += 1
         elif label is Label.LEGIT:
@@ -218,6 +220,10 @@ def build_dataset(
                 p.device_id,
                 p.amount_minor,
                 p.transaction_id,
+                trusted_fraud=any(
+                    e.kind is OutcomeKind.CONFIRMED_FRAUD and e.available_at <= cutoff
+                    for e in events
+                ),
             )
         )
     return DatasetCut(cutoff, maturity, rows, fraud, legit, assumed, young)

@@ -98,9 +98,15 @@ def test_both_processes_switch_and_roll_back_without_a_restart(db: Database) -> 
             for http in (one, two):
                 await _until(payer, http, "model@v1")
 
-            refused = await one.post("/v1/admin/models/v3/activate", headers=admin_headers())
-            assert refused.status_code == 409
-            assert await payer.model(two) == "model@v1"  # the shadow tree never decides
+            # Since ADR-054 the tree model may decide; a rollback returns to v1.
+            tree = await one.post("/v1/admin/models/v3/activate", headers=admin_headers())
+            assert tree.status_code == 200
+            for http in (one, two):
+                await _until(payer, http, "model@v3")
+            back = await two.post("/v1/admin/models/rollback", headers=admin_headers())
+            assert back.json()["model_version"] == "v1"
+            for http in (one, two):
+                await _until(payer, http, "model@v1")
 
         audit = await owner_query(
             db,
@@ -110,10 +116,12 @@ def test_both_processes_switch_and_roll_back_without_a_restart(db: Database) -> 
         assert audit == [
             ("user:root", "model.activate", "v2", "v1"),
             ("user:root", "model.rollback", "v1", "v2"),
+            ("user:root", "model.activate", "v3", "v1"),
+            ("user:root", "model.rollback", "v1", "v3"),
         ]
         # Each stored decision names the model that made it, so replay stays exact.
         rows = await owner_query(db, "SELECT model_version, policy_version FROM risk_decisions")
-        assert {m for m, _ in rows} == {"v1", "v2"}
+        assert {m for m, _ in rows} == {"v1", "v2", "v3"}
         assert all(f"+model@{m}+" in p for m, p in rows)
 
     asyncio.run(scenario())

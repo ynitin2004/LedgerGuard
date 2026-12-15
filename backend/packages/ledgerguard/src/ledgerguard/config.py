@@ -87,6 +87,10 @@ class Settings(BaseSettings):
     llm_max_output_tokens: int = Field(default=500, gt=0)
     llm_max_attempts: int = Field(default=2, ge=1, le=3)
     llm_timeout_s: float = Field(default=30.0, gt=0)
+    # M16 (ADR-054): most cases the investigator opens per second; it pauses after each
+    # batch of events to stay under it, and a backlog builds while the load is higher.
+    # 0 = no cap (the default, as before).
+    investigator_max_cases_per_s: float = Field(default=0.0, ge=0)
     llm_reasoning_effort: str | None = "low"
 
     # --- Retrieval (M8, ADR-041). Local fastembed models; the API never loads them.

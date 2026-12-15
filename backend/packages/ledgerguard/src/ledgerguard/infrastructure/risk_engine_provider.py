@@ -9,7 +9,8 @@ Hot activation (M12, ADR-048): ``watch`` asks the registry for the active versio
 model and swaps the engine in one assignment. A request uses the engine it fetched, so
 every decision is made, and recorded, with one consistent rules/model/policy triple;
 requests after the swap get the new one. If the new model cannot be loaded the current
-engine stays and the next tick retries.
+engine stays and the next tick retries. The thresholds come with the model
+(``policy/by-model.yaml``, M16): a model not listed there uses the configured version.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from pathlib import Path
 import structlog
 
 from ledgerguard.application.ports import RiskEngineUnavailableError, UnitOfWorkFactory
-from ledgerguard.infrastructure.risk_assets import load_policy, load_rules
+from ledgerguard.infrastructure.risk_assets import load_policy, load_rules, policy_version_for
 from ledgerguard.risk.engine import RiskEngine
 
 log = structlog.get_logger(__name__)
@@ -83,11 +84,17 @@ class RiskEngineProvider:
     async def _load(self) -> RiskEngine:
         try:
             rules = load_rules(self._assets_dir, self._rules_version)
-            policy = load_policy(self._assets_dir, self._policy_version)
             async with self._uow_factory() as uow:
                 model = await uow.models.get_active()
+            if model is None:
+                raise RiskEngineUnavailableError("no active model in model_registry")
+            # Thresholds belong to a model (ADR-054): a swap or rollback also swaps them.
+            policy = load_policy(
+                self._assets_dir,
+                policy_version_for(self._assets_dir, model.version, self._policy_version),
+            )
+        except RiskEngineUnavailableError:
+            raise
         except Exception as exc:
             raise RiskEngineUnavailableError(f"{type(exc).__name__}: {exc}") from exc
-        if model is None:
-            raise RiskEngineUnavailableError("no active model in model_registry")
         return RiskEngine(rules=rules, model=model, policy=policy)

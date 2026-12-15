@@ -35,3 +35,6 @@ backend/evals/results/*-labels.jsonl
 
 # Third-party reference screenshots for the console design (DESIGN.md); local only, not ours to publish
 docs/design-refs/
+
+# Third-party datasets (M16, ADR-054): downloaded by the user under their licence, never committed
+backend/data/

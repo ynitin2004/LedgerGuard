@@ -131,8 +131,9 @@ load-mixed: env  ## k6 mixed reads + writes; mints an analyst token for the key'
 chaos:  ## FAILURE_MATRIX drill under load (after bench-up): LOAD_API_KEY=<key> make chaos
 	python3 scripts/chaos.py --api-key "$$LOAD_API_KEY"
 
-bench-check:  ## M15 regression check: RUNS="load/benchmarks/<dir>/r1.txt ..." make bench-check (>= 3 runs)
-	python3 scripts/bench_regression.py check $(RUNS)
+bench-check:  ## Regression check (ADR-054): BASE="b1.txt b2.txt b3.txt" RUNS="c1.txt c2.txt c3.txt" make bench-check; same session, interleaved. Without BASE: the M15 fixed file (record only)
+	@if [ -n "$(BASE)" ]; then python3 scripts/bench_regression.py compare --baseline $(BASE) --candidate $(RUNS); \
+	else python3 scripts/bench_regression.py check $(RUNS); fi
 
 test:  ## All tests (integration tests need Docker)
 	uv run --directory backend python -m pytest

@@ -1,0 +1,4 @@
+# Thresholds paired with a model version (M16, ADR-054 section 1). A model not listed uses
+# the configured default (LG_POLICY_VERSION). Read on every model swap, so activating a
+# model, or rolling back, also switches to the thresholds tuned for it.
+v3: "1.2"

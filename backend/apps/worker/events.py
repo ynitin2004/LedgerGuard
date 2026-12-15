@@ -119,6 +119,7 @@ class ConsumerRunner:
         max_attempts: int | None = None,
         base_delay_s: float | None = None,
         batch_size: int = 200,
+        pace: Callable[[list[Received], float], float] | None = None,
     ) -> None:
         self.name = name
         self._handler = handler
@@ -131,6 +132,8 @@ class ConsumerRunner:
         if base_delay_s is not None:
             self._route_kwargs["base_delay_s"] = base_delay_s
         self._batch_size = batch_size
+        # Seconds to pause after a handled batch, given the batch and how long it took.
+        self._pace = pace
         self.processed = 0
         self.duplicates = 0
 
@@ -170,8 +173,11 @@ class ConsumerRunner:
                 # fix). Offsets are committed only after the whole batch was handled, so a
                 # crash re-delivers part of a batch; the inbox absorbs those duplicates.
                 batch = await consumer.poll_batch(self._batch_size, 1.0)
+                started = time.monotonic()
                 if batch and await self._until_available(stop, partial(self._handle_batch, batch)):
                     await consumer.commit_position()
+                    if self._pace is not None:
+                        await _sleep(stop, self._pace(batch, time.monotonic() - started))
             sample_lag()  # final value on shutdown
         finally:
             consumer.close()

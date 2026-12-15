@@ -140,3 +140,23 @@ def test_mock_modes() -> None:
             )
 
     asyncio.run(scenario())
+
+
+def test_pace_delay_holds_case_opening_under_the_cap() -> None:
+    """M16 (ADR-054): the pause after a batch, given the cases it opened and its duration."""
+    from apps.worker.investigator import flagged_events
+    from ledgerguard.application.investigation import pace_delay
+
+    assert pace_delay(10, 0, 0.1) == 0.0  # no cap
+    assert pace_delay(10, 20, 0.1) == pytest.approx(0.4)  # 10 cases need 0.5 s at 20/s
+    assert pace_delay(10, 20, 2.0) == 0.0  # the batch already took longer
+    assert pace_delay(0, 20, 0.0) == 0.0  # approved payments open nothing
+    payloads: list[bytes | None] = [
+        b'{"decision":"review"}',
+        b'{"decision":"decline"}',
+        b'{"decision":"approve"}',
+        b"not json",
+        b"[1]",
+        None,
+    ]
+    assert flagged_events(payloads) == 2

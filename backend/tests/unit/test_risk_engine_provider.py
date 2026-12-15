@@ -12,19 +12,20 @@ import pytest
 from pydantic import ValidationError
 
 from ledgerguard.application.ports import RiskEngineUnavailableError
-from ledgerguard.infrastructure.risk_assets import load_model_file
+from ledgerguard.infrastructure.risk_assets import load_any_model_file, load_model_file
 from ledgerguard.infrastructure.risk_engine_provider import RiskEngineProvider
-from ledgerguard.risk.model import LogisticModel
+from ledgerguard.risk.tree_model import ScoringModel
 from tests.helpers import make_settings
 
 ROOT = Path(__file__).resolve().parents[2]
 V1 = load_model_file(ROOT / "models" / "lr-v1.json")
 V2 = load_model_file(ROOT / "models" / "lr-v2.json")
+V3 = load_any_model_file(ROOT / "models" / "lgbm-v3.json")
 
 
 class Registry:
     def __init__(self) -> None:
-        self.active: LogisticModel | None = V1
+        self.active: ScoringModel | None = V1
         self.broken = False
         self.version_reads = 0
 
@@ -32,7 +33,7 @@ class Registry:
         self.version_reads += 1
         return self.active.version if self.active else None
 
-    async def get_active(self) -> LogisticModel | None:
+    async def get_active(self) -> ScoringModel | None:
         if self.broken:
             raise ValueError("artifact does not match its sha256")
         return self.active
@@ -111,5 +112,28 @@ def test_watch_survives_failed_refreshes_and_stops_when_asked() -> None:
         assert (await provider.current()).model is V2
         stop.set()
         await asyncio.wait_for(task, timeout=1)
+
+    asyncio.run(scenario())
+
+
+def test_a_switch_and_a_rollback_each_serve_the_thresholds_paired_with_the_model() -> None:
+    """ADR-054 section 1, gate 4: v3 is paired with thresholds 1.2 in policy/by-model.yaml;
+    v2 is not listed, so it serves the configured 1.1, before and after the round trip."""
+    registry = Registry()
+    registry.active = V2
+    provider = _provider(registry)
+
+    async def scenario() -> None:
+        assert (await provider.current()).policy_version == "rules@1.1+model@v2+thresholds@1.1"
+        registry.active = V3
+        assert await provider.refresh() is True
+        engine = await provider.current()
+        assert engine.policy_version == "rules@1.1+model@v3+thresholds@1.2"
+        assert (engine.policy.review_threshold, engine.policy.decline_threshold) == (0.05, 0.375)
+        registry.active = V2  # rollback
+        assert await provider.refresh() is True
+        engine = await provider.current()
+        assert engine.policy_version == "rules@1.1+model@v2+thresholds@1.1"
+        assert (engine.policy.review_threshold, engine.policy.decline_threshold) == (0.125, 0.8)
 
     asyncio.run(scenario())

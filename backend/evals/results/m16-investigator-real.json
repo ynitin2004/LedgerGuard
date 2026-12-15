@@ -1,0 +1,1767 @@
+{
+  "protocol": "ADR-054 section 4",
+  "date": "2026-12-14T08:26:54+00:00",
+  "provider": "openai",
+  "model": "gpt-5.4-nano",
+  "prompt_version": "inv-v4",
+  "traffic": {
+    "seed": 14,
+    "customers": 10000,
+    "cases_opened": 300,
+    "by_decision": {
+      "review": 257,
+      "decline": 43
+    }
+  },
+  "summaries": {
+    "cases_attempted": 297,
+    "stopped": "summary cap $0.15 reached after 297 case(s)",
+    "summarized": 297,
+    "needs_review": 0,
+    "fallback_rate": 0.0,
+    "valid_on_first_attempt": 293,
+    "provider_calls": 301,
+    "call_outcomes": {
+      "invalid": 4,
+      "ok": 297
+    },
+    "fallback_reasons": {},
+    "citations": {
+      "responses_parsed": 301,
+      "responses_not_parsed": 0,
+      "citations": 1340,
+      "citations_naming_held_evidence": 1336,
+      "share": 0.997
+    },
+    "cases_citing_a_handbook_excerpt": 178,
+    "latency_s_per_call": {
+      "p50": 2.234,
+      "p93": 2.984,
+      "p97": 3.328,
+      "p99": 4.063
+    },
+    "tokens_in_mean": 1040,
+    "tokens_out_mean": 233,
+    "cost_usd": 0.148281,
+    "cost_usd_per_case": 0.000499,
+    "recommended_action_by_decision": {
+      "decline": {
+        "escalate": 28,
+        "request_more_info": 5,
+        "decline": 10
+      },
+      "review": {
+        "request_more_info": 102,
+        "escalate": 152
+      }
+    },
+    "confidence": {
+      "medium": 284,
+      "high": 13
+    }
+  },
+  "faithfulness": {
+    "judge_model": "gpt-5.4-mini",
+    "judge_prompt_version": "rag-judge-v1",
+    "what_is_judged": "each risk-factor claim against the evidence items it cites",
+    "cases_judged": 49,
+    "judge_failed": 0,
+    "stopped": "LLM budget exhausted; no call made after 49 case(s)",
+    "claims": 121,
+    "supported": 109,
+    "faithfulness": 0.9008,
+    "fully_supported_cases": 40,
+    "cost_usd": 0.056031,
+    "claims_for_human_review": 40,
+    "per_case": [
+      {
+        "case_id": "acf13b29-ca24-4f95-b8e0-586699d0041a",
+        "error": null,
+        "claims": [
+          {
+            "claim": "AMOUNT_ZSCORE indicates the amount is far above customer usual spend.",
+            "cited": [
+              "0b66d40d-5662-4247-9a83-72fa3ee38933:AMOUNT_ZSCORE",
+              "0b66d40d-5662-4247-9a83-72fa3ee38933:FEATURES",
+              "kb:handbook/H-06#0"
+            ],
+            "sources": [
+              "{\"id\":\"0b66d40d-5662-4247-9a83-72fa3ee38933:AMOUNT_ZSCORE\",\"kind\":\"rule_hit\",\"rule\":\"AMOUNT_ZSCORE\"}",
+              "{\"id\":\"0b66d40d-5662-4247-9a83-72fa3ee38933:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":10.574,\"velocity_1h\":0,\"velocity_5m\":0,\"amount_minor\":39123,\"amount_zscore\":6.402,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":45,\"category_share_30d\":0.267,\"customer_devices_30d\":1,\"device_customers_30d\":1,\"device_new_for_customer\":0}",
+              "{\"id\":\"kb:handbook/H-06#0\",\"kind\":\"policy\",\"text\":\"Handbook: Unusual amounts. The AMOUNT_ZSCORE rule compares a payment with the customer's own history. It uses the logarithm of the amount and flags payments whose z-score is 3.5 or more, which in practice means far larger than anything the customer usually spends. The rule needs at least five earlier payments; a brand-new customer has no baseline.\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Automated engine routed transaction to review queue.",
+            "cited": [
+              "0b66d40d-5662-4247-9a83-72fa3ee38933:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"0b66d40d-5662-4247-9a83-72fa3ee38933:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00004\",\"combined_score\":\"0.20004\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "30b8327f-9948-4c64-acfe-ffdf76e51b41",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Velocity 5m rule hit indicates unusually frequent payments.",
+            "cited": [
+              "fb0ed5c3-5603-41aa-86ad-b348fcdd9807:VELOCITY_5M"
+            ],
+            "sources": [
+              "{\"id\":\"fb0ed5c3-5603-41aa-86ad-b348fcdd9807:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}"
+            ],
+            "supported": false
+          },
+          {
+            "claim": "Automated system requested review with very low model score.",
+            "cited": [
+              "fb0ed5c3-5603-41aa-86ad-b348fcdd9807:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"fb0ed5c3-5603-41aa-86ad-b348fcdd9807:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00019\",\"combined_score\":\"0.35019\"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "0b1bf2ff-12cf-429b-9e20-8ee865193be2",
+        "error": null,
+        "claims": [
+          {
+            "claim": "ML model flags this payment as very high risk.",
+            "cited": [
+              "09f33e8a-2045-45e0-aeea-d1d29fdbbd0c:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"09f33e8a-2045-45e0-aeea-d1d29fdbbd0c:SCORES\",\"kind\":\"scores\",\"decision\":\"decline\",\"model_score\":\"0.99848\",\"combined_score\":\"1.00000\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Rule hit: shared device suggests potential account takeover.",
+            "cited": [
+              "09f33e8a-2045-45e0-aeea-d1d29fdbbd0c:SHARED_DEVICE"
+            ],
+            "sources": [
+              "{\"id\":\"09f33e8a-2045-45e0-aeea-d1d29fdbbd0c:SHARED_DEVICE\",\"kind\":\"rule_hit\",\"rule\":\"SHARED_DEVICE\"}"
+            ],
+            "supported": false
+          }
+        ]
+      },
+      {
+        "case_id": "ca698d21-3366-4204-9de2-ffb075c1bbbb",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Shared device across multiple customers triggered rule.",
+            "cited": [
+              "d6a247d8-a679-40f4-989c-daeb7b5262ef:SHARED_DEVICE"
+            ],
+            "sources": [
+              "{\"id\":\"d6a247d8-a679-40f4-989c-daeb7b5262ef:SHARED_DEVICE\",\"kind\":\"rule_hit\",\"rule\":\"SHARED_DEVICE\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Automated scores placed transaction in review queue.",
+            "cited": [
+              "d6a247d8-a679-40f4-989c-daeb7b5262ef:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"d6a247d8-a679-40f4-989c-daeb7b5262ef:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.27119\",\"combined_score\":\"0.52119\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "No recent failure signals; velocities are zero.",
+            "cited": [
+              "d6a247d8-a679-40f4-989c-daeb7b5262ef:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"d6a247d8-a679-40f4-989c-daeb7b5262ef:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":8.616,\"velocity_1h\":0,\"velocity_5m\":0,\"amount_minor\":5518,\"amount_zscore\":0.0,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":0,\"category_share_30d\":0.0,\"customer_devices_30d\":1,\"device_customers_30d\":4,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "907a09cb-c975-4a52-9fa7-50267603dc27",
+        "error": null,
+        "claims": [
+          {
+            "claim": "VELOCITY_5M rule hit indicates unusually rapid recent payments.",
+            "cited": [
+              "9aa87434-8c81-40c8-b227-f64fce1a5c81:VELOCITY_5M",
+              "9aa87434-8c81-40c8-b227-f64fce1a5c81:FEATURES",
+              "kb:handbook/H-05#0"
+            ],
+            "sources": [
+              "{\"id\":\"9aa87434-8c81-40c8-b227-f64fce1a5c81:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"9aa87434-8c81-40c8-b227-f64fce1a5c81:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":8.499,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":4909,\"amount_zscore\":-0.491,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":67,\"category_share_30d\":0.269,\"customer_devices_30d\":1,\"device_customers_30d\":1,\"device_new_for_customer\":0}",
+              "{\"id\":\"kb:handbook/H-05#0\",\"kind\":\"policy\",\"text\":\"Handbook: Velocity limits and why they exist. Velocity rules count how many payments the same customer token made in a recent window. Four payments in five minutes or eight in one hour trigger a review. Genuine customers rarely pay that often; fraudsters testing or draining a card do. Velocity windows are kept in Redis for speed, with the same answer recomputed from Postgres history when Redis is \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "84453fa7-ee51-470d-9e00-cf6780bc7c2b",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Velocity_5M rule hit indicates multiple payments in five minutes.",
+            "cited": [
+              "93aa4f11-55ee-4ad4-9f1e-b1ff443a3869:VELOCITY_5M",
+              "93aa4f11-55ee-4ad4-9f1e-b1ff443a3869:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"93aa4f11-55ee-4ad4-9f1e-b1ff443a3869:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"93aa4f11-55ee-4ad4-9f1e-b1ff443a3869:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":0,\"log_amount\":7.911,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":2727,\"amount_zscore\":0.327,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":91,\"category_share_30d\":0.681,\"customer_devices_30d\":0,\"device_customers_30d\":0,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Model_score is very low, but case was still queued for review.",
+            "cited": [
+              "93aa4f11-55ee-4ad4-9f1e-b1ff443a3869:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"93aa4f11-55ee-4ad4-9f1e-b1ff443a3869:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00024\",\"combined_score\":\"0.35024\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "bba07fa0-0e0e-4e42-8412-d31f8f8f2785",
+        "error": null,
+        "claims": [
+          {
+            "claim": "NEW_MERCHANT rule hit for a first-time merchant.",
+            "cited": [
+              "668607f2-d414-4c0d-b66b-8366de4f0798:NEW_MERCHANT"
+            ],
+            "sources": [
+              "{\"id\":\"668607f2-d414-4c0d-b66b-8366de4f0798:NEW_MERCHANT\",\"kind\":\"rule_hit\",\"rule\":\"NEW_MERCHANT\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Amount looks unusually large for the customer (amount_zscore 2.362).",
+            "cited": [
+              "668607f2-d414-4c0d-b66b-8366de4f0798:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"668607f2-d414-4c0d-b66b-8366de4f0798:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":9.946,\"velocity_1h\":0,\"velocity_5m\":0,\"amount_minor\":20865,\"amount_zscore\":2.362,\"is_new_merchant\":1,\"device_failed_24h\":0,\"history_count_30d\":52,\"category_share_30d\":0.25,\"customer_devices_30d\":2,\"device_customers_30d\":1,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Model_score is very low (0.00068), but rule-based risk still applies.",
+            "cited": [
+              "668607f2-d414-4c0d-b66b-8366de4f0798:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"668607f2-d414-4c0d-b66b-8366de4f0798:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00068\",\"combined_score\":\"0.10068\"}"
+            ],
+            "supported": false
+          }
+        ]
+      },
+      {
+        "case_id": "c8778f25-5144-44d4-8e14-abd69ebdc541",
+        "error": null,
+        "claims": [
+          {
+            "claim": "VELOCITY_5M rule hit indicates very frequent recent payments.",
+            "cited": [
+              "5ed6be03-56ac-4111-b91f-d196cd428630:VELOCITY_5M",
+              "kb:handbook/H-05#0"
+            ],
+            "sources": [
+              "{\"id\":\"5ed6be03-56ac-4111-b91f-d196cd428630:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"kb:handbook/H-05#0\",\"kind\":\"policy\",\"text\":\"Handbook: Velocity limits and why they exist. Velocity rules count how many payments the same customer token made in a recent window. Four payments in five minutes or eight in one hour trigger a review. Genuine customers rarely pay that often; fraudsters testing or draining a card do. Velocity windows are kept in Redis for speed, with the same answer recomputed from Postgres history when Redis is \"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Model score is low but placed in review queue.",
+            "cited": [
+              "5ed6be03-56ac-4111-b91f-d196cd428630:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"5ed6be03-56ac-4111-b91f-d196cd428630:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00385\",\"combined_score\":\"0.35385\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Multiple prior payments occurred within 1 minute.",
+            "cited": [
+              "txn:37165968-ad9c-484e-8416-c7aac4760647",
+              "txn:078c0ef6-8407-44be-9644-cba99f15be5d",
+              "txn:8457fe57-a66f-4b8d-863f-34c7af33eb82"
+            ],
+            "sources": [
+              "{\"id\":\"txn:37165968-ad9c-484e-8416-c7aac4760647\",\"mcc\":\"5691\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"EUR\",\"merchant\":\"m_00139\",\"amount_minor\":2750,\"minutes_before\":1}",
+              "{\"id\":\"txn:078c0ef6-8407-44be-9644-cba99f15be5d\",\"mcc\":\"5691\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"EUR\",\"merchant\":\"m_00139\",\"amount_minor\":4350,\"minutes_before\":1}",
+              "{\"id\":\"txn:8457fe57-a66f-4b8d-863f-34c7af33eb82\",\"mcc\":\"5691\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"EUR\",\"merchant\":\"m_00247\",\"amount_minor\":1974,\"minutes_before\":1}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "cebed2c7-d50d-43b3-b50c-800371780a39",
+        "error": null,
+        "claims": [
+          {
+            "claim": "VELOCITY_5M rule hit indicates 4 payments in 5 minutes.",
+            "cited": [
+              "bd68e07c-0e38-4e4c-909b-0a5da98d1b21:VELOCITY_5M",
+              "bd68e07c-0e38-4e4c-909b-0a5da98d1b21:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"bd68e07c-0e38-4e4c-909b-0a5da98d1b21:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"bd68e07c-0e38-4e4c-909b-0a5da98d1b21:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":0,\"log_amount\":8.819,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":6761,\"amount_zscore\":0.488,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":25,\"category_share_30d\":0.76,\"customer_devices_30d\":0,\"device_customers_30d\":0,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Engine outcome was review despite low model score.",
+            "cited": [
+              "bd68e07c-0e38-4e4c-909b-0a5da98d1b21:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"bd68e07c-0e38-4e4c-909b-0a5da98d1b21:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00056\",\"combined_score\":\"0.35056\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "19719860-4da9-4dd4-b599-4e74d9bea0b5",
+        "error": null,
+        "claims": [
+          {
+            "claim": "CATEGORY_SHIFT fired, indicating spend in a new category for this customer.",
+            "cited": [
+              "72c39322-e8af-4743-bf32-e6525b1f9a01:CATEGORY_SHIFT",
+              "kb:handbook/H-08#0"
+            ],
+            "sources": [
+              "{\"id\":\"72c39322-e8af-4743-bf32-e6525b1f9a01:CATEGORY_SHIFT\",\"kind\":\"rule_hit\",\"rule\":\"CATEGORY_SHIFT\"}",
+              "{\"id\":\"kb:handbook/H-08#0\",\"kind\":\"policy\",\"text\":\"Handbook: Spending in a new category. CATEGORY_SHIFT fires when a customer with at least ten payments in thirty days pays in a merchant category they have never used, with an amount above their usual level. Customers change habits, so this rule carries a low weight. It is most useful together with other signals: a sudden jump from groceries and restaurants to jewelry, money transfer or betting mer\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Automated combined score routed to review despite low model_score.",
+            "cited": [
+              "72c39322-e8af-4743-bf32-e6525b1f9a01:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"72c39322-e8af-4743-bf32-e6525b1f9a01:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00064\",\"combined_score\":\"0.10064\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "0e090ddd-f155-4d65-85bf-e1a11a6dd877",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Rule hit: VELOCITY_5M triggered a review.",
+            "cited": [
+              "46ed7a59-d573-4e85-8dff-94cc6f26861a:VELOCITY_5M",
+              "kb:handbook/H-05#0"
+            ],
+            "sources": [
+              "{\"id\":\"46ed7a59-d573-4e85-8dff-94cc6f26861a:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"kb:handbook/H-05#0\",\"kind\":\"policy\",\"text\":\"Handbook: Velocity limits and why they exist. Velocity rules count how many payments the same customer token made in a recent window. Four payments in five minutes or eight in one hour trigger a review. Genuine customers rarely pay that often; fraudsters testing or draining a card do. Velocity windows are kept in Redis for speed, with the same answer recomputed from Postgres history when Redis is \"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Recent velocity shows 4 payments in 5 minutes.",
+            "cited": [
+              "46ed7a59-d573-4e85-8dff-94cc6f26861a:FEATURES",
+              "kb:handbook/H-05#0"
+            ],
+            "sources": [
+              "{\"id\":\"46ed7a59-d573-4e85-8dff-94cc6f26861a:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":7.919,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":2749,\"amount_zscore\":0.282,\"is_new_merchant\":1,\"device_failed_24h\":0,\"history_count_30d\":68,\"category_share_30d\":0.265,\"customer_devices_30d\":2,\"device_customers_30d\":1,\"device_new_for_customer\":0}",
+              "{\"id\":\"kb:handbook/H-05#0\",\"kind\":\"policy\",\"text\":\"Handbook: Velocity limits and why they exist. Velocity rules count how many payments the same customer token made in a recent window. Four payments in five minutes or eight in one hour trigger a review. Genuine customers rarely pay that often; fraudsters testing or draining a card do. Velocity windows are kept in Redis for speed, with the same answer recomputed from Postgres history when Redis is \"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Several prior payments evaluated with minutes_before=0.",
+            "cited": [
+              "txn:be9bfc2f-47ca-46c7-972e-7e85c5ccf580",
+              "txn:83153698-7af3-4e91-b7e4-8961931a27dd",
+              "txn:c42e1a10-cc45-48cd-9e3c-88bd02b0b3bd",
+              "txn:7308c5c2-d516-443d-8560-7d64ee756e78"
+            ],
+            "sources": [
+              "{\"id\":\"txn:be9bfc2f-47ca-46c7-972e-7e85c5ccf580\",\"mcc\":\"5411\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00030\",\"amount_minor\":1896,\"minutes_before\":0}",
+              "{\"id\":\"txn:83153698-7af3-4e91-b7e4-8961931a27dd\",\"mcc\":\"5411\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00335\",\"amount_minor\":4672,\"minutes_before\":0}",
+              "{\"id\":\"txn:c42e1a10-cc45-48cd-9e3c-88bd02b0b3bd\",\"mcc\":\"5812\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00001\",\"amount_minor\":1554,\"minutes_before\":0}",
+              "{\"id\":\"txn:7308c5c2-d516-443d-8560-7d64ee756e78\",\"mcc\":\"5411\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00335\",\"amount_minor\":1279,\"minutes_before\":0}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "198b296c-075e-4ed8-9816-3e21773b6924",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Velocity_5M rule hit indicates rapid payments in 5 minutes.",
+            "cited": [
+              "72e5c547-27f2-4f83-a564-28cfaaf6a96a:VELOCITY_5M",
+              "72e5c547-27f2-4f83-a564-28cfaaf6a96a:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"72e5c547-27f2-4f83-a564-28cfaaf6a96a:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"72e5c547-27f2-4f83-a564-28cfaaf6a96a:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":7.821,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":2492,\"amount_zscore\":-0.81,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":67,\"category_share_30d\":0.313,\"customer_devices_30d\":1,\"device_customers_30d\":1,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Combined score suggests review queue placement despite very low model_score.",
+            "cited": [
+              "72e5c547-27f2-4f83-a564-28cfaaf6a96a:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"72e5c547-27f2-4f83-a564-28cfaaf6a96a:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00585\",\"combined_score\":\"0.35585\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Same customer token shows velocity_1h=4 and velocity_5m=4.",
+            "cited": [
+              "72e5c547-27f2-4f83-a564-28cfaaf6a96a:FEATURES",
+              "kb:handbook/H-05#0"
+            ],
+            "sources": [
+              "{\"id\":\"72e5c547-27f2-4f83-a564-28cfaaf6a96a:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":7.821,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":2492,\"amount_zscore\":-0.81,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":67,\"category_share_30d\":0.313,\"customer_devices_30d\":1,\"device_customers_30d\":1,\"device_new_for_customer\":0}",
+              "{\"id\":\"kb:handbook/H-05#0\",\"kind\":\"policy\",\"text\":\"Handbook: Velocity limits and why they exist. Velocity rules count how many payments the same customer token made in a recent window. Four payments in five minutes or eight in one hour trigger a review. Genuine customers rarely pay that often; fraudsters testing or draining a card do. Velocity windows are kept in Redis for speed, with the same answer recomputed from Postgres history when Redis is \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "0c19ab98-3853-48dd-9935-ef55e94c5269",
+        "error": null,
+        "claims": [
+          {
+            "claim": "VELOCITY_5M rule hit indicates unusually frequent payments recently.",
+            "cited": [
+              "78448fb5-d7b3-4fb7-af9c-246a135c4df6:VELOCITY_5M",
+              "kb:handbook/H-05#0"
+            ],
+            "sources": [
+              "{\"id\":\"78448fb5-d7b3-4fb7-af9c-246a135c4df6:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"kb:handbook/H-05#0\",\"kind\":\"policy\",\"text\":\"Handbook: Velocity limits and why they exist. Velocity rules count how many payments the same customer token made in a recent window. Four payments in five minutes or eight in one hour trigger a review. Genuine customers rarely pay that often; fraudsters testing or draining a card do. Velocity windows are kept in Redis for speed, with the same answer recomputed from Postgres history when Redis is \"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Model decision requires review despite very low model_score.",
+            "cited": [
+              "78448fb5-d7b3-4fb7-af9c-246a135c4df6:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"78448fb5-d7b3-4fb7-af9c-246a135c4df6:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00071\",\"combined_score\":\"0.35071\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Recent payment velocities are elevated (velocity_5m=4, velocity_1h=4).",
+            "cited": [
+              "78448fb5-d7b3-4fb7-af9c-246a135c4df6:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"78448fb5-d7b3-4fb7-af9c-246a135c4df6:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":9.063,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":8626,\"amount_zscore\":1.742,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":89,\"category_share_30d\":0.461,\"customer_devices_30d\":1,\"device_customers_30d\":1,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "bb8dd139-6ad6-49e2-a374-0193b13e0610",
+        "error": null,
+        "claims": [
+          {
+            "claim": "High fraud probability from the model (model_score 0.65771).",
+            "cited": [
+              "6992df57-6526-4d53-b01c-e15f697d3445:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"6992df57-6526-4d53-b01c-e15f697d3445:SCORES\",\"kind\":\"scores\",\"decision\":\"decline\",\"model_score\":\"0.65771\",\"combined_score\":\"0.90771\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Rule hit: shared device across multiple customers.",
+            "cited": [
+              "6992df57-6526-4d53-b01c-e15f697d3445:SHARED_DEVICE",
+              "6992df57-6526-4d53-b01c-e15f697d3445:FEATURES",
+              "6992df57-6526-4d53-b01c-e15f697d3445:DEVICE"
+            ],
+            "sources": [
+              "{\"id\":\"6992df57-6526-4d53-b01c-e15f697d3445:SHARED_DEVICE\",\"kind\":\"rule_hit\",\"rule\":\"SHARED_DEVICE\"}",
+              "{\"id\":\"6992df57-6526-4d53-b01c-e15f697d3445:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":10.286,\"velocity_1h\":1,\"velocity_5m\":1,\"amount_minor\":29317,\"amount_zscore\":0.0,\"is_new_merchant\":1,\"device_failed_24h\":0,\"history_count_30d\":1,\"category_share_30d\":0.0,\"customer_devices_30d\":1,\"device_customers_30d\":4,\"device_new_for_customer\":0}",
+              "{\"id\":\"6992df57-6526-4d53-b01c-e15f697d3445:DEVICE\",\"kind\":\"device_link\",\"device_id\":\"ring_0138_dev\",\"failed_24h\":0,\"payments_30d\":8,\"customers_30d\":4,\"other_customers\":[\"cus_r138_02\",\"cus_r138_01\",\"cus_r138_00\"]}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Same-day prior payment exists and was evaluated.",
+            "cited": [
+              "txn:c96f1626-09c5-4d6a-aecf-d49fbc56f001"
+            ],
+            "sources": [
+              "{\"id\":\"txn:c96f1626-09c5-4d6a-aecf-d49fbc56f001\",\"mcc\":\"4829\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"GBP\",\"merchant\":\"m_00024\",\"amount_minor\":10496,\"minutes_before\":0}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "d03b4dad-1ab0-42fd-bc70-e35ac42eb121",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Velocity_5M rule hit indicates unusually frequent payments.",
+            "cited": [
+              "4d33f64e-2532-4f4e-8c9b-5c76a204f227:VELOCITY_5M",
+              "4d33f64e-2532-4f4e-8c9b-5c76a204f227:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"4d33f64e-2532-4f4e-8c9b-5c76a204f227:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"4d33f64e-2532-4f4e-8c9b-5c76a204f227:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":0,\"log_amount\":7.657,\"velocity_1h\":5,\"velocity_5m\":5,\"amount_minor\":2115,\"amount_zscore\":-0.913,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":85,\"category_share_30d\":0.506,\"customer_devices_30d\":0,\"device_customers_30d\":0,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Multiple prior payments occurred 1 minute before this transaction.",
+            "cited": [
+              "txn:8517e398-53dc-43fb-973c-427057924753",
+              "txn:8b55248d-ea84-4031-8acb-67755d5b3945",
+              "txn:ab574467-5fc5-4cd1-87b8-41e67d767be9",
+              "txn:6982d823-8c73-4623-9bbe-6f4b6f4a5890",
+              "txn:cd3f8f10-0c55-4b58-9575-b6b92d6dff89"
+            ],
+            "sources": [
+              "{\"id\":\"txn:8517e398-53dc-43fb-973c-427057924753\",\"mcc\":\"5814\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00188\",\"amount_minor\":3078,\"minutes_before\":1}",
+              "{\"id\":\"txn:8b55248d-ea84-4031-8acb-67755d5b3945\",\"mcc\":\"5999\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00049\",\"amount_minor\":8807,\"minutes_before\":1}",
+              "{\"id\":\"txn:ab574467-5fc5-4cd1-87b8-41e67d767be9\",\"mcc\":\"5999\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00049\",\"amount_minor\":2490,\"minutes_before\":1}",
+              "{\"id\":\"txn:6982d823-8c73-4623-9bbe-6f4b6f4a5890\",\"mcc\":\"5814\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00188\",\"amount_minor\":2167,\"minutes_before\":1}",
+              "{\"id\":\"txn:cd3f8f10-0c55-4b58-9575-b6b92d6dff89\",\"mcc\":\"5999\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00049\",\"amount_minor\":1884,\"minutes_before\":1}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "9f38ec9d-810d-4c55-b0ca-1742a36d82b8",
+        "error": null,
+        "claims": [
+          {
+            "claim": "AMOUNT_ZSCORE flagged an unusually large amount (z-score 3.626).",
+            "cited": [
+              "22a03479-65d0-4027-addc-db6c96bb9a51:AMOUNT_ZSCORE",
+              "22a03479-65d0-4027-addc-db6c96bb9a51:FEATURES",
+              "kb:handbook/H-06#0"
+            ],
+            "sources": [
+              "{\"id\":\"22a03479-65d0-4027-addc-db6c96bb9a51:AMOUNT_ZSCORE\",\"kind\":\"rule_hit\",\"rule\":\"AMOUNT_ZSCORE\"}",
+              "{\"id\":\"22a03479-65d0-4027-addc-db6c96bb9a51:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":0,\"log_amount\":9.526,\"velocity_1h\":2,\"velocity_5m\":2,\"amount_minor\":13716,\"amount_zscore\":3.626,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":74,\"category_share_30d\":0.635,\"customer_devices_30d\":0,\"device_customers_30d\":0,\"device_new_for_customer\":0}",
+              "{\"id\":\"kb:handbook/H-06#0\",\"kind\":\"policy\",\"text\":\"Handbook: Unusual amounts. The AMOUNT_ZSCORE rule compares a payment with the customer's own history. It uses the logarithm of the amount and flags payments whose z-score is 3.5 or more, which in practice means far larger than anything the customer usually spends. The rule needs at least five earlier payments; a brand-new customer has no baseline.\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Automated decision suggests review with low model_score.",
+            "cited": [
+              "22a03479-65d0-4027-addc-db6c96bb9a51:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"22a03479-65d0-4027-addc-db6c96bb9a51:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00004\",\"combined_score\":\"0.20004\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "43f0e740-fdda-4cd6-a7df-da927d30ad8e",
+        "error": null,
+        "claims": [
+          {
+            "claim": "New merchant indicator present.",
+            "cited": [
+              "37106fc5-dafa-4e59-b691-085774debb5e:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"37106fc5-dafa-4e59-b691-085774debb5e:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":8.389,\"velocity_1h\":1,\"velocity_5m\":1,\"amount_minor\":4396,\"amount_zscore\":0.38,\"is_new_merchant\":1,\"device_failed_24h\":0,\"history_count_30d\":72,\"category_share_30d\":0.0,\"customer_devices_30d\":3,\"device_customers_30d\":2,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "High customer history count over 30 days (72).",
+            "cited": [
+              "37106fc5-dafa-4e59-b691-085774debb5e:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"37106fc5-dafa-4e59-b691-085774debb5e:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":8.389,\"velocity_1h\":1,\"velocity_5m\":1,\"amount_minor\":4396,\"amount_zscore\":0.38,\"is_new_merchant\":1,\"device_failed_24h\":0,\"history_count_30d\":72,\"category_share_30d\":0.0,\"customer_devices_30d\":3,\"device_customers_30d\":2,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Merchant has zero customer payments in prior 30 days.",
+            "cited": [
+              "merchant:m_00127:6e5b1bcd"
+            ],
+            "sources": [
+              "{\"id\":\"merchant:m_00127:6e5b1bcd\",\"kind\":\"merchant_stats\",\"client_payments_30d\":1216,\"median_amount_minor\":3516,\"customer_payments_30d\":0}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "24131baf-46f9-43a6-aa31-828b1b875510",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Velocity rule triggered (VELOCITY_5M).",
+            "cited": [
+              "116cad10-3cb5-4a40-8a26-a9afc56de480:VELOCITY_5M"
+            ],
+            "sources": [
+              "{\"id\":\"116cad10-3cb5-4a40-8a26-a9afc56de480:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Model_score indicates low fraud probability (0.00160).",
+            "cited": [
+              "116cad10-3cb5-4a40-8a26-a9afc56de480:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"116cad10-3cb5-4a40-8a26-a9afc56de480:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00160\",\"combined_score\":\"0.35160\"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "a86ec0e2-0495-4d38-86fc-c01f43ce7dcb",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Velocity rule triggered in the last 5 minutes.",
+            "cited": [
+              "08cb05c7-84c6-4a70-831a-d4305c085d74:VELOCITY_5M",
+              "08cb05c7-84c6-4a70-831a-d4305c085d74:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"08cb05c7-84c6-4a70-831a-d4305c085d74:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"08cb05c7-84c6-4a70-831a-d4305c085d74:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":7.72,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":2251,\"amount_zscore\":-1.452,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":75,\"category_share_30d\":0.307,\"customer_devices_30d\":2,\"device_customers_30d\":1,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Multiple prior payments occurred at the same time (minutes_before=0).",
+            "cited": [
+              "txn:effe323c-9e8b-4aa2-941b-3890f42a4d59",
+              "txn:e6c25215-d8c3-4fe9-99d0-c59f849dcc10",
+              "txn:b8df5897-708d-4b51-ac00-dbe776fc4836",
+              "txn:8986ffe1-3add-458c-a6c2-27320b0d4ea8"
+            ],
+            "sources": [
+              "{\"id\":\"txn:effe323c-9e8b-4aa2-941b-3890f42a4d59\",\"mcc\":\"5541\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00319\",\"amount_minor\":2941,\"minutes_before\":0}",
+              "{\"id\":\"txn:e6c25215-d8c3-4fe9-99d0-c59f849dcc10\",\"mcc\":\"5814\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00175\",\"amount_minor\":4621,\"minutes_before\":0}",
+              "{\"id\":\"txn:b8df5897-708d-4b51-ac00-dbe776fc4836\",\"mcc\":\"5814\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00175\",\"amount_minor\":5497,\"minutes_before\":0}",
+              "{\"id\":\"txn:8986ffe1-3add-458c-a6c2-27320b0d4ea8\",\"mcc\":\"5814\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00010\",\"amount_minor\":6963,\"minutes_before\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Manual review outcome aligns with soft rule/threshold overlap.",
+            "cited": [
+              "08cb05c7-84c6-4a70-831a-d4305c085d74:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"08cb05c7-84c6-4a70-831a-d4305c085d74:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.04434\",\"combined_score\":\"0.39434\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "2d0fa771-7465-4772-a6a7-b9a6ad73a48b",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Velocity_5M rule triggered, indicating unusually fast recent payments.",
+            "cited": [
+              "8aa1e0e4-a32f-4172-8adf-0148dad3e0ca:VELOCITY_5M",
+              "8aa1e0e4-a32f-4172-8adf-0148dad3e0ca:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"8aa1e0e4-a32f-4172-8adf-0148dad3e0ca:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"8aa1e0e4-a32f-4172-8adf-0148dad3e0ca:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":8.326,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":4128,\"amount_zscore\":0.837,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":36,\"category_share_30d\":0.833,\"customer_devices_30d\":1,\"device_customers_30d\":1,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Multiple prior payments occurred at nearly the same time (minutes_before=0).",
+            "cited": [
+              "txn:82759557-a609-494f-a345-77251a00a0c8",
+              "txn:6d72e625-27d7-46f4-97f9-76d5fc9c077f",
+              "txn:ec6a4a45-47b2-42f0-aa5e-704872d2ab00",
+              "txn:6d191e69-3590-497e-880d-bd454034485a"
+            ],
+            "sources": [
+              "{\"id\":\"txn:82759557-a609-494f-a345-77251a00a0c8\",\"mcc\":\"5814\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"EUR\",\"merchant\":\"m_00276\",\"amount_minor\":1747,\"minutes_before\":0}",
+              "{\"id\":\"txn:6d72e625-27d7-46f4-97f9-76d5fc9c077f\",\"mcc\":\"5814\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"EUR\",\"merchant\":\"m_00269\",\"amount_minor\":2665,\"minutes_before\":0}",
+              "{\"id\":\"txn:ec6a4a45-47b2-42f0-aa5e-704872d2ab00\",\"mcc\":\"5814\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"EUR\",\"merchant\":\"m_00084\",\"amount_minor\":31944,\"minutes_before\":0}",
+              "{\"id\":\"txn:6d191e69-3590-497e-880d-bd454034485a\",\"mcc\":\"5814\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"EUR\",\"merchant\":\"m_00301\",\"amount_minor\":1791,\"minutes_before\":0}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "bbaf30b5-d5eb-4b28-8ca3-b36141aebe25",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Velocity_5M rule hit indicates very frequent payments within 5 minutes.",
+            "cited": [
+              "0a7e7fe0-f0cb-48ca-84dc-4b0371fb66a6:VELOCITY_5M",
+              "kb:handbook/H-05#0"
+            ],
+            "sources": [
+              "{\"id\":\"0a7e7fe0-f0cb-48ca-84dc-4b0371fb66a6:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"kb:handbook/H-05#0\",\"kind\":\"policy\",\"text\":\"Handbook: Velocity limits and why they exist. Velocity rules count how many payments the same customer token made in a recent window. Four payments in five minutes or eight in one hour trigger a review. Genuine customers rarely pay that often; fraudsters testing or draining a card do. Velocity windows are kept in Redis for speed, with the same answer recomputed from Postgres history when Redis is \"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Multiple prior payments evaluated with 0 minutes before suggests rapid activity.",
+            "cited": [
+              "txn:b2e003bc-de02-4b6d-89c3-65bc89217ca4",
+              "txn:1c82aafa-80b9-4872-9064-43be338c1fc8",
+              "txn:2b9ff91a-73df-4ce7-af3f-346751d373c4",
+              "txn:ee38f6c7-43df-4baf-be00-b85ccfc8a462"
+            ],
+            "sources": [
+              "{\"id\":\"txn:b2e003bc-de02-4b6d-89c3-65bc89217ca4\",\"mcc\":\"5691\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00247\",\"amount_minor\":6757,\"minutes_before\":0}",
+              "{\"id\":\"txn:1c82aafa-80b9-4872-9064-43be338c1fc8\",\"mcc\":\"5691\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00247\",\"amount_minor\":12297,\"minutes_before\":0}",
+              "{\"id\":\"txn:2b9ff91a-73df-4ce7-af3f-346751d373c4\",\"mcc\":\"5999\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00273\",\"amount_minor\":1390,\"minutes_before\":0}",
+              "{\"id\":\"txn:ee38f6c7-43df-4baf-be00-b85ccfc8a462\",\"mcc\":\"5999\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00223\",\"amount_minor\":2622,\"minutes_before\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Combined score falls in the review band despite low model_score.",
+            "cited": [
+              "0a7e7fe0-f0cb-48ca-84dc-4b0371fb66a6:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"0a7e7fe0-f0cb-48ca-84dc-4b0371fb66a6:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00289\",\"combined_score\":\"0.35289\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "b7cd7861-7fb6-4a7b-9e19-c0de4eb57b2e",
+        "error": null,
+        "claims": [
+          {
+            "claim": "High model fraud probability (0.87843).",
+            "cited": [
+              "f15337c6-805a-4e43-ab4d-128baba60909:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"f15337c6-805a-4e43-ab4d-128baba60909:SCORES\",\"kind\":\"scores\",\"decision\":\"decline\",\"model_score\":\"0.87843\",\"combined_score\":\"1.00000\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Rule hit: SHARED_DEVICE indicates device reuse across customers.",
+            "cited": [
+              "f15337c6-805a-4e43-ab4d-128baba60909:SHARED_DEVICE"
+            ],
+            "sources": [
+              "{\"id\":\"f15337c6-805a-4e43-ab4d-128baba60909:SHARED_DEVICE\",\"kind\":\"rule_hit\",\"rule\":\"SHARED_DEVICE\"}"
+            ],
+            "supported": false
+          }
+        ]
+      },
+      {
+        "case_id": "3c4db7b9-8dec-4bab-9df1-166b984b6c01",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Rule NEW_MERCHANT fired, indicating first payment to new merchant.",
+            "cited": [
+              "4de54b6b-d75c-4756-b770-0773f123749d:NEW_MERCHANT"
+            ],
+            "sources": [
+              "{\"id\":\"4de54b6b-d75c-4756-b770-0773f123749d:NEW_MERCHANT\",\"kind\":\"rule_hit\",\"rule\":\"NEW_MERCHANT\"}"
+            ],
+            "supported": false
+          },
+          {
+            "claim": "Amount has high z-score (2.207) on this first payment.",
+            "cited": [
+              "4de54b6b-d75c-4756-b770-0773f123749d:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"4de54b6b-d75c-4756-b770-0773f123749d:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":9.244,\"velocity_1h\":0,\"velocity_5m\":0,\"amount_minor\":10346,\"amount_zscore\":2.207,\"is_new_merchant\":1,\"device_failed_24h\":0,\"history_count_30d\":66,\"category_share_30d\":0.318,\"customer_devices_30d\":2,\"device_customers_30d\":1,\"device_new_for_customer\":0}"
+            ],
+            "supported": false
+          }
+        ]
+      },
+      {
+        "case_id": "3f91d6a4-0d82-40d5-8ac1-bf669139561c",
+        "error": null,
+        "claims": [
+          {
+            "claim": "VELOCITY_5M rule hit suggests excessive payments within five minutes.",
+            "cited": [
+              "9c1f21b4-be7d-4827-9441-8303bea06170:VELOCITY_5M",
+              "kb:handbook/H-05#0"
+            ],
+            "sources": [
+              "{\"id\":\"9c1f21b4-be7d-4827-9441-8303bea06170:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"kb:handbook/H-05#0\",\"kind\":\"policy\",\"text\":\"Handbook: Velocity limits and why they exist. Velocity rules count how many payments the same customer token made in a recent window. Four payments in five minutes or eight in one hour trigger a review. Genuine customers rarely pay that often; fraudsters testing or draining a card do. Velocity windows are kept in Redis for speed, with the same answer recomputed from Postgres history when Redis is \"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "ML model fraud probability is high at 0.79789.",
+            "cited": [
+              "9c1f21b4-be7d-4827-9441-8303bea06170:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"9c1f21b4-be7d-4827-9441-8303bea06170:SCORES\",\"kind\":\"scores\",\"decision\":\"decline\",\"model_score\":\"0.79789\",\"combined_score\":\"1.00000\"}"
+            ],
+            "supported": false
+          },
+          {
+            "claim": "Velocity_5m feature value is 5, consistent with the rule condition.",
+            "cited": [
+              "9c1f21b4-be7d-4827-9441-8303bea06170:FEATURES",
+              "kb:handbook/H-05#0"
+            ],
+            "sources": [
+              "{\"id\":\"9c1f21b4-be7d-4827-9441-8303bea06170:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":5.389,\"velocity_1h\":5,\"velocity_5m\":5,\"amount_minor\":218,\"amount_zscore\":-2.717,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":75,\"category_share_30d\":0.04,\"customer_devices_30d\":3,\"device_customers_30d\":1,\"device_new_for_customer\":0}",
+              "{\"id\":\"kb:handbook/H-05#0\",\"kind\":\"policy\",\"text\":\"Handbook: Velocity limits and why they exist. Velocity rules count how many payments the same customer token made in a recent window. Four payments in five minutes or eight in one hour trigger a review. Genuine customers rarely pay that often; fraudsters testing or draining a card do. Velocity windows are kept in Redis for speed, with the same answer recomputed from Postgres history when Redis is \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "6b07d3ce-2246-463c-9ea9-84f3ec9d4254",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Rule hit: new merchant for first-time merchant.",
+            "cited": [
+              "0f7cf01f-1414-4c26-bbec-03797b85977d:NEW_MERCHANT"
+            ],
+            "sources": [
+              "{\"id\":\"0f7cf01f-1414-4c26-bbec-03797b85977d:NEW_MERCHANT\",\"kind\":\"rule_hit\",\"rule\":\"NEW_MERCHANT\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Amount is unusually large (amount_zscore 2.359).",
+            "cited": [
+              "0f7cf01f-1414-4c26-bbec-03797b85977d:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"0f7cf01f-1414-4c26-bbec-03797b85977d:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":9.314,\"velocity_1h\":0,\"velocity_5m\":0,\"amount_minor\":11094,\"amount_zscore\":2.359,\"is_new_merchant\":1,\"device_failed_24h\":0,\"history_count_30d\":29,\"category_share_30d\":0.724,\"customer_devices_30d\":2,\"device_customers_30d\":1,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Model probability of fraud is very low (model_score 0.00001).",
+            "cited": [
+              "0f7cf01f-1414-4c26-bbec-03797b85977d:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"0f7cf01f-1414-4c26-bbec-03797b85977d:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00001\",\"combined_score\":\"0.10001\"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "42e3a15a-0750-4025-96dc-a17dc3dc867d",
+        "error": null,
+        "claims": [
+          {
+            "claim": "CATEGORY_SHIFT rule fired for spending in a new category.",
+            "cited": [
+              "f9b508e4-3475-4578-94b1-34261b286ca4:CATEGORY_SHIFT",
+              "kb:handbook/H-08#0"
+            ],
+            "sources": [
+              "{\"id\":\"f9b508e4-3475-4578-94b1-34261b286ca4:CATEGORY_SHIFT\",\"kind\":\"rule_hit\",\"rule\":\"CATEGORY_SHIFT\"}",
+              "{\"id\":\"kb:handbook/H-08#0\",\"kind\":\"policy\",\"text\":\"Handbook: Spending in a new category. CATEGORY_SHIFT fires when a customer with at least ten payments in thirty days pays in a merchant category they have never used, with an amount above their usual level. Customers change habits, so this rule carries a low weight. It is most useful together with other signals: a sudden jump from groceries and restaurants to jewelry, money transfer or betting mer\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "New merchant/category signals present in features (is_new_merchant=1, category_share_30d=0).",
+            "cited": [
+              "f9b508e4-3475-4578-94b1-34261b286ca4:FEATURES",
+              "kb:handbook/H-08#0"
+            ],
+            "sources": [
+              "{\"id\":\"f9b508e4-3475-4578-94b1-34261b286ca4:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":9.489,\"velocity_1h\":3,\"velocity_5m\":3,\"amount_minor\":13206,\"amount_zscore\":1.416,\"is_new_merchant\":1,\"device_failed_24h\":0,\"history_count_30d\":71,\"category_share_30d\":0.0,\"customer_devices_30d\":1,\"device_customers_30d\":1,\"device_new_for_customer\":0}",
+              "{\"id\":\"kb:handbook/H-08#0\",\"kind\":\"policy\",\"text\":\"Handbook: Spending in a new category. CATEGORY_SHIFT fires when a customer with at least ten payments in thirty days pays in a merchant category they have never used, with an amount above their usual level. Customers change habits, so this rule carries a low weight. It is most useful together with other signals: a sudden jump from groceries and restaurants to jewelry, money transfer or betting mer\"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "9dd47684-be02-436a-9b31-866acbce354b",
+        "error": null,
+        "claims": [
+          {
+            "claim": "VELOCITY_5M rule hit indicates very frequent payments in 5 minutes.",
+            "cited": [
+              "ae79e5f7-bde2-47ca-b820-501f1a842e83:VELOCITY_5M",
+              "ae79e5f7-bde2-47ca-b820-501f1a842e83:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"ae79e5f7-bde2-47ca-b820-501f1a842e83:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"ae79e5f7-bde2-47ca-b820-501f1a842e83:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":0,\"log_amount\":8.977,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":7921,\"amount_zscore\":1.251,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":32,\"category_share_30d\":0.281,\"customer_devices_30d\":0,\"device_customers_30d\":0,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Combined score is in the review range requiring analyst confirmation.",
+            "cited": [
+              "ae79e5f7-bde2-47ca-b820-501f1a842e83:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"ae79e5f7-bde2-47ca-b820-501f1a842e83:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.03609\",\"combined_score\":\"0.38609\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Scoring features show recent payment velocity (velocity_5m=4, velocity_1h=4).",
+            "cited": [
+              "ae79e5f7-bde2-47ca-b820-501f1a842e83:FEATURES",
+              "kb:handbook/H-05#0"
+            ],
+            "sources": [
+              "{\"id\":\"ae79e5f7-bde2-47ca-b820-501f1a842e83:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":0,\"log_amount\":8.977,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":7921,\"amount_zscore\":1.251,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":32,\"category_share_30d\":0.281,\"customer_devices_30d\":0,\"device_customers_30d\":0,\"device_new_for_customer\":0}",
+              "{\"id\":\"kb:handbook/H-05#0\",\"kind\":\"policy\",\"text\":\"Handbook: Velocity limits and why they exist. Velocity rules count how many payments the same customer token made in a recent window. Four payments in five minutes or eight in one hour trigger a review. Genuine customers rarely pay that often; fraudsters testing or draining a card do. Velocity windows are kept in Redis for speed, with the same answer recomputed from Postgres history when Redis is \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "4109c3cc-ed6c-4523-8d32-7245a42f6c04",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Automated model routed to review (model_score=0.12653).",
+            "cited": [
+              "d5923072-f2aa-4eb1-ae5f-8dd5fa980f10:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"d5923072-f2aa-4eb1-ae5f-8dd5fa980f10:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.12653\",\"combined_score\":\"0.12653\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Features show new merchant and no recent payment velocity (1h=0, 5m=0).",
+            "cited": [
+              "d5923072-f2aa-4eb1-ae5f-8dd5fa980f10:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"d5923072-f2aa-4eb1-ae5f-8dd5fa980f10:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":8.414,\"velocity_1h\":0,\"velocity_5m\":0,\"amount_minor\":4508,\"amount_zscore\":0.104,\"is_new_merchant\":1,\"device_failed_24h\":0,\"history_count_30d\":13,\"category_share_30d\":0.0,\"customer_devices_30d\":2,\"device_customers_30d\":1,\"device_new_for_customer\":1}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "83b9793b-641a-4716-bfb4-6df174102683",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Velocity_5M rule hit indicates excessive payments in 5 minutes.",
+            "cited": [
+              "b8585e12-7d56-4c92-b6d7-f2e66df243f4:VELOCITY_5M",
+              "kb:handbook/H-05#0"
+            ],
+            "sources": [
+              "{\"id\":\"b8585e12-7d56-4c92-b6d7-f2e66df243f4:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"kb:handbook/H-05#0\",\"kind\":\"policy\",\"text\":\"Handbook: Velocity limits and why they exist. Velocity rules count how many payments the same customer token made in a recent window. Four payments in five minutes or eight in one hour trigger a review. Genuine customers rarely pay that often; fraudsters testing or draining a card do. Velocity windows are kept in Redis for speed, with the same answer recomputed from Postgres history when Redis is \"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "High recent activity: velocity_1h=4 and velocity_5m=4.",
+            "cited": [
+              "b8585e12-7d56-4c92-b6d7-f2e66df243f4:FEATURES",
+              "kb:handbook/H-05#0"
+            ],
+            "sources": [
+              "{\"id\":\"b8585e12-7d56-4c92-b6d7-f2e66df243f4:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":6.073,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":433,\"amount_zscore\":-2.142,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":74,\"category_share_30d\":0.027,\"customer_devices_30d\":3,\"device_customers_30d\":1,\"device_new_for_customer\":0}",
+              "{\"id\":\"kb:handbook/H-05#0\",\"kind\":\"policy\",\"text\":\"Handbook: Velocity limits and why they exist. Velocity rules count how many payments the same customer token made in a recent window. Four payments in five minutes or eight in one hour trigger a review. Genuine customers rarely pay that often; fraudsters testing or draining a card do. Velocity windows are kept in Redis for speed, with the same answer recomputed from Postgres history when Redis is \"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "ML model_score is 0.65869 (higher indicates higher fraud risk).",
+            "cited": [
+              "b8585e12-7d56-4c92-b6d7-f2e66df243f4:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"b8585e12-7d56-4c92-b6d7-f2e66df243f4:SCORES\",\"kind\":\"scores\",\"decision\":\"decline\",\"model_score\":\"0.65869\",\"combined_score\":\"1.00000\"}"
+            ],
+            "supported": false
+          }
+        ]
+      },
+      {
+        "case_id": "cf6a31e4-6853-475b-8587-baa853f7bc05",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Unusually large amount versus customer history (AMOUNT_ZSCORE).",
+            "cited": [
+              "txn:2412bf3a-3428-4fd9-a6aa-de1b91f34ebd",
+              "53994e7f-5245-4df3-ba0d-71be3c760dbe:AMOUNT_ZSCORE",
+              "53994e7f-5245-4df3-ba0d-71be3c760dbe:FEATURES",
+              "kb:handbook/H-06#0"
+            ],
+            "sources": [
+              "{\"id\":\"txn:2412bf3a-3428-4fd9-a6aa-de1b91f34ebd\",\"mcc\":\"4111\",\"kind\":\"payment\",\"currency\":\"USD\",\"merchant\":\"m_00099\",\"amount_minor\":29176}",
+              "{\"id\":\"53994e7f-5245-4df3-ba0d-71be3c760dbe:AMOUNT_ZSCORE\",\"kind\":\"rule_hit\",\"rule\":\"AMOUNT_ZSCORE\"}",
+              "{\"id\":\"53994e7f-5245-4df3-ba0d-71be3c760dbe:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":0,\"log_amount\":10.281,\"velocity_1h\":0,\"velocity_5m\":0,\"amount_minor\":29176,\"amount_zscore\":3.832,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":61,\"category_share_30d\":0.557,\"customer_devices_30d\":0,\"device_customers_30d\":0,\"device_new_for_customer\":0}",
+              "{\"id\":\"kb:handbook/H-06#0\",\"kind\":\"policy\",\"text\":\"Handbook: Unusual amounts. The AMOUNT_ZSCORE rule compares a payment with the customer's own history. It uses the logarithm of the amount and flags payments whose z-score is 3.5 or more, which in practice means far larger than anything the customer usually spends. The rule needs at least five earlier payments; a brand-new customer has no baseline.\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Automated engine routed this payment to review instead of auto-settling.",
+            "cited": [
+              "53994e7f-5245-4df3-ba0d-71be3c760dbe:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"53994e7f-5245-4df3-ba0d-71be3c760dbe:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00002\",\"combined_score\":\"0.20002\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "408b6f2f-0c6b-438c-a2d5-1e4afb0a2487",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Rule hit: velocity in last 5 minutes triggered review.",
+            "cited": [
+              "a40d2188-7e57-494c-8d33-cafcba004a2b:VELOCITY_5M"
+            ],
+            "sources": [
+              "{\"id\":\"a40d2188-7e57-494c-8d33-cafcba004a2b:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Model outputs low risk probability but decision is still review.",
+            "cited": [
+              "a40d2188-7e57-494c-8d33-cafcba004a2b:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"a40d2188-7e57-494c-8d33-cafcba004a2b:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.01865\",\"combined_score\":\"0.36865\"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "7d536f5b-634f-43c7-a57a-d2f8475b5f6a",
+        "error": null,
+        "claims": [
+          {
+            "claim": "AMOUNT_ZSCORE indicates unusually high amount vs customer baseline.",
+            "cited": [
+              "f0e292e9-2416-4331-a413-1bae7b25a928:AMOUNT_ZSCORE",
+              "f0e292e9-2416-4331-a413-1bae7b25a928:FEATURES",
+              "kb:handbook/H-06#0"
+            ],
+            "sources": [
+              "{\"id\":\"f0e292e9-2416-4331-a413-1bae7b25a928:AMOUNT_ZSCORE\",\"kind\":\"rule_hit\",\"rule\":\"AMOUNT_ZSCORE\"}",
+              "{\"id\":\"f0e292e9-2416-4331-a413-1bae7b25a928:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":0,\"log_amount\":11.73,\"velocity_1h\":2,\"velocity_5m\":2,\"amount_minor\":124188,\"amount_zscore\":5.489,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":74,\"category_share_30d\":0.189,\"customer_devices_30d\":0,\"device_customers_30d\":0,\"device_new_for_customer\":0}",
+              "{\"id\":\"kb:handbook/H-06#0\",\"kind\":\"policy\",\"text\":\"Handbook: Unusual amounts. The AMOUNT_ZSCORE rule compares a payment with the customer's own history. It uses the logarithm of the amount and flags payments whose z-score is 3.5 or more, which in practice means far larger than anything the customer usually spends. The rule needs at least five earlier payments; a brand-new customer has no baseline.\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Automated system put transaction into review queue (combined_score band).",
+            "cited": [
+              "f0e292e9-2416-4331-a413-1bae7b25a928:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"f0e292e9-2416-4331-a413-1bae7b25a928:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00492\",\"combined_score\":\"0.20492\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "40228123-864f-4495-a66a-d425214eb535",
+        "error": null,
+        "claims": [
+          {
+            "claim": "VELOCITY_5M rule hit indicates rapid payments recently.",
+            "cited": [
+              "138e4914-02b0-49dd-aeef-ff9e4a02a347:VELOCITY_5M"
+            ],
+            "sources": [
+              "{\"id\":\"138e4914-02b0-49dd-aeef-ff9e4a02a347:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "ML model score is low but marked for review.",
+            "cited": [
+              "138e4914-02b0-49dd-aeef-ff9e4a02a347:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"138e4914-02b0-49dd-aeef-ff9e4a02a347:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.01349\",\"combined_score\":\"0.36349\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Recent activity shows multiple payments in 1h and 5m windows.",
+            "cited": [
+              "138e4914-02b0-49dd-aeef-ff9e4a02a347:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"138e4914-02b0-49dd-aeef-ff9e4a02a347:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":8.263,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":3878,\"amount_zscore\":-0.26,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":31,\"category_share_30d\":0.29,\"customer_devices_30d\":1,\"device_customers_30d\":1,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "8f21d7d2-44a4-4a81-a273-af0de1b64aa1",
+        "error": null,
+        "claims": [
+          {
+            "claim": "ML fraud probability is high (model_score 0.93487).",
+            "cited": [
+              "1bc92634-c57f-4728-a299-b44542395c79:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"1bc92634-c57f-4728-a299-b44542395c79:SCORES\",\"kind\":\"scores\",\"decision\":\"decline\",\"model_score\":\"0.93487\",\"combined_score\":\"1.00000\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Rule hit: shared device flagged for this transaction.",
+            "cited": [
+              "1bc92634-c57f-4728-a299-b44542395c79:SHARED_DEVICE"
+            ],
+            "sources": [
+              "{\"id\":\"1bc92634-c57f-4728-a299-b44542395c79:SHARED_DEVICE\",\"kind\":\"rule_hit\",\"rule\":\"SHARED_DEVICE\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Transaction appears for a new merchant with limited customer/payment history (is_new_merchant=1, history_count_30d=2).",
+            "cited": [
+              "1bc92634-c57f-4728-a299-b44542395c79:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"1bc92634-c57f-4728-a299-b44542395c79:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":9.691,\"velocity_1h\":2,\"velocity_5m\":2,\"amount_minor\":16171,\"amount_zscore\":0.0,\"is_new_merchant\":1,\"device_failed_24h\":0,\"history_count_30d\":2,\"category_share_30d\":0.0,\"customer_devices_30d\":1,\"device_customers_30d\":5,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "6edaba3f-0fd2-477e-8245-0956bf5cf22e",
+        "error": null,
+        "claims": [
+          {
+            "claim": "First payment to a new merchant triggered NEW_MERCHANT rule hit.",
+            "cited": [
+              "85f21595-9cd3-4a09-a3fe-3e05802094bf:NEW_MERCHANT"
+            ],
+            "sources": [
+              "{\"id\":\"85f21595-9cd3-4a09-a3fe-3e05802094bf:NEW_MERCHANT\",\"kind\":\"rule_hit\",\"rule\":\"NEW_MERCHANT\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Payment amount is unusually large (amount_zscore 2.281).",
+            "cited": [
+              "85f21595-9cd3-4a09-a3fe-3e05802094bf:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"85f21595-9cd3-4a09-a3fe-3e05802094bf:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":8.578,\"velocity_1h\":0,\"velocity_5m\":0,\"amount_minor\":5311,\"amount_zscore\":2.281,\"is_new_merchant\":1,\"device_failed_24h\":0,\"history_count_30d\":47,\"category_share_30d\":0.234,\"customer_devices_30d\":1,\"device_customers_30d\":1,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Handbook flags NEW_MERCHANT with amount z-score \u22652 as a signal.",
+            "cited": [
+              "kb:handbook/H-07#0"
+            ],
+            "sources": [
+              "{\"id\":\"kb:handbook/H-07#0\",\"kind\":\"policy\",\"text\":\"Handbook: First payment to a new merchant. A first payment to a merchant is normal on its own. It becomes a signal when it is also unusually large for the customer: NEW_MERCHANT fires for a first-time merchant combined with an amount z-score of at least 2. Fraudsters who take over an account often spend at a merchant the real owner never used. Analysts should look at the merchant category and the \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "2b661dbf-1562-4707-9fb3-b7aaf4d1d864",
+        "error": null,
+        "claims": [
+          {
+            "claim": "New merchant rule triggered.",
+            "cited": [
+              "598c5cb6-11b4-451a-b07d-11c713846c98:NEW_MERCHANT"
+            ],
+            "sources": [
+              "{\"id\":\"598c5cb6-11b4-451a-b07d-11c713846c98:NEW_MERCHANT\",\"kind\":\"rule_hit\",\"rule\":\"NEW_MERCHANT\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Amount is unusually large (amount z-score 3.343).",
+            "cited": [
+              "598c5cb6-11b4-451a-b07d-11c713846c98:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"598c5cb6-11b4-451a-b07d-11c713846c98:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":11.142,\"velocity_1h\":0,\"velocity_5m\":0,\"amount_minor\":68980,\"amount_zscore\":3.343,\"is_new_merchant\":1,\"device_failed_24h\":0,\"history_count_30d\":26,\"category_share_30d\":0.769,\"customer_devices_30d\":1,\"device_customers_30d\":1,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "c86eb993-b5bd-4209-a0dc-1ed082c9419b",
+        "error": null,
+        "claims": [
+          {
+            "claim": "First payment to a new merchant fired NEW_MERCHANT rule.",
+            "cited": [
+              "c17df8b1-9127-4b17-87c8-2ba475f91c13:NEW_MERCHANT"
+            ],
+            "sources": [
+              "{\"id\":\"c17df8b1-9127-4b17-87c8-2ba475f91c13:NEW_MERCHANT\",\"kind\":\"rule_hit\",\"rule\":\"NEW_MERCHANT\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Payment amount is unusually large (amount_zscore=2.297) for this customer.",
+            "cited": [
+              "c17df8b1-9127-4b17-87c8-2ba475f91c13:FEATURES",
+              "kb:handbook/H-07#0"
+            ],
+            "sources": [
+              "{\"id\":\"c17df8b1-9127-4b17-87c8-2ba475f91c13:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":9.701,\"velocity_1h\":0,\"velocity_5m\":0,\"amount_minor\":16335,\"amount_zscore\":2.297,\"is_new_merchant\":1,\"device_failed_24h\":0,\"history_count_30d\":55,\"category_share_30d\":0.527,\"customer_devices_30d\":1,\"device_customers_30d\":1,\"device_new_for_customer\":0}",
+              "{\"id\":\"kb:handbook/H-07#0\",\"kind\":\"policy\",\"text\":\"Handbook: First payment to a new merchant. A first payment to a merchant is normal on its own. It becomes a signal when it is also unusually large for the customer: NEW_MERCHANT fires for a first-time merchant combined with an amount z-score of at least 2. Fraudsters who take over an account often spend at a merchant the real owner never used. Analysts should look at the merchant category and the \"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Model_score is extremely low, suggesting limited ML risk signal.",
+            "cited": [
+              "c17df8b1-9127-4b17-87c8-2ba475f91c13:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"c17df8b1-9127-4b17-87c8-2ba475f91c13:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00001\",\"combined_score\":\"0.10001\"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "54cadb6c-bec7-4f51-b3df-a2028e08c8ca",
+        "error": null,
+        "claims": [
+          {
+            "claim": "VELOCITY_5M rule hit indicates rapid payments in 5 minutes.",
+            "cited": [
+              "d8f83558-b7fa-4ffc-b035-5cd0c361f169:VELOCITY_5M",
+              "d8f83558-b7fa-4ffc-b035-5cd0c361f169:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"d8f83558-b7fa-4ffc-b035-5cd0c361f169:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"d8f83558-b7fa-4ffc-b035-5cd0c361f169:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":6.349,\"velocity_1h\":6,\"velocity_5m\":6,\"amount_minor\":571,\"amount_zscore\":-1.698,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":76,\"category_share_30d\":0.408,\"customer_devices_30d\":3,\"device_customers_30d\":1,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Rule-based/manual review triggered despite relatively low model_score.",
+            "cited": [
+              "d8f83558-b7fa-4ffc-b035-5cd0c361f169:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"d8f83558-b7fa-4ffc-b035-5cd0c361f169:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.28893\",\"combined_score\":\"0.63893\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": false
+          },
+          {
+            "claim": "Multiple prior payments evaluated immediately before increase suspicious context.",
+            "cited": [
+              "txn:fcf98d48-d36f-4a4f-b9ca-12f34b81ea74",
+              "txn:7df62bc6-e37f-4ebc-a69e-00e3c9bef4fe",
+              "txn:1bb649c2-f312-4939-a10f-a1fd8cf67548"
+            ],
+            "sources": [
+              "{\"id\":\"txn:fcf98d48-d36f-4a4f-b9ca-12f34b81ea74\",\"mcc\":\"5411\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00394\",\"amount_minor\":218,\"minutes_before\":0}",
+              "{\"id\":\"txn:7df62bc6-e37f-4ebc-a69e-00e3c9bef4fe\",\"mcc\":\"5411\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00394\",\"amount_minor\":433,\"minutes_before\":0}",
+              "{\"id\":\"txn:1bb649c2-f312-4939-a10f-a1fd8cf67548\",\"mcc\":\"5814\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00044\",\"amount_minor\":121,\"minutes_before\":0}"
+            ],
+            "supported": false
+          }
+        ]
+      },
+      {
+        "case_id": "80a638a0-b3ec-46b3-96f7-e2e35065f123",
+        "error": null,
+        "claims": [
+          {
+            "claim": "AMOUNT_ZSCORE flagged this payment as far larger than usual history (z-score 4.348).",
+            "cited": [
+              "4ffb7a32-c20e-4adf-9e6b-4cd8b05fd61b:FEATURES",
+              "4ffb7a32-c20e-4adf-9e6b-4cd8b05fd61b:AMOUNT_ZSCORE",
+              "kb:handbook/H-06#0"
+            ],
+            "sources": [
+              "{\"id\":\"4ffb7a32-c20e-4adf-9e6b-4cd8b05fd61b:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":0,\"log_amount\":10.834,\"velocity_1h\":2,\"velocity_5m\":2,\"amount_minor\":50733,\"amount_zscore\":4.348,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":74,\"category_share_30d\":0.635,\"customer_devices_30d\":0,\"device_customers_30d\":0,\"device_new_for_customer\":0}",
+              "{\"id\":\"4ffb7a32-c20e-4adf-9e6b-4cd8b05fd61b:AMOUNT_ZSCORE\",\"kind\":\"rule_hit\",\"rule\":\"AMOUNT_ZSCORE\"}",
+              "{\"id\":\"kb:handbook/H-06#0\",\"kind\":\"policy\",\"text\":\"Handbook: Unusual amounts. The AMOUNT_ZSCORE rule compares a payment with the customer's own history. It uses the logarithm of the amount and flags payments whose z-score is 3.5 or more, which in practice means far larger than anything the customer usually spends. The rule needs at least five earlier payments; a brand-new customer has no baseline.\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Automated model_score is extremely low and the combined score is set to review.",
+            "cited": [
+              "4ffb7a32-c20e-4adf-9e6b-4cd8b05fd61b:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"4ffb7a32-c20e-4adf-9e6b-4cd8b05fd61b:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00006\",\"combined_score\":\"0.20006\"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "4cccf272-cd9c-4573-816b-f3657d7045e1",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Velocity_5M rule hit suggests unusually frequent payments recently.",
+            "cited": [
+              "b81b5ab1-3255-4cb1-9bf1-988ee2fc832d:VELOCITY_5M",
+              "kb:handbook/H-05#0"
+            ],
+            "sources": [
+              "{\"id\":\"b81b5ab1-3255-4cb1-9bf1-988ee2fc832d:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"kb:handbook/H-05#0\",\"kind\":\"policy\",\"text\":\"Handbook: Velocity limits and why they exist. Velocity rules count how many payments the same customer token made in a recent window. Four payments in five minutes or eight in one hour trigger a review. Genuine customers rarely pay that often; fraudsters testing or draining a card do. Velocity windows are kept in Redis for speed, with the same answer recomputed from Postgres history when Redis is \"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Engine placed payment in review despite very low model_score.",
+            "cited": [
+              "b81b5ab1-3255-4cb1-9bf1-988ee2fc832d:SCORES",
+              "b81b5ab1-3255-4cb1-9bf1-988ee2fc832d:FEATURES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"b81b5ab1-3255-4cb1-9bf1-988ee2fc832d:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00109\",\"combined_score\":\"0.35109\"}",
+              "{\"id\":\"b81b5ab1-3255-4cb1-9bf1-988ee2fc832d:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":0,\"log_amount\":7.06,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":1163,\"amount_zscore\":-0.411,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":23,\"category_share_30d\":0.609,\"customer_devices_30d\":0,\"device_customers_30d\":0,\"device_new_for_customer\":0}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Short-window velocity features show 4 payments in 5m and 1h windows.",
+            "cited": [
+              "b81b5ab1-3255-4cb1-9bf1-988ee2fc832d:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"b81b5ab1-3255-4cb1-9bf1-988ee2fc832d:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":0,\"log_amount\":7.06,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":1163,\"amount_zscore\":-0.411,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":23,\"category_share_30d\":0.609,\"customer_devices_30d\":0,\"device_customers_30d\":0,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "8a22d2f4-e951-45de-beb4-ff6a07b49b3d",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Amount z-score is very high versus customer history.",
+            "cited": [
+              "96b145bd-0a84-42f9-a3d1-051929abe70a:AMOUNT_ZSCORE",
+              "96b145bd-0a84-42f9-a3d1-051929abe70a:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"96b145bd-0a84-42f9-a3d1-051929abe70a:AMOUNT_ZSCORE\",\"kind\":\"rule_hit\",\"rule\":\"AMOUNT_ZSCORE\"}",
+              "{\"id\":\"96b145bd-0a84-42f9-a3d1-051929abe70a:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":11.913,\"velocity_1h\":0,\"velocity_5m\":0,\"amount_minor\":149219,\"amount_zscore\":4.581,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":78,\"category_share_30d\":0.577,\"customer_devices_30d\":1,\"device_customers_30d\":1,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Engine placed transaction in review queue (combined score between thresholds).",
+            "cited": [
+              "96b145bd-0a84-42f9-a3d1-051929abe70a:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"96b145bd-0a84-42f9-a3d1-051929abe70a:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00001\",\"combined_score\":\"0.20001\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "2c867649-3baf-4211-b885-f61d7badb040",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Rule hit: 5-minute velocity triggered review threshold.",
+            "cited": [
+              "9ad38a82-59bf-4b0f-ace6-3441346c9793:VELOCITY_5M",
+              "kb:handbook/H-05#0"
+            ],
+            "sources": [
+              "{\"id\":\"9ad38a82-59bf-4b0f-ace6-3441346c9793:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"kb:handbook/H-05#0\",\"kind\":\"policy\",\"text\":\"Handbook: Velocity limits and why they exist. Velocity rules count how many payments the same customer token made in a recent window. Four payments in five minutes or eight in one hour trigger a review. Genuine customers rarely pay that often; fraudsters testing or draining a card do. Velocity windows are kept in Redis for speed, with the same answer recomputed from Postgres history when Redis is \"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "ML model_score is high (0.86665).",
+            "cited": [
+              "9ad38a82-59bf-4b0f-ace6-3441346c9793:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"9ad38a82-59bf-4b0f-ace6-3441346c9793:SCORES\",\"kind\":\"scores\",\"decision\":\"decline\",\"model_score\":\"0.86665\",\"combined_score\":\"1.00000\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Customer shows high recent payment velocity (5 in 1h and 5 in 5m).",
+            "cited": [
+              "9ad38a82-59bf-4b0f-ace6-3441346c9793:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"9ad38a82-59bf-4b0f-ace6-3441346c9793:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":7.241,\"velocity_1h\":5,\"velocity_5m\":5,\"amount_minor\":1394,\"amount_zscore\":-0.21,\"is_new_merchant\":1,\"device_failed_24h\":0,\"history_count_30d\":5,\"category_share_30d\":0.0,\"customer_devices_30d\":2,\"device_customers_30d\":2,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "79170abe-a361-4f09-bc93-c98d3a23f357",
+        "error": null,
+        "claims": [
+          {
+            "claim": "AMOUNT_ZSCORE rule flagged unusually high amount versus customer history.",
+            "cited": [
+              "8da0a491-6973-439c-87b0-467c531725c5:AMOUNT_ZSCORE",
+              "8da0a491-6973-439c-87b0-467c531725c5:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"8da0a491-6973-439c-87b0-467c531725c5:AMOUNT_ZSCORE\",\"kind\":\"rule_hit\",\"rule\":\"AMOUNT_ZSCORE\"}",
+              "{\"id\":\"8da0a491-6973-439c-87b0-467c531725c5:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":10.621,\"velocity_1h\":1,\"velocity_5m\":1,\"amount_minor\":41006,\"amount_zscore\":4.7,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":41,\"category_share_30d\":0.61,\"customer_devices_30d\":1,\"device_customers_30d\":1,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "0ca6b02a-77bf-4ee8-b99b-25cf3aa5bfbc",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Recent payment velocities are elevated (1h=3, 5m=3).",
+            "cited": [
+              "56597813-abfa-4fdb-be0f-b6f64ed2b825:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"56597813-abfa-4fdb-be0f-b6f64ed2b825:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":7.011,\"velocity_1h\":3,\"velocity_5m\":3,\"amount_minor\":1108,\"amount_zscore\":-0.614,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":59,\"category_share_30d\":0.237,\"customer_devices_30d\":2,\"device_customers_30d\":3,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Model decision set to review with low confidence (model_score 0.20490).",
+            "cited": [
+              "56597813-abfa-4fdb-be0f-b6f64ed2b825:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"56597813-abfa-4fdb-be0f-b6f64ed2b825:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.20490\",\"combined_score\":\"0.20490\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Prior payments occurred immediately (minutes_before=0).",
+            "cited": [
+              "txn:36dcaa29-d27a-44f9-b0d6-d2eb9df6ccd2",
+              "txn:0a4d2705-b646-40d1-bff1-187bc7bdb829",
+              "txn:707e8529-dbc5-4350-82ce-a7cb7f47d599"
+            ],
+            "sources": [
+              "{\"id\":\"txn:36dcaa29-d27a-44f9-b0d6-d2eb9df6ccd2\",\"mcc\":\"5999\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00342\",\"amount_minor\":4225,\"minutes_before\":0}",
+              "{\"id\":\"txn:0a4d2705-b646-40d1-bff1-187bc7bdb829\",\"mcc\":\"5691\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00117\",\"amount_minor\":592,\"minutes_before\":0}",
+              "{\"id\":\"txn:707e8529-dbc5-4350-82ce-a7cb7f47d599\",\"mcc\":\"5541\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00319\",\"amount_minor\":8222,\"minutes_before\":0}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "87e837dc-c838-42a7-80b2-9060a76566a8",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Shared device detected for this customer/device context.",
+            "cited": [
+              "0ae69c44-6129-4979-98d4-2964b2ad2e77:SHARED_DEVICE"
+            ],
+            "sources": [
+              "{\"id\":\"0ae69c44-6129-4979-98d4-2964b2ad2e77:SHARED_DEVICE\",\"kind\":\"rule_hit\",\"rule\":\"SHARED_DEVICE\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "New merchant and low 30d customer/category history share.",
+            "cited": [
+              "0ae69c44-6129-4979-98d4-2964b2ad2e77:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"0ae69c44-6129-4979-98d4-2964b2ad2e77:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":10.122,\"velocity_1h\":1,\"velocity_5m\":1,\"amount_minor\":24872,\"amount_zscore\":0.0,\"is_new_merchant\":1,\"device_failed_24h\":0,\"history_count_30d\":1,\"category_share_30d\":0.0,\"customer_devices_30d\":1,\"device_customers_30d\":4,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Model score indicates elevated fraud probability.",
+            "cited": [
+              "0ae69c44-6129-4979-98d4-2964b2ad2e77:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"0ae69c44-6129-4979-98d4-2964b2ad2e77:SCORES\",\"kind\":\"scores\",\"decision\":\"decline\",\"model_score\":\"0.63073\",\"combined_score\":\"0.88073\"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "28fb9268-18d4-4fd3-9392-dfe3e4904b9c",
+        "error": null,
+        "claims": [
+          {
+            "claim": "AMOUNT_ZSCORE indicates the amount is unusually large versus customer history.",
+            "cited": [
+              "63e49907-9fac-4931-b41d-4eb7086636b6:AMOUNT_ZSCORE",
+              "63e49907-9fac-4931-b41d-4eb7086636b6:FEATURES",
+              "kb:handbook/H-06#0"
+            ],
+            "sources": [
+              "{\"id\":\"63e49907-9fac-4931-b41d-4eb7086636b6:AMOUNT_ZSCORE\",\"kind\":\"rule_hit\",\"rule\":\"AMOUNT_ZSCORE\"}",
+              "{\"id\":\"63e49907-9fac-4931-b41d-4eb7086636b6:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":0,\"log_amount\":10.83,\"velocity_1h\":0,\"velocity_5m\":0,\"amount_minor\":50532,\"amount_zscore\":4.565,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":68,\"category_share_30d\":0.559,\"customer_devices_30d\":0,\"device_customers_30d\":0,\"device_new_for_customer\":0}",
+              "{\"id\":\"kb:handbook/H-06#0\",\"kind\":\"policy\",\"text\":\"Handbook: Unusual amounts. The AMOUNT_ZSCORE rule compares a payment with the customer's own history. It uses the logarithm of the amount and flags payments whose z-score is 3.5 or more, which in practice means far larger than anything the customer usually spends. The rule needs at least five earlier payments; a brand-new customer has no baseline.\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Automated engine confidence was low, sending transaction to review queue.",
+            "cited": [
+              "63e49907-9fac-4931-b41d-4eb7086636b6:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"63e49907-9fac-4931-b41d-4eb7086636b6:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.00002\",\"combined_score\":\"0.20002\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "87b75528-833d-480f-83a0-20dd1aba3e45",
+        "error": null,
+        "claims": [
+          {
+            "claim": "ML model risk score is high (0.78547).",
+            "cited": [
+              "0edb3d27-cb0d-4904-93c6-0c36b3601801:SCORES"
+            ],
+            "sources": [
+              "{\"id\":\"0edb3d27-cb0d-4904-93c6-0c36b3601801:SCORES\",\"kind\":\"scores\",\"decision\":\"decline\",\"model_score\":\"0.78547\",\"combined_score\":\"1.00000\"}"
+            ],
+            "supported": false
+          },
+          {
+            "claim": "Rules flagged as NEW_MERCHANT.",
+            "cited": [
+              "0edb3d27-cb0d-4904-93c6-0c36b3601801:NEW_MERCHANT"
+            ],
+            "sources": [
+              "{\"id\":\"0edb3d27-cb0d-4904-93c6-0c36b3601801:NEW_MERCHANT\",\"kind\":\"rule_hit\",\"rule\":\"NEW_MERCHANT\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Rules flagged unusually large amount via AMOUNT_ZSCORE.",
+            "cited": [
+              "0edb3d27-cb0d-4904-93c6-0c36b3601801:AMOUNT_ZSCORE"
+            ],
+            "sources": [
+              "{\"id\":\"0edb3d27-cb0d-4904-93c6-0c36b3601801:AMOUNT_ZSCORE\",\"kind\":\"rule_hit\",\"rule\":\"AMOUNT_ZSCORE\"}"
+            ],
+            "supported": false
+          }
+        ]
+      },
+      {
+        "case_id": "e6d6974a-10e5-44be-8b79-94822b2001b5",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Velocity_5M rule hit indicates rapid payments in 5 minutes.",
+            "cited": [
+              "9ef38194-297d-4ab5-8b0c-b151369a5679:VELOCITY_5M"
+            ],
+            "sources": [
+              "{\"id\":\"9ef38194-297d-4ab5-8b0c-b151369a5679:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Multiple prior payments with 0 minutes_before suggests burst activity.",
+            "cited": [
+              "txn:912036e5-f04e-4910-b45b-68e0752d477a",
+              "txn:c1b0fe06-9263-4c68-b8a2-53d7631129af",
+              "txn:47549201-c630-496d-a57b-5badb8574bb9",
+              "txn:ca82dbda-2695-4eb4-8b8a-3c26a82264ea"
+            ],
+            "sources": [
+              "{\"id\":\"txn:912036e5-f04e-4910-b45b-68e0752d477a\",\"mcc\":\"5541\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00156\",\"amount_minor\":3535,\"minutes_before\":0}",
+              "{\"id\":\"txn:c1b0fe06-9263-4c68-b8a2-53d7631129af\",\"mcc\":\"5691\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00388\",\"amount_minor\":6422,\"minutes_before\":0}",
+              "{\"id\":\"txn:47549201-c630-496d-a57b-5badb8574bb9\",\"mcc\":\"5912\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00075\",\"amount_minor\":1263,\"minutes_before\":0}",
+              "{\"id\":\"txn:ca82dbda-2695-4eb4-8b8a-3c26a82264ea\",\"mcc\":\"5999\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00357\",\"amount_minor\":4474,\"minutes_before\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Manual review queue likely because engine soft-thresholded or velocity fired.",
+            "cited": [
+              "9ef38194-297d-4ab5-8b0c-b151369a5679:SCORES",
+              "kb:handbook/H-01#0"
+            ],
+            "sources": [
+              "{\"id\":\"9ef38194-297d-4ab5-8b0c-b151369a5679:SCORES\",\"kind\":\"scores\",\"decision\":\"review\",\"model_score\":\"0.02804\",\"combined_score\":\"0.37804\"}",
+              "{\"id\":\"kb:handbook/H-01#0\",\"kind\":\"policy\",\"text\":\"Handbook: Purpose of manual review. Manual review exists for payments the automated engine cannot settle with confidence. The engine approves or declines most traffic on its own; a payment lands in the review queue when a soft rule fires or the combined score falls between the review and decline thresholds. An analyst's job is to confirm or overturn that outcome using the evidence attached to the \"}"
+            ],
+            "supported": true
+          }
+        ]
+      },
+      {
+        "case_id": "04a1076f-8208-4744-8a84-f60a55ebbcbd",
+        "error": null,
+        "claims": [
+          {
+            "claim": "Rule hit: 5-minute velocity triggered.",
+            "cited": [
+              "12c7ffa7-1519-4a06-8114-b3307486ba56:VELOCITY_5M",
+              "12c7ffa7-1519-4a06-8114-b3307486ba56:FEATURES"
+            ],
+            "sources": [
+              "{\"id\":\"12c7ffa7-1519-4a06-8114-b3307486ba56:VELOCITY_5M\",\"kind\":\"rule_hit\",\"rule\":\"VELOCITY_5M\"}",
+              "{\"id\":\"12c7ffa7-1519-4a06-8114-b3307486ba56:FEATURES\",\"kind\":\"features\",\"failed_24h\":0,\"has_device\":1,\"log_amount\":9.722,\"velocity_1h\":4,\"velocity_5m\":4,\"amount_minor\":16687,\"amount_zscore\":2.177,\"is_new_merchant\":0,\"device_failed_24h\":0,\"history_count_30d\":65,\"category_share_30d\":0.815,\"customer_devices_30d\":2,\"device_customers_30d\":1,\"device_new_for_customer\":0}"
+            ],
+            "supported": true
+          },
+          {
+            "claim": "Recent activity minutes_before=0-1 suggests rapid successive payments.",
+            "cited": [
+              "txn:38c80e96-d78a-4082-b966-55bf251fb3fe",
+              "txn:8fdfc828-29e5-41e3-9691-e3a88962fbef",
+              "txn:96edbd3b-16fa-4373-85ae-28194cf17be0",
+              "txn:8536154f-6481-4c39-b685-3a0b22fef881"
+            ],
+            "sources": [
+              "{\"id\":\"txn:38c80e96-d78a-4082-b966-55bf251fb3fe\",\"mcc\":\"4111\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00302\",\"amount_minor\":4718,\"minutes_before\":0}",
+              "{\"id\":\"txn:8fdfc828-29e5-41e3-9691-e3a88962fbef\",\"mcc\":\"5691\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00291\",\"amount_minor\":4196,\"minutes_before\":0}",
+              "{\"id\":\"txn:96edbd3b-16fa-4373-85ae-28194cf17be0\",\"mcc\":\"4111\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00219\",\"amount_minor\":9867,\"minutes_before\":1}",
+              "{\"id\":\"txn:8536154f-6481-4c39-b685-3a0b22fef881\",\"mcc\":\"5691\",\"kind\":\"prior_payment\",\"status\":\"evaluated\",\"currency\":\"USD\",\"merchant\":\"m_00330\",\"amount_minor\":5314,\"minutes_before\":1}"
+            ],
+            "supported": true
+          }
+        ]
+      }
+    ]
+  },
+  "phase_cost_usd": 0.204312,
+  "cumulative_llm_cost_usd": 0.388189
+}

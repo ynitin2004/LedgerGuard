@@ -19,7 +19,6 @@ import sys
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from ledgerguard.application.analyst import activate_model, rollback_model
-from ledgerguard.application.ports import ModelNotServableError
 from ledgerguard.config import get_settings
 from ledgerguard.infrastructure.db.engine import create_session_factory
 from ledgerguard.infrastructure.db.uow import SqlAlchemyUnitOfWorkFactory
@@ -54,10 +53,7 @@ def main() -> None:
     parser.add_argument("--operator", required=True, help="your name, for the audit log")
     args = parser.parse_args()
     settings = get_settings()
-    try:
-        message = asyncio.run(run(args.version, args.operator, settings.owner_database_url))
-    except ModelNotServableError as exc:
-        raise SystemExit(f"{exc}: tree models can only be the shadow model") from exc
+    message = asyncio.run(run(args.version, args.operator, settings.owner_database_url))
     sys.stdout.write(
         f"{message}; API processes switch within {settings.model_refresh_s:g} s\n"
         if settings.model_refresh_s > 0

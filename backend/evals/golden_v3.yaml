@@ -1,0 +1,64 @@
+# Golden set 3.0: questions on Regulation E and Regulation Z, written from the documents alone.
+version: "3.0"
+corpus_sha256: 4e317f4ce004b878c3d077dca123d56dffae65a0cf1edd20a40e463f5b47aebd
+questions:
+  - {id: V01, question: "cardholder's debit card got swiped from her gym locker, she noticed right away but only called us a week later and the thief spent $900 in the meantime. what's the most we can make her eat?", relevant: [reg-e/1005.6]}
+  - {id: V02, question: "guy never opens his bank statements, turns out someone has been pulling money out of his checking for five months. are we stuck refunding all of it or only the early ones?", relevant: [reg-e/1005.6]}
+  - {id: V03, question: "member lent her card and PIN to her nephew to buy groceries and he cleaned out the account. is that fraud we have to cover or is it on her?", relevant: [reg-e/1005.2]}
+  - {id: V04, question: "debit dispute came in by phone on Monday. how many days do we get to look into it, and at what point do we have to front the customer the money while we're still investigating?", relevant: [reg-e/1005.11]}
+  - {id: V05, question: "we gave temporary credit on a debit claim but the investigation says the charge was legit. what do we owe the customer when we pull the money back out?", relevant: [reg-e/1005.11]}
+  - {id: V06, question: "product wants to raise the per-transfer fee and lower the daily ATM withdrawal limit on existing checking accounts. how far ahead do customers have to be told?", relevant: [reg-e/1005.8]}
+  - {id: V07, question: "what info has to print on the slip at a checkout terminal or cash machine, and can we skip the slip for tiny purchases?", relevant: [reg-e/1005.9]}
+  - {id: V08, question: "customer wants us to block next month's gym membership auto-debit. how late can they tell us, and can we insist they put it in writing?", relevant: [reg-e/1005.10]}
+  - {id: V09, question: "can an employer tell new hires they must open an account at one specific bank to get their pay by direct deposit?", relevant: [reg-e/1005.10]}
+  - {id: V10, question: "marketing wants to mail debit cards to all our savings customers who never asked for one. allowed? any strings attached?", relevant: [reg-e/1005.5]}
+  - {id: V11, question: "are wire transfers covered by the consumer electronic payment rules? and what about a store that scans a paper check at the register and turns it into an ACH debit?", relevant: [reg-e/1005.3]}
+  - {id: V12, question: "can we give the required account and loan paperwork only in Spanish to our Spanish-speaking customers?", relevant: [reg-e/1005.4, reg-z/1026.27]}
+  - {id: V13, question: "retention schedule question: how many years do we hang on to proof that we sent the required notices and handled disputes properly, on the deposit side and on the card lending side?", relevant: [reg-e/1005.13, reg-z/1026.25]}
+  - {id: V14, question: "we're a fintech issuing a debit card that pulls straight from the user's checking account at whatever bank they use, and we have no contract with those banks. who has to handle disputes and statements, us or their bank?", relevant: [reg-e/1005.14]}
+  - {id: V15, question: "state unemployment agency pays out on a card and doesn't mail monthly statements. what does it have to offer recipients instead so they can check their balance and history?", relevant: [reg-e/1005.15]}
+  - {id: V16, question: "our kiosks are standalone cash machines not tied to any bank. if we add a surcharge for withdrawals, what do we have to show the user and when? and is the user's own bank supposed to have warned them about it too?", relevant: [reg-e/1005.16, reg-e/1005.7]}
+  - {id: V17, question: "customer's one-off debit card purchase went through with not enough money in the account. can we hit them with a fee if they never signed up for that coverage?", relevant: [reg-e/1005.17]}
+  - {id: V18, question: "designing the cardboard hanger for a reloadable prepaid card sold in drugstores. which fees have to be visible on the outside before someone buys it?", relevant: [reg-e/1005.18]}
+  - {id: V19, question: "someone bought one of our reloadable cards, never registered it or passed the ID check, and now says $300 was stolen off it. do the normal fraud reimbursement and dispute rules apply?", relevant: [reg-e/1005.18]}
+  - {id: V20, question: "do we have to send our prepaid cardholder terms to the regulator and put them on our website? we only have about 2,000 active cards", relevant: [reg-e/1005.19]}
+  - {id: V21, question: "store gift cards: when are we allowed to start charging a dormancy fee, and how soon can the money on the card expire?", relevant: [reg-e/1005.20]}
+  - {id: V22, question: "we're a small credit union that sends maybe 200 international money transfers a year for members. do the cross-border transfer rules even apply to us?", relevant: [reg-e/1005.30]}
+  - {id: V23, question: "what numbers do we have to show a customer before they pay for a money transfer to family overseas - fees, FX rate, amount the other side gets?", relevant: [reg-e/1005.31]}
+  - {id: V24, question: "bank sending money abroad from a customer's account can't know the exact exchange rate that will be applied. when is it ok to show an approximate figure instead of the real one?", relevant: [reg-e/1005.32]}
+  - {id: V25, question: "customer sent money to Mexico and the recipient got less than the receipt said. how long does the sender have to complain and how fast do we have to sort it out?", relevant: [reg-e/1005.33]}
+  - {id: V26, question: "sender typed in the wrong account number and the international transfer landed with a stranger. do we have to make them whole?", relevant: [reg-e/1005.33]}
+  - {id: V27, question: "customer paid for a transfer abroad at our counter and came back 20 minutes later saying they changed their mind. do we have to give the money back, including our fee?", relevant: [reg-e/1005.34]}
+  - {id: V28, question: "the corner store that sells our overseas money transfers gave a customer the wrong paperwork. is that on the store or on us?", relevant: [reg-e/1005.35]}
+  - {id: V29, question: "customer set up an overseas transfer to go out on the 1st of next month. until when can they call it off?", relevant: [reg-e/1005.36]}
+  - {id: V30, question: "thief used a customer's debit card and the purchase tipped the checking account into its attached overdraft line of credit. do we work that claim under the debit card dispute rules or the credit billing dispute rules?", relevant: [reg-e/1005.12, reg-z/1026.13]}
+  - {id: V31, question: "customer's credit card was stolen and $2,000 was run up before they called us. what's the most we can bill them for the thief's charges?", relevant: [reg-z/1026.12]}
+  - {id: V32, question: "cardholder paid for a sofa by credit card, it arrived broken and the shop refuses to fix it. can they refuse to pay us, the card issuer, for it? any limits on amount or how far away the shop is?", relevant: [reg-z/1026.12]}
+  - {id: V33, question: "customer is behind on their credit card with us and also has a savings account here. can we just sweep the savings to cover the card debt?", relevant: [reg-z/1026.12]}
+  - {id: V34, question: "got a letter from a cardholder saying a charge on their statement is wrong. what are our deadlines to acknowledge it and to finish looking into it?", relevant: [reg-z/1026.13]}
+  - {id: V35, question: "while a credit card charge is being disputed, can we keep chasing the customer for that amount or ding their credit report?", relevant: [reg-z/1026.13]}
+  - {id: V36, question: "credit card payment came in online at 4:30 in the afternoon on the due date. can we count it as late because our cutoff is 3pm? and can we charge extra for paying over the phone?", relevant: [reg-z/1026.10]}
+  - {id: V37, question: "customer overpaid and the account now shows we owe them $40. it's been sitting there for months. do we have to send the money back, and how fast if they ask?", relevant: [reg-z/1026.11, reg-z/1026.21]}
+  - {id: V38, question: "how many days before the due date do credit card bills have to go out?", relevant: [reg-z/1026.5]}
+  - {id: V39, question: "we want to raise the annual fee on existing cardholders. how much warning do they get and can they say no?", relevant: [reg-z/1026.9]}
+  - {id: V40, question: "account tripped the penalty APR after a missed payment. how long after we send the letter can the higher rate actually kick in?", relevant: [reg-z/1026.9]}
+  - {id: V41, question: "cardholder went more than two months past due so we jacked up the rate on what they already owe. if they start paying on time again, do we ever have to bring it back down?", relevant: [reg-z/1026.55]}
+  - {id: V42, question: "what's the ceiling on a credit card late fee, and can we charge a fee when we decline a transaction or when the account just sits unused?", relevant: [reg-z/1026.52]}
+  - {id: V43, question: "19-year-old college student with no job applied for a credit card. can we approve it? what if a parent signs too?", relevant: [reg-z/1026.51]}
+  - {id: V44, question: "cardholder has a cash advance balance at 27% and purchases at 19% and pays more than the minimum. which balance does the extra money go to?", relevant: [reg-z/1026.53]}
+  - {id: V45, question: "customer normally pays in full but this month paid only part of the bill by the due date. can we charge interest on the whole statement balance, including the part they paid on time?", relevant: [reg-z/1026.54]}
+  - {id: V46, question: "can we approve a purchase that pushes a card past its credit line and charge a fee for it? what does the customer have to agree to first?", relevant: [reg-z/1026.56]}
+  - {id: V47, question: "can our card reps hand out free t-shirts or pizza at a university event to get students to sign up for a credit card?", relevant: [reg-z/1026.57]}
+  - {id: V48, question: "cardholder asks for a copy of their credit card contract. do we have to provide it and how quickly? do we also need our card agreements up on our site?", relevant: [reg-z/1026.58]}
+  - {id: V49, question: "after we've raised someone's card APR because their credit got worse, are we obligated to go back and check whether it should come down again? how often?", relevant: [reg-z/1026.59]}
+  - {id: V50, question: "we want to attach a credit line to our prepaid card for when the balance runs out. how long after the customer registers the card do we have to wait before offering it, and can it simply show as a negative balance on the card?", relevant: [reg-z/1026.61]}
+  - {id: V51, question: "for a bank with well over $10 billion in assets, how high can a checking overdraft fee be before the overdraft is treated as more than just covering the bank's costs?", relevant: [reg-z/1026.62]}
+  - {id: V52, question: "when we work out the cost-of-credit dollar figure, do late fees, annual membership fees and application fees count toward it?", relevant: [reg-z/1026.4]}
+  - {id: V53, question: "what warning about only paying the minimum has to appear on a monthly credit card bill?", relevant: [reg-z/1026.7]}
+  - {id: V54, question: "can a credit card ad call the rate fixed? and what do we need to say next to a 0% intro offer?", relevant: [reg-z/1026.16]}
+  - {id: V55, question: "homeowner signed a loan secured by their house two days ago and now has cold feet. can they still back out, by when, and how do they do it?", relevant: [reg-z/1026.15, reg-z/1026.23]}
+  - {id: V56, question: "for a plain fixed-term installment loan, what cost figures do we have to hand the borrower before they sign?", relevant: [reg-z/1026.18]}
+  - {id: V57, question: "what do we have to check about a mortgage applicant's finances before approving, to show they can actually afford the payments?", relevant: [reg-z/1026.43]}
+  - {id: V58, question: "borrower asked for the exact amount needed to pay off their home loan. how long do we have to send it? and can we charge a late fee just because an earlier late fee wasn't paid?", relevant: [reg-z/1026.36]}
+  - {id: V59, question: "after someone applies for a mortgage, how quickly do we owe them the cost estimate, and how far ahead of closing must the final numbers be in their hands?", relevant: [reg-z/1026.19]}
+  - {id: V60, question: "student got approved for a private college loan. how long is the offer good for, and can they cancel after accepting?", relevant: [reg-z/1026.48]}

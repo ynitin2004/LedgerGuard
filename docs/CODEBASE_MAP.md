@@ -42,6 +42,8 @@ LedgerGuard/
 │   │                             ingest_corpus.py + eval_retrieval.py (M7), eval_rag.py + eval_faithfulness.py (M8),
 │   │                             bench_rag_service.py, bootstrap_intervals.py, sample_claims_for_review.py (M8.1), import_llm_ledger.py (carry the LLM ledger to a new machine),
 │   │                             seed_dashboard_users.py, demo_payments.py, show_case_trail.py (M9),
+│   │                             M16: evaluate_real_data.py (IEEE-CIS), search_thresholds.py (promotion gate 1), retrain_on_labels.py,
+│   │                             eval_investigator.py (real LLM batch), fetch_regulations.py + eval_real_corpus.py (Regulation E/Z),
 │   │                             simulate_outcomes.py + model_metrics.py (M13)
 │   └── tests/                    unit/, integration/ (real Postgres/Redis/Redpanda), concurrency/,
 │                                 contract/ (frozen released event versions, M15)

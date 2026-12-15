@@ -1,0 +1,151 @@
+{
+  "A_platform_features": {
+    "lightgbm": {
+      "brier": 0.034236,
+      "pr_auc": 0.0951,
+      "pr_auc_ci95": [
+        0.0904,
+        0.1001
+      ],
+      "recall_at_2pct_legit_flagged": 0.0553,
+      "roc_auc": 0.7705
+    },
+    "lightgbm_minus_logistic_regression": {
+      "ci95": [
+        0.011,
+        0.0162
+      ],
+      "pr_auc_gain": 0.0135
+    },
+    "logistic_regression": {
+      "brier": 0.044344,
+      "pr_auc": 0.0816,
+      "pr_auc_ci95": [
+        0.0778,
+        0.0855
+      ],
+      "recall_at_2pct_legit_flagged": 0.0208,
+      "roc_auc": 0.749
+    }
+  },
+  "B_dataset_columns": {
+    "categorical_columns_as_codes": 31,
+    "columns": 431,
+    "lightgbm": {
+      "brier": 0.021207,
+      "pr_auc": 0.5507,
+      "pr_auc_ci95": [
+        0.5339,
+        0.5677
+      ],
+      "recall_at_2pct_legit_flagged": 0.5418,
+      "roc_auc": 0.9088
+    }
+  },
+  "C_synthetic_models_unchanged": {
+    "registered_v2": {
+      "brier": 0.144851,
+      "pr_auc": 0.0642,
+      "pr_auc_ci95": [
+        0.0606,
+        0.0677
+      ],
+      "recall_at_2pct_legit_flagged": 0.0,
+      "roc_auc": 0.6296
+    },
+    "registered_v3": {
+      "brier": 0.097753,
+      "pr_auc": 0.0636,
+      "pr_auc_ci95": [
+        0.0603,
+        0.0671
+      ],
+      "recall_at_2pct_legit_flagged": 0.0486,
+      "roc_auc": 0.6377
+    }
+  },
+  "dataset": "Kaggle ieee-fraud-detection: train_transaction.csv, train_identity.csv",
+  "fraud": 20663,
+  "fraud_rate": 0.03499,
+  "mapping": {
+    "customer": "card1+card2+card3+card4+card5+card6+addr1+floor(TransactionDT/86400)-D1",
+    "device": "DeviceType+DeviceInfo+id_30+id_31+id_33",
+    "distinct_customers": 222493,
+    "distinct_devices": 9775,
+    "merchant_and_category": "ProductCD",
+    "payments_with_device": 140860,
+    "payments_with_identity_row": 144233,
+    "payments_without_start_day": 1269,
+    "status": "every payment counted as succeeded"
+  },
+  "platform_features_on_test": {
+    "amount_zscore": {
+      "mean": 0.006,
+      "share_nonzero": 0.1662
+    },
+    "category_share_30d": {
+      "mean": 0.5799,
+      "share_nonzero": 0.5874
+    },
+    "customer_devices_30d": {
+      "mean": 0.5671,
+      "share_nonzero": 0.2006
+    },
+    "device_customers_30d": {
+      "mean": 23.171,
+      "share_nonzero": 0.2006
+    },
+    "device_failed_24h": {
+      "mean": 0.0,
+      "share_nonzero": 0.0
+    },
+    "device_new_for_customer": {
+      "mean": 0.038,
+      "share_nonzero": 0.038
+    },
+    "failed_24h": {
+      "mean": 0.0,
+      "share_nonzero": 0.0
+    },
+    "has_device": {
+      "mean": 0.2006,
+      "share_nonzero": 0.2006
+    },
+    "history_count_30d": {
+      "mean": 12.0511,
+      "share_nonzero": 0.5978
+    },
+    "is_new_merchant": {
+      "mean": 0.0104,
+      "share_nonzero": 0.0104
+    },
+    "log_amount": {
+      "mean": 8.9701,
+      "share_nonzero": 1.0
+    },
+    "velocity_1h": {
+      "mean": 1.2356,
+      "share_nonzero": 0.1612
+    },
+    "velocity_5m": {
+      "mean": 0.2306,
+      "share_nonzero": 0.082
+    }
+  },
+  "protocol": "ADR-054 section 2, second run (customer key chosen after the first result)",
+  "rows": 590540,
+  "span_days": 182.0,
+  "split": {
+    "rule": "TransactionDT <= 12666184 trains (first 80% of the span)",
+    "test_fraud": 3562,
+    "test_fraud_rate": 0.03404,
+    "test_rows": 104637,
+    "train_fraud_rate": 0.03519,
+    "train_rows": 485903
+  },
+  "versions": {
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.5",
+    "scikit_learn": "1.9.1"
+  }
+}

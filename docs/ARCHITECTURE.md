@@ -68,6 +68,7 @@ Rules: `domain` never imports infrastructure. Routers call use cases only. Depen
 Measured: 200 RPS with p99 42–59 ms (BENCHMARK.md).
 
 ## Risk decisioning (M2)
+Since M16 (ADR-054) the thresholds belong to a model: `policy/by-model.yaml` maps a model version to its thresholds version (`v3` → 1.2), read on every model swap, so activation and rollback also switch thresholds; a model not listed uses `LG_POLICY_VERSION` (1.1). The engine accepts a logistic or a tree model; `v2` (logistic) is active and `v3` (LightGBM) the shadow, because `v3` failed its latency gate.
 ```mermaid
 flowchart LR
   hist[(30-day history<br/>Postgres)] --> feat[compute_features]

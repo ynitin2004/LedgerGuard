@@ -24,7 +24,6 @@ from ledgerguard.application.api_clients import register_api_client
 from ledgerguard.application.model_metrics import metrics_history, runs_view
 from ledgerguard.application.ports import (
     ApiClient,
-    ModelNotServableError,
     Principal,
 )
 
@@ -119,24 +118,18 @@ async def get_model_metrics(
     "/models/{version}/activate",
     responses={
         404: {"model": Problem},
-        409: {"model": Problem, "description": "A tree model cannot decide (shadow only)"},
     },
 )
 async def activate(
     request: Request, version: str, principal: Annotated[Principal, Depends(admin_only)]
 ) -> JSONResponse:
     """Every API process decides with it within ``model_refresh_s`` (M12, no restart)."""
-    try:
-        ok = await activate_model(
-            request.app.state.uow_factory,
-            f"user:{principal.user_id}",
-            version,
-            getattr(request.state, "correlation_id", None),
-        )
-    except ModelNotServableError as exc:
-        raise ProblemError(
-            409, URN + "model-not-servable", "Model cannot decide payments", str(exc)
-        ) from exc
+    ok = await activate_model(
+        request.app.state.uow_factory,
+        f"user:{principal.user_id}",
+        version,
+        getattr(request.state, "correlation_id", None),
+    )
     if not ok:
         raise ProblemError(404, URN + "not-found", "Model version not registered")
     return JSONResponse(

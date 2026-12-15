@@ -393,7 +393,7 @@ async def activate_model(
     uow_factory: UnitOfWorkFactory, actor: str, version: str, correlation_id: str | None
 ) -> bool:
     """Make ``version`` decide new payments; every API process swaps it in within
-    ``model_refresh_s`` (M12). False if not registered; ModelNotServableError for a tree.
+    ``model_refresh_s`` (M12). False if not registered.
     """
     async with uow_factory() as uow:
         await uow.models.lock_roles()  # concurrent changes wait; `previous` stays true

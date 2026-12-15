@@ -1,0 +1,1778 @@
+{
+  "run_id": "c2e12fed-893e-4f4f-82c3-fa0de212fae2",
+  "rules_version": "1.1",
+  "thresholds_version": "1.1",
+  "cutoff": "2026-12-09T13:00:33.619762+00:00",
+  "maturity_days": 21,
+  "rows": 302165,
+  "fraud": 1403,
+  "legit": 0,
+  "assumed_legit": 300762,
+  "excluded_young": 65368,
+  "models": [
+    {
+      "model_version": "v2",
+      "role": "active",
+      "weeks": [
+        {
+          "week_start": "2026-08-10",
+          "payments": 16625,
+          "frauds": 41,
+          "flagged": 555,
+          "declined": 4,
+          "precision_flag": 0.0,
+          "recall_flag": 0.0,
+          "precision_decline": 0.0,
+          "recall_decline": 0.0,
+          "pr_auc": 0.0033383947917826474,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-08-17",
+          "payments": 21647,
+          "frauds": 73,
+          "flagged": 609,
+          "declined": 3,
+          "precision_flag": 0.003284072249589491,
+          "recall_flag": 0.0273972602739726,
+          "precision_decline": 0.0,
+          "recall_decline": 0.0,
+          "pr_auc": 0.0035763910882530094,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-08-24",
+          "payments": 21572,
+          "frauds": 62,
+          "flagged": 425,
+          "declined": 5,
+          "precision_flag": 0.002352941176470588,
+          "recall_flag": 0.016129032258064516,
+          "precision_decline": 0.0,
+          "recall_decline": 0.0,
+          "pr_auc": 0.0035820394131627913,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-08-31",
+          "payments": 21147,
+          "frauds": 68,
+          "flagged": 351,
+          "declined": 2,
+          "precision_flag": 0.0,
+          "recall_flag": 0.0,
+          "precision_decline": 0.0,
+          "recall_decline": 0.0,
+          "pr_auc": 0.0036762004401698144,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-07",
+          "payments": 21128,
+          "frauds": 56,
+          "flagged": 334,
+          "declined": 2,
+          "precision_flag": 0.0029940119760479044,
+          "recall_flag": 0.017857142857142856,
+          "precision_decline": 0.0,
+          "recall_decline": 0.0,
+          "pr_auc": 0.0024532278289721094,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-14",
+          "payments": 21514,
+          "frauds": 58,
+          "flagged": 357,
+          "declined": 5,
+          "precision_flag": 0.03081232492997199,
+          "recall_flag": 0.1896551724137931,
+          "precision_decline": 0.8,
+          "recall_decline": 0.06896551724137931,
+          "pr_auc": 0.10267920258130078,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-21",
+          "payments": 21459,
+          "frauds": 159,
+          "flagged": 404,
+          "declined": 67,
+          "precision_flag": 0.1905940594059406,
+          "recall_flag": 0.48427672955974843,
+          "precision_decline": 0.7761194029850746,
+          "recall_decline": 0.3270440251572327,
+          "pr_auc": 0.3928304382533197,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-28",
+          "payments": 21481,
+          "frauds": 102,
+          "flagged": 347,
+          "declined": 30,
+          "precision_flag": 0.0893371757925072,
+          "recall_flag": 0.30392156862745096,
+          "precision_decline": 0.6333333333333333,
+          "recall_decline": 0.18627450980392157,
+          "pr_auc": 0.24849322601392704,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-10-05",
+          "payments": 21368,
+          "frauds": 117,
+          "flagged": 408,
+          "declined": 47,
+          "precision_flag": 0.12990196078431374,
+          "recall_flag": 0.452991452991453,
+          "precision_decline": 0.9148936170212766,
+          "recall_decline": 0.36752136752136755,
+          "pr_auc": 0.4024282082305081,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-10-12",
+          "payments": 21573,
+          "frauds": 134,
+          "flagged": 383,
+          "declined": 45,
+          "precision_flag": 0.1279373368146214,
+          "recall_flag": 0.3656716417910448,
+          "precision_decline": 0.7555555555555555,
+          "recall_decline": 0.2537313432835821,
+          "pr_auc": 0.3322354761218854,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-10-19",
+          "payments": 21397,
+          "frauds": 164,
+          "flagged": 430,
+          "declined": 56,
+          "precision_flag": 0.1558139534883721,
+          "recall_flag": 0.40853658536585363,
+          "precision_decline": 0.8571428571428571,
+          "recall_decline": 0.2926829268292683,
+          "pr_auc": 0.4220020161700609,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-10-26",
+          "payments": 21080,
+          "frauds": 105,
+          "flagged": 354,
+          "declined": 27,
+          "precision_flag": 0.09322033898305085,
+          "recall_flag": 0.3142857142857143,
+          "precision_decline": 0.8148148148148148,
+          "recall_decline": 0.20952380952380953,
+          "pr_auc": 0.2661788421209667,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-11-02",
+          "payments": 21452,
+          "frauds": 100,
+          "flagged": 375,
+          "declined": 27,
+          "precision_flag": 0.11466666666666667,
+          "recall_flag": 0.43,
+          "precision_decline": 0.8888888888888888,
+          "recall_decline": 0.24,
+          "pr_auc": 0.34173237444167437,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-11-09",
+          "payments": 21348,
+          "frauds": 142,
+          "flagged": 379,
+          "declined": 50,
+          "precision_flag": 0.16358839050131926,
+          "recall_flag": 0.43661971830985913,
+          "precision_decline": 0.98,
+          "recall_decline": 0.34507042253521125,
+          "pr_auc": 0.43512399563326454,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-11-16",
+          "payments": 7374,
+          "frauds": 22,
+          "flagged": 124,
+          "declined": 1,
+          "precision_flag": 0.0,
+          "recall_flag": 0.0,
+          "precision_decline": 0.0,
+          "recall_decline": 0.0,
+          "pr_auc": 0.006058216656833169,
+          "degraded": false
+        }
+      ],
+      "all_weeks": {
+        "week_start": "2026-08-10",
+        "payments": 302165,
+        "frauds": 1403,
+        "flagged": 5835,
+        "declined": 371,
+        "precision_flag": 0.07369323050556983,
+        "recall_flag": 0.30648610121168923,
+        "precision_decline": 0.7951482479784366,
+        "recall_decline": 0.21026372059871704,
+        "pr_auc": 0.2529349339733062,
+        "degraded": null
+      }
+    },
+    {
+      "model_version": "v3",
+      "role": "shadow",
+      "weeks": [
+        {
+          "week_start": "2026-08-10",
+          "payments": 16625,
+          "frauds": 41,
+          "flagged": 470,
+          "declined": 6,
+          "precision_flag": 0.0,
+          "recall_flag": 0.0,
+          "precision_decline": 0.0,
+          "recall_decline": 0.0,
+          "pr_auc": 0.0027050938865406746,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-08-17",
+          "payments": 21647,
+          "frauds": 73,
+          "flagged": 562,
+          "declined": 6,
+          "precision_flag": 0.0035587188612099642,
+          "recall_flag": 0.0273972602739726,
+          "precision_decline": 0.0,
+          "recall_decline": 0.0,
+          "pr_auc": 0.0033722917725319906,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-08-24",
+          "payments": 21572,
+          "frauds": 62,
+          "flagged": 401,
+          "declined": 11,
+          "precision_flag": 0.0024937655860349127,
+          "recall_flag": 0.016129032258064516,
+          "precision_decline": 0.0,
+          "recall_decline": 0.0,
+          "pr_auc": 0.0028506502197102467,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-08-31",
+          "payments": 21147,
+          "frauds": 68,
+          "flagged": 336,
+          "declined": 5,
+          "precision_flag": 0.0,
+          "recall_flag": 0.0,
+          "precision_decline": 0.0,
+          "recall_decline": 0.0,
+          "pr_auc": 0.0032867114700303084,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-07",
+          "payments": 21128,
+          "frauds": 56,
+          "flagged": 322,
+          "declined": 6,
+          "precision_flag": 0.003105590062111801,
+          "recall_flag": 0.017857142857142856,
+          "precision_decline": 0.0,
+          "recall_decline": 0.0,
+          "pr_auc": 0.0026327698217815322,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-14",
+          "payments": 21514,
+          "frauds": 58,
+          "flagged": 336,
+          "declined": 11,
+          "precision_flag": 0.03273809523809524,
+          "recall_flag": 0.1896551724137931,
+          "precision_decline": 0.8181818181818182,
+          "recall_decline": 0.15517241379310345,
+          "pr_auc": 0.13526988454968814,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-21",
+          "payments": 21459,
+          "frauds": 159,
+          "flagged": 391,
+          "declined": 96,
+          "precision_flag": 0.2071611253196931,
+          "recall_flag": 0.5094339622641509,
+          "precision_decline": 0.7916666666666666,
+          "recall_decline": 0.4779874213836478,
+          "pr_auc": 0.4853153531506286,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-28",
+          "payments": 21481,
+          "frauds": 102,
+          "flagged": 347,
+          "declined": 47,
+          "precision_flag": 0.10086455331412104,
+          "recall_flag": 0.3431372549019608,
+          "precision_decline": 0.6808510638297872,
+          "recall_decline": 0.3137254901960784,
+          "pr_auc": 0.33852480058281126,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-10-05",
+          "payments": 21368,
+          "frauds": 117,
+          "flagged": 386,
+          "declined": 61,
+          "precision_flag": 0.14248704663212436,
+          "recall_flag": 0.4700854700854701,
+          "precision_decline": 0.8852459016393442,
+          "recall_decline": 0.46153846153846156,
+          "pr_auc": 0.4371753564569004,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-10-12",
+          "payments": 21573,
+          "frauds": 134,
+          "flagged": 372,
+          "declined": 68,
+          "precision_flag": 0.1586021505376344,
+          "recall_flag": 0.44029850746268656,
+          "precision_decline": 0.75,
+          "recall_decline": 0.3805970149253731,
+          "pr_auc": 0.4166462444213428,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-10-19",
+          "payments": 21397,
+          "frauds": 164,
+          "flagged": 430,
+          "declined": 89,
+          "precision_flag": 0.1930232558139535,
+          "recall_flag": 0.5060975609756098,
+          "precision_decline": 0.8764044943820225,
+          "recall_decline": 0.47560975609756095,
+          "pr_auc": 0.5264082635800388,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-10-26",
+          "payments": 21080,
+          "frauds": 105,
+          "flagged": 339,
+          "declined": 37,
+          "precision_flag": 0.10914454277286136,
+          "recall_flag": 0.3523809523809524,
+          "precision_decline": 0.8648648648648649,
+          "recall_decline": 0.3047619047619048,
+          "pr_auc": 0.3529648364119011,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-11-02",
+          "payments": 21452,
+          "frauds": 100,
+          "flagged": 362,
+          "declined": 53,
+          "precision_flag": 0.13535911602209943,
+          "recall_flag": 0.49,
+          "precision_decline": 0.8679245283018868,
+          "recall_decline": 0.46,
+          "pr_auc": 0.4889395786351221,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-11-09",
+          "payments": 21348,
+          "frauds": 142,
+          "flagged": 366,
+          "declined": 69,
+          "precision_flag": 0.17759562841530055,
+          "recall_flag": 0.45774647887323944,
+          "precision_decline": 0.9130434782608695,
+          "recall_decline": 0.44366197183098594,
+          "pr_auc": 0.4785499588578444,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-11-16",
+          "payments": 7374,
+          "frauds": 22,
+          "flagged": 115,
+          "declined": 2,
+          "precision_flag": 0.0,
+          "recall_flag": 0.0,
+          "precision_decline": 0.0,
+          "recall_decline": 0.0,
+          "pr_auc": 0.0029834553837808516,
+          "degraded": false
+        }
+      ],
+      "all_weeks": {
+        "week_start": "2026-08-10",
+        "payments": 302165,
+        "frauds": 1403,
+        "flagged": 5535,
+        "declined": 567,
+        "precision_flag": 0.08654019873532069,
+        "recall_flag": 0.3414112615823236,
+        "precision_decline": 0.7777777777777778,
+        "recall_decline": 0.3143264433357092,
+        "pr_auc": 0.3228216606593592,
+        "degraded": null
+      }
+    }
+  ],
+  "v2": [
+    {
+      "model_version": "v2",
+      "role": "active",
+      "recall_flag_all_labels": {
+        "successes": 430,
+        "n": 1403,
+        "value": 0.30648610121168923,
+        "low": 0.28291750448381064,
+        "high": 0.33111149885877084
+      },
+      "recall_flag_trusted": {
+        "successes": 60,
+        "n": 68,
+        "value": 0.8823529411764706,
+        "low": 0.784650962802083,
+        "high": 0.9391650739766866
+      },
+      "precision_decline": {
+        "successes": 295,
+        "n": 371,
+        "value": 0.7951482479784366,
+        "low": 0.7511545316435423,
+        "high": 0.8330924742479776
+      },
+      "degraded_v2": [
+        {
+          "week_start": "2026-10-26",
+          "recall_recent": {
+            "successes": 28,
+            "n": 31,
+            "value": 0.9032258064516129,
+            "low": 0.7510006155660716,
+            "high": 0.9665353558368026
+          },
+          "recall_reference": {
+            "successes": 18,
+            "n": 22,
+            "value": 0.8181818181818182,
+            "low": 0.6148339256287345,
+            "high": 0.9269311541657794
+          },
+          "recall_degraded": false,
+          "recall_detectable_drop": 0.385,
+          "precision_recent": {
+            "successes": 147,
+            "n": 175,
+            "value": 0.84,
+            "low": 0.7784732458333339,
+            "high": 0.8869205660081865
+          },
+          "precision_reference": {
+            "successes": 75,
+            "n": 118,
+            "value": 0.635593220338983,
+            "low": 0.5457571272952054,
+            "high": 0.7168792553427622
+          },
+          "precision_degraded": false
+        },
+        {
+          "week_start": "2026-11-02",
+          "recall_recent": {
+            "successes": 25,
+            "n": 28,
+            "value": 0.8928571428571429,
+            "low": 0.7280414845132785,
+            "high": 0.9628816331707
+          },
+          "recall_reference": {
+            "successes": 26,
+            "n": 30,
+            "value": 0.8666666666666667,
+            "low": 0.703186733179637,
+            "high": 0.9469034451594526
+          },
+          "recall_degraded": false,
+          "recall_detectable_drop": 0.35,
+          "precision_recent": {
+            "successes": 128,
+            "n": 155,
+            "value": 0.8258064516129032,
+            "low": 0.7584208520206783,
+            "high": 0.8774332930486666
+          },
+          "precision_reference": {
+            "successes": 118,
+            "n": 161,
+            "value": 0.7329192546583851,
+            "low": 0.6597330621103197,
+            "high": 0.7952495650549802
+          },
+          "precision_degraded": false
+        },
+        {
+          "week_start": "2026-11-09",
+          "recall_recent": {
+            "successes": 29,
+            "n": 31,
+            "value": 0.9354838709677419,
+            "low": 0.7928136326370188,
+            "high": 0.9821252164780854
+          },
+          "recall_reference": {
+            "successes": 31,
+            "n": 37,
+            "value": 0.8378378378378378,
+            "low": 0.6886351629906503,
+            "high": 0.9234879276598885
+          },
+          "recall_degraded": false,
+          "recall_detectable_drop": 0.31,
+          "precision_recent": {
+            "successes": 143,
+            "n": 160,
+            "value": 0.89375,
+            "low": 0.8364379048857311,
+            "high": 0.9325982164167086
+          },
+          "precision_reference": {
+            "successes": 152,
+            "n": 203,
+            "value": 0.7487684729064039,
+            "low": 0.6848608876667873,
+            "high": 0.8034358037985075
+          },
+          "precision_degraded": false
+        },
+        {
+          "week_start": "2026-11-16",
+          "recall_recent": {
+            "successes": 20,
+            "n": 21,
+            "value": 0.9523809523809523,
+            "low": 0.7733063992587743,
+            "high": 0.9915440121901737
+          },
+          "recall_reference": {
+            "successes": 40,
+            "n": 47,
+            "value": 0.851063829787234,
+            "low": 0.7231437757640644,
+            "high": 0.9259328000356828
+          },
+          "recall_degraded": false,
+          "recall_detectable_drop": 0.305,
+          "precision_recent": {
+            "successes": 95,
+            "n": 105,
+            "value": 0.9047619047619048,
+            "low": 0.8335087237779633,
+            "high": 0.9474436901365668
+          },
+          "precision_reference": {
+            "successes": 200,
+            "n": 254,
+            "value": 0.7874015748031497,
+            "low": 0.7329963327556027,
+            "high": 0.8332430946342729
+          },
+          "precision_degraded": false
+        }
+      ],
+      "drift": [
+        {
+          "week_start": "2026-08-10",
+          "payments": 16625,
+          "flag_rate": 0.03338345864661654,
+          "psi": null,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-08-17",
+          "payments": 21647,
+          "flag_rate": 0.028133228622903867,
+          "psi": null,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-08-24",
+          "payments": 21572,
+          "flag_rate": 0.019701464861857965,
+          "psi": null,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-08-31",
+          "payments": 21147,
+          "flag_rate": 0.01659809902113775,
+          "psi": null,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-09-07",
+          "payments": 21128,
+          "flag_rate": 0.015808405906853465,
+          "psi": 0.08601674886968438,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-09-14",
+          "payments": 21514,
+          "flag_rate": 0.01659384586780701,
+          "psi": 0.07821755100645762,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-09-21",
+          "payments": 21459,
+          "flag_rate": 0.018826599561955357,
+          "psi": 0.07615307924380423,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-09-28",
+          "payments": 21481,
+          "flag_rate": 0.016153810344024952,
+          "psi": 0.07757927205788161,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-10-05",
+          "payments": 21368,
+          "flag_rate": 0.019093972295020592,
+          "psi": 0.06572067333552373,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-10-12",
+          "payments": 21573,
+          "flag_rate": 0.017753673573448293,
+          "psi": 0.06878529867369358,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-10-19",
+          "payments": 21397,
+          "flag_rate": 0.02009627517876338,
+          "psi": 0.0722111335047919,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-10-26",
+          "payments": 21080,
+          "flag_rate": 0.016793168880455407,
+          "psi": 0.08242692323099536,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-11-02",
+          "payments": 21452,
+          "flag_rate": 0.017480887562931195,
+          "psi": 0.08153133367685965,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-11-09",
+          "payments": 21348,
+          "flag_rate": 0.017753419524077198,
+          "psi": 0.07358677533918385,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-11-16",
+          "payments": 21297,
+          "flag_rate": 0.018030708550500072,
+          "psi": 0.06367121632227518,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-11-23",
+          "payments": 21275,
+          "flag_rate": 0.017391304347826087,
+          "psi": 0.07390305259905915,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-11-30",
+          "payments": 21931,
+          "flag_rate": 0.02019971729515298,
+          "psi": 0.05416534137378731,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-12-07",
+          "payments": 8239,
+          "flag_rate": 0.03058623619371283,
+          "psi": 0.025801220143663227,
+          "alarm": false
+        }
+      ]
+    },
+    {
+      "model_version": "v3",
+      "role": "shadow",
+      "recall_flag_all_labels": {
+        "successes": 479,
+        "n": 1403,
+        "value": 0.3414112615823236,
+        "low": 0.3170622089327584,
+        "high": 0.366626384966779
+      },
+      "recall_flag_trusted": {
+        "successes": 65,
+        "n": 68,
+        "value": 0.9558823529411765,
+        "low": 0.8781280481750362,
+        "high": 0.9848833802919585
+      },
+      "precision_decline": {
+        "successes": 441,
+        "n": 567,
+        "value": 0.7777777777777778,
+        "low": 0.7417527784566529,
+        "high": 0.8100641842614387
+      },
+      "degraded_v2": [
+        {
+          "week_start": "2026-10-26",
+          "recall_recent": {
+            "successes": 30,
+            "n": 31,
+            "value": 0.967741935483871,
+            "low": 0.838058948352751,
+            "high": 0.9942827784745831
+          },
+          "recall_reference": {
+            "successes": 20,
+            "n": 22,
+            "value": 0.9090909090909091,
+            "low": 0.7218505315839417,
+            "high": 0.9747045710090046
+          },
+          "recall_degraded": false,
+          "recall_detectable_drop": 0.345,
+          "precision_recent": {
+            "successes": 215,
+            "n": 255,
+            "value": 0.8431372549019608,
+            "low": 0.7934493244916875,
+            "high": 0.8826402045865226
+          },
+          "precision_reference": {
+            "successes": 117,
+            "n": 188,
+            "value": 0.6223404255319149,
+            "low": 0.5512442539306482,
+            "high": 0.6885370753126526
+          },
+          "precision_degraded": false
+        },
+        {
+          "week_start": "2026-11-02",
+          "recall_recent": {
+            "successes": 27,
+            "n": 28,
+            "value": 0.9642857142857143,
+            "low": 0.8228780225664668,
+            "high": 0.9936674801509623
+          },
+          "recall_reference": {
+            "successes": 28,
+            "n": 30,
+            "value": 0.9333333333333333,
+            "low": 0.7867654163738308,
+            "high": 0.9815229762087295
+          },
+          "recall_degraded": false,
+          "recall_detectable_drop": 0.31,
+          "precision_recent": {
+            "successes": 207,
+            "n": 247,
+            "value": 0.8380566801619433,
+            "low": 0.7869968811052168,
+            "high": 0.8787622832097002
+          },
+          "precision_reference": {
+            "successes": 171,
+            "n": 243,
+            "value": 0.7037037037037037,
+            "low": 0.6434818777067886,
+            "high": 0.7575852707089632
+          },
+          "precision_degraded": false
+        },
+        {
+          "week_start": "2026-11-09",
+          "recall_recent": {
+            "successes": 30,
+            "n": 31,
+            "value": 0.967741935483871,
+            "low": 0.838058948352751,
+            "high": 0.9942827784745831
+          },
+          "recall_reference": {
+            "successes": 35,
+            "n": 37,
+            "value": 0.9459459459459459,
+            "low": 0.822953456491869,
+            "high": 0.9850490231668423
+          },
+          "recall_degraded": false,
+          "recall_detectable_drop": 0.255,
+          "precision_recent": {
+            "successes": 219,
+            "n": 248,
+            "value": 0.8830645161290323,
+            "low": 0.837106116541234,
+            "high": 0.9173367813426926
+          },
+          "precision_reference": {
+            "successes": 222,
+            "n": 305,
+            "value": 0.7278688524590164,
+            "low": 0.6753177884265242,
+            "high": 0.7747513199463256
+          },
+          "precision_degraded": false
+        },
+        {
+          "week_start": "2026-11-16",
+          "recall_recent": {
+            "successes": 21,
+            "n": 21,
+            "value": 1.0,
+            "low": 0.8453609810751531,
+            "high": 1.0
+          },
+          "recall_reference": {
+            "successes": 44,
+            "n": 47,
+            "value": 0.9361702127659575,
+            "low": 0.8283738581687556,
+            "high": 0.9780546147945668
+          },
+          "recall_degraded": false,
+          "recall_detectable_drop": 0.25,
+          "precision_recent": {
+            "successes": 141,
+            "n": 161,
+            "value": 0.8757763975155279,
+            "low": 0.8159118522469151,
+            "high": 0.9181267862464353
+          },
+          "precision_reference": {
+            "successes": 300,
+            "n": 383,
+            "value": 0.783289817232376,
+            "low": 0.739323841494477,
+            "high": 0.8216294768533948
+          },
+          "precision_degraded": false
+        }
+      ],
+      "drift": [
+        {
+          "week_start": "2026-08-10",
+          "payments": 16625,
+          "flag_rate": 0.028270676691729325,
+          "psi": null,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-08-17",
+          "payments": 21647,
+          "flag_rate": 0.025962027070725736,
+          "psi": null,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-08-24",
+          "payments": 21572,
+          "flag_rate": 0.018588911552011866,
+          "psi": null,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-08-31",
+          "payments": 21147,
+          "flag_rate": 0.015888778550148957,
+          "psi": null,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-09-07",
+          "payments": 21128,
+          "flag_rate": 0.015240439227565317,
+          "psi": 0.014889036297372458,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-09-14",
+          "payments": 21514,
+          "flag_rate": 0.015617737287347774,
+          "psi": 0.013241197431994811,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-09-21",
+          "payments": 21459,
+          "flag_rate": 0.01822079314040729,
+          "psi": 0.009141640764305275,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-09-28",
+          "payments": 21481,
+          "flag_rate": 0.016153810344024952,
+          "psi": 0.01290557459230955,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-10-05",
+          "payments": 21368,
+          "flag_rate": 0.01806439535754399,
+          "psi": 0.011601053537821452,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-10-12",
+          "payments": 21573,
+          "flag_rate": 0.017243776943401474,
+          "psi": 0.009885513489370914,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-10-19",
+          "payments": 21397,
+          "flag_rate": 0.02009627517876338,
+          "psi": 0.00801664265165492,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-10-26",
+          "payments": 21080,
+          "flag_rate": 0.01608159392789374,
+          "psi": 0.01354697404649727,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-11-02",
+          "payments": 21452,
+          "flag_rate": 0.01687488346074958,
+          "psi": 0.011402748748853848,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-11-09",
+          "payments": 21348,
+          "flag_rate": 0.017144463181562677,
+          "psi": 0.013326428444053785,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-11-16",
+          "payments": 21297,
+          "flag_rate": 0.017561158848664132,
+          "psi": 0.008611430494812264,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-11-23",
+          "payments": 21275,
+          "flag_rate": 0.018049353701527614,
+          "psi": 0.007555786816312631,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-11-30",
+          "payments": 21931,
+          "flag_rate": 0.01992613195932698,
+          "psi": 0.0030885800391617173,
+          "alarm": false
+        },
+        {
+          "week_start": "2026-12-07",
+          "payments": 8239,
+          "flag_rate": 0.030707610146862484,
+          "psi": 0.001659579684386999,
+          "alarm": false
+        }
+      ]
+    }
+  ],
+  "ground_truth": [
+    {
+      "model_version": "v2",
+      "role": "active",
+      "weeks": [
+        {
+          "week_start": "2026-08-10",
+          "payments": 16625,
+          "frauds": 0,
+          "flagged": 555,
+          "declined": 4,
+          "precision_flag": 0.0,
+          "recall_flag": null,
+          "precision_decline": 0.0,
+          "recall_decline": null,
+          "pr_auc": null,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-08-17",
+          "payments": 21647,
+          "frauds": 0,
+          "flagged": 609,
+          "declined": 3,
+          "precision_flag": 0.0,
+          "recall_flag": null,
+          "precision_decline": 0.0,
+          "recall_decline": null,
+          "pr_auc": null,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-08-24",
+          "payments": 21572,
+          "frauds": 0,
+          "flagged": 425,
+          "declined": 5,
+          "precision_flag": 0.0,
+          "recall_flag": null,
+          "precision_decline": 0.0,
+          "recall_decline": null,
+          "pr_auc": null,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-08-31",
+          "payments": 21147,
+          "frauds": 0,
+          "flagged": 351,
+          "declined": 2,
+          "precision_flag": 0.0,
+          "recall_flag": null,
+          "precision_decline": 0.0,
+          "recall_decline": null,
+          "pr_auc": null,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-07",
+          "payments": 21128,
+          "frauds": 0,
+          "flagged": 334,
+          "declined": 2,
+          "precision_flag": 0.0,
+          "recall_flag": null,
+          "precision_decline": 0.0,
+          "recall_decline": null,
+          "pr_auc": null,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-14",
+          "payments": 21514,
+          "frauds": 12,
+          "flagged": 357,
+          "declined": 5,
+          "precision_flag": 0.03081232492997199,
+          "recall_flag": 0.9166666666666666,
+          "precision_decline": 1.0,
+          "recall_decline": 0.4166666666666667,
+          "pr_auc": 0.7562724757943602,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-21",
+          "payments": 21459,
+          "frauds": 97,
+          "flagged": 404,
+          "declined": 67,
+          "precision_flag": 0.2079207920792079,
+          "recall_flag": 0.865979381443299,
+          "precision_decline": 0.8656716417910447,
+          "recall_decline": 0.5979381443298969,
+          "pr_auc": 0.8166674285803749,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-28",
+          "payments": 21481,
+          "frauds": 40,
+          "flagged": 347,
+          "declined": 30,
+          "precision_flag": 0.09221902017291066,
+          "recall_flag": 0.8,
+          "precision_decline": 0.6666666666666666,
+          "recall_decline": 0.5,
+          "pr_auc": 0.7192167364131671,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-10-05",
+          "payments": 21368,
+          "frauds": 64,
+          "flagged": 408,
+          "declined": 47,
+          "precision_flag": 0.14215686274509803,
+          "recall_flag": 0.90625,
+          "precision_decline": 1.0,
+          "recall_decline": 0.734375,
+          "pr_auc": 0.8955286779645429,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-10-12",
+          "payments": 21573,
+          "frauds": 68,
+          "flagged": 383,
+          "declined": 45,
+          "precision_flag": 0.13315926892950392,
+          "recall_flag": 0.75,
+          "precision_decline": 0.8,
+          "recall_decline": 0.5294117647058824,
+          "pr_auc": 0.734960796593876,
+          "degraded": true
+        },
+        {
+          "week_start": "2026-10-19",
+          "payments": 21397,
+          "frauds": 95,
+          "flagged": 430,
+          "declined": 56,
+          "precision_flag": 0.16511627906976745,
+          "recall_flag": 0.7473684210526316,
+          "precision_decline": 0.9107142857142857,
+          "recall_decline": 0.5368421052631579,
+          "pr_auc": 0.788190623815114,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-10-26",
+          "payments": 21080,
+          "frauds": 42,
+          "flagged": 354,
+          "declined": 27,
+          "precision_flag": 0.096045197740113,
+          "recall_flag": 0.8095238095238095,
+          "precision_decline": 0.8888888888888888,
+          "recall_decline": 0.5714285714285714,
+          "pr_auc": 0.7171215027609409,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-11-02",
+          "payments": 21452,
+          "frauds": 51,
+          "flagged": 375,
+          "declined": 27,
+          "precision_flag": 0.11466666666666667,
+          "recall_flag": 0.8431372549019608,
+          "precision_decline": 0.8888888888888888,
+          "recall_decline": 0.47058823529411764,
+          "pr_auc": 0.6623035478558693,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-11-09",
+          "payments": 21348,
+          "frauds": 71,
+          "flagged": 379,
+          "declined": 50,
+          "precision_flag": 0.16358839050131926,
+          "recall_flag": 0.8732394366197183,
+          "precision_decline": 0.98,
+          "recall_decline": 0.6901408450704225,
+          "pr_auc": 0.867876853276744,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-11-16",
+          "payments": 7374,
+          "frauds": 0,
+          "flagged": 124,
+          "declined": 1,
+          "precision_flag": 0.0,
+          "recall_flag": null,
+          "precision_decline": 0.0,
+          "recall_decline": null,
+          "pr_auc": null,
+          "degraded": false
+        }
+      ],
+      "all_weeks": {
+        "week_start": "2026-08-10",
+        "payments": 302165,
+        "frauds": 540,
+        "flagged": 5835,
+        "declined": 371,
+        "precision_flag": 0.07643530419880035,
+        "recall_flag": 0.825925925925926,
+        "precision_decline": 0.8463611859838275,
+        "recall_decline": 0.5814814814814815,
+        "pr_auc": 0.7333249640745809,
+        "degraded": null
+      },
+      "v2": {
+        "recall_flag_all_labels": {
+          "successes": 446,
+          "n": 540,
+          "value": 0.825925925925926,
+          "low": 0.7916730644388195,
+          "high": 0.8555743902942248
+        },
+        "recall_flag_trusted": {
+          "successes": 446,
+          "n": 540,
+          "value": 0.825925925925926,
+          "low": 0.7916730644388195,
+          "high": 0.8555743902942248
+        },
+        "precision_decline": {
+          "successes": 314,
+          "n": 371,
+          "value": 0.8463611859838275,
+          "low": 0.8061344095403177,
+          "high": 0.879488789154297
+        },
+        "degraded_v2": [
+          {
+            "week_start": "2026-10-26",
+            "recall_recent": {
+              "successes": 214,
+              "n": 269,
+              "value": 0.7955390334572491,
+              "low": 0.7433422744417088,
+              "high": 0.8394137359067463
+            },
+            "recall_reference": {
+              "successes": 127,
+              "n": 149,
+              "value": 0.8523489932885906,
+              "low": 0.7865590528046649,
+              "high": 0.9004273238641203
+            },
+            "recall_degraded": false,
+            "recall_detectable_drop": 0.115,
+            "precision_recent": {
+              "successes": 158,
+              "n": 175,
+              "value": 0.9028571428571428,
+              "low": 0.8499458032983596,
+              "high": 0.9384619905642824
+            },
+            "precision_reference": {
+              "successes": 83,
+              "n": 118,
+              "value": 0.7033898305084746,
+              "low": 0.615620300010834,
+              "high": 0.7783342739461174
+            },
+            "precision_degraded": false
+          },
+          {
+            "week_start": "2026-11-02",
+            "recall_recent": {
+              "successes": 199,
+              "n": 256,
+              "value": 0.77734375,
+              "low": 0.7224930899424281,
+              "high": 0.8239939896963463
+            },
+            "recall_reference": {
+              "successes": 185,
+              "n": 213,
+              "value": 0.8685446009389671,
+              "low": 0.8165701318917294,
+              "high": 0.9074611527798199
+            },
+            "recall_degraded": false,
+            "recall_detectable_drop": 0.105,
+            "precision_recent": {
+              "successes": 135,
+              "n": 155,
+              "value": 0.8709677419354839,
+              "low": 0.8090964162781689,
+              "high": 0.9148959271176198
+            },
+            "precision_reference": {
+              "successes": 130,
+              "n": 161,
+              "value": 0.8074534161490683,
+              "low": 0.7396712252594928,
+              "high": 0.8609058425987028
+            },
+            "precision_degraded": false
+          },
+          {
+            "week_start": "2026-11-09",
+            "recall_recent": {
+              "successes": 210,
+              "n": 259,
+              "value": 0.8108108108108109,
+              "low": 0.7587020618550683,
+              "high": 0.8538344866877986
+            },
+            "recall_reference": {
+              "successes": 236,
+              "n": 281,
+              "value": 0.8398576512455516,
+              "low": 0.7924388173322696,
+              "high": 0.8781096372037438
+            },
+            "recall_degraded": false,
+            "recall_detectable_drop": 0.1,
+            "precision_recent": {
+              "successes": 148,
+              "n": 160,
+              "value": 0.925,
+              "low": 0.8734917309593303,
+              "high": 0.9565790031448905
+            },
+            "precision_reference": {
+              "successes": 166,
+              "n": 203,
+              "value": 0.8177339901477833,
+              "low": 0.7588907412727538,
+              "high": 0.8647753300047022
+            },
+            "precision_degraded": false
+          },
+          {
+            "week_start": "2026-11-16",
+            "recall_recent": {
+              "successes": 139,
+              "n": 164,
+              "value": 0.8475609756097561,
+              "low": 0.7846483514233873,
+              "high": 0.8945640481887178
+            },
+            "recall_reference": {
+              "successes": 307,
+              "n": 376,
+              "value": 0.8164893617021277,
+              "low": 0.7742300677701661,
+              "high": 0.8523471382539636
+            },
+            "recall_degraded": false,
+            "recall_detectable_drop": 0.11,
+            "precision_recent": {
+              "successes": 97,
+              "n": 105,
+              "value": 0.9238095238095239,
+              "low": 0.8568137681765711,
+              "high": 0.9608893475692311
+            },
+            "precision_reference": {
+              "successes": 217,
+              "n": 254,
+              "value": 0.8543307086614174,
+              "low": 0.8056698359680008,
+              "high": 0.8924335676633526
+            },
+            "precision_degraded": false
+          }
+        ]
+      }
+    },
+    {
+      "model_version": "v3",
+      "role": "shadow",
+      "weeks": [
+        {
+          "week_start": "2026-08-10",
+          "payments": 16625,
+          "frauds": 0,
+          "flagged": 470,
+          "declined": 6,
+          "precision_flag": 0.0,
+          "recall_flag": null,
+          "precision_decline": 0.0,
+          "recall_decline": null,
+          "pr_auc": null,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-08-17",
+          "payments": 21647,
+          "frauds": 0,
+          "flagged": 562,
+          "declined": 6,
+          "precision_flag": 0.0,
+          "recall_flag": null,
+          "precision_decline": 0.0,
+          "recall_decline": null,
+          "pr_auc": null,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-08-24",
+          "payments": 21572,
+          "frauds": 0,
+          "flagged": 401,
+          "declined": 11,
+          "precision_flag": 0.0,
+          "recall_flag": null,
+          "precision_decline": 0.0,
+          "recall_decline": null,
+          "pr_auc": null,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-08-31",
+          "payments": 21147,
+          "frauds": 0,
+          "flagged": 336,
+          "declined": 5,
+          "precision_flag": 0.0,
+          "recall_flag": null,
+          "precision_decline": 0.0,
+          "recall_decline": null,
+          "pr_auc": null,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-07",
+          "payments": 21128,
+          "frauds": 0,
+          "flagged": 322,
+          "declined": 6,
+          "precision_flag": 0.0,
+          "recall_flag": null,
+          "precision_decline": 0.0,
+          "recall_decline": null,
+          "pr_auc": null,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-14",
+          "payments": 21514,
+          "frauds": 12,
+          "flagged": 336,
+          "declined": 11,
+          "precision_flag": 0.03273809523809524,
+          "recall_flag": 0.9166666666666666,
+          "precision_decline": 1.0,
+          "recall_decline": 0.9166666666666666,
+          "pr_auc": 0.9358974358974359,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-21",
+          "payments": 21459,
+          "frauds": 97,
+          "flagged": 391,
+          "declined": 96,
+          "precision_flag": 0.22506393861892582,
+          "recall_flag": 0.9072164948453608,
+          "precision_decline": 0.8854166666666666,
+          "recall_decline": 0.8762886597938144,
+          "pr_auc": 0.961863817422641,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-09-28",
+          "payments": 21481,
+          "frauds": 40,
+          "flagged": 347,
+          "declined": 47,
+          "precision_flag": 0.10662824207492795,
+          "recall_flag": 0.925,
+          "precision_decline": 0.723404255319149,
+          "recall_decline": 0.85,
+          "pr_auc": 0.9355264179104106,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-10-05",
+          "payments": 21368,
+          "frauds": 64,
+          "flagged": 386,
+          "declined": 61,
+          "precision_flag": 0.15544041450777202,
+          "recall_flag": 0.9375,
+          "precision_decline": 0.9836065573770492,
+          "recall_decline": 0.9375,
+          "pr_auc": 0.9839756169128593,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-10-12",
+          "payments": 21573,
+          "frauds": 68,
+          "flagged": 372,
+          "declined": 68,
+          "precision_flag": 0.1693548387096774,
+          "recall_flag": 0.9264705882352942,
+          "precision_decline": 0.8382352941176471,
+          "recall_decline": 0.8382352941176471,
+          "pr_auc": 0.959627074322384,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-10-19",
+          "payments": 21397,
+          "frauds": 95,
+          "flagged": 430,
+          "declined": 89,
+          "precision_flag": 0.20232558139534884,
+          "recall_flag": 0.9157894736842105,
+          "precision_decline": 0.9101123595505618,
+          "recall_decline": 0.8526315789473684,
+          "pr_auc": 0.9761945424879395,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-10-26",
+          "payments": 21080,
+          "frauds": 42,
+          "flagged": 339,
+          "declined": 37,
+          "precision_flag": 0.11209439528023599,
+          "recall_flag": 0.9047619047619048,
+          "precision_decline": 0.918918918918919,
+          "recall_decline": 0.8095238095238095,
+          "pr_auc": 0.9757544929081836,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-11-02",
+          "payments": 21452,
+          "frauds": 51,
+          "flagged": 362,
+          "declined": 53,
+          "precision_flag": 0.13535911602209943,
+          "recall_flag": 0.9607843137254902,
+          "precision_decline": 0.8867924528301887,
+          "recall_decline": 0.9215686274509803,
+          "pr_auc": 0.981246953458927,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-11-09",
+          "payments": 21348,
+          "frauds": 71,
+          "flagged": 366,
+          "declined": 69,
+          "precision_flag": 0.17759562841530055,
+          "recall_flag": 0.9154929577464789,
+          "precision_decline": 0.927536231884058,
+          "recall_decline": 0.9014084507042254,
+          "pr_auc": 0.9738017169238388,
+          "degraded": false
+        },
+        {
+          "week_start": "2026-11-16",
+          "payments": 7374,
+          "frauds": 0,
+          "flagged": 115,
+          "declined": 2,
+          "precision_flag": 0.0,
+          "recall_flag": null,
+          "precision_decline": 0.0,
+          "recall_decline": null,
+          "pr_auc": null,
+          "degraded": false
+        }
+      ],
+      "all_weeks": {
+        "week_start": "2026-08-10",
+        "payments": 302165,
+        "frauds": 540,
+        "flagged": 5535,
+        "declined": 567,
+        "precision_flag": 0.08997289972899729,
+        "recall_flag": 0.9222222222222223,
+        "precision_decline": 0.8342151675485009,
+        "recall_decline": 0.8759259259259259,
+        "pr_auc": 0.9404002079660382,
+        "degraded": null
+      },
+      "v2": {
+        "recall_flag_all_labels": {
+          "successes": 498,
+          "n": 540,
+          "value": 0.9222222222222223,
+          "low": 0.8965340416278067,
+          "high": 0.9419456156400008
+        },
+        "recall_flag_trusted": {
+          "successes": 498,
+          "n": 540,
+          "value": 0.9222222222222223,
+          "low": 0.8965340416278067,
+          "high": 0.9419456156400008
+        },
+        "precision_decline": {
+          "successes": 473,
+          "n": 567,
+          "value": 0.8342151675485009,
+          "low": 0.8013761249867698,
+          "high": 0.8625560301565848
+        },
+        "degraded_v2": [
+          {
+            "week_start": "2026-10-26",
+            "recall_recent": {
+              "successes": 248,
+              "n": 269,
+              "value": 0.9219330855018587,
+              "low": 0.8836100382891888,
+              "high": 0.948374957617096
+            },
+            "recall_reference": {
+              "successes": 136,
+              "n": 149,
+              "value": 0.912751677852349,
+              "low": 0.856452134172779,
+              "high": 0.9483033356392266
+            },
+            "recall_degraded": false,
+            "recall_detectable_drop": 0.1,
+            "precision_recent": {
+              "successes": 232,
+              "n": 255,
+              "value": 0.9098039215686274,
+              "low": 0.8682981627035604,
+              "high": 0.9391459034527019
+            },
+            "precision_reference": {
+              "successes": 130,
+              "n": 188,
+              "value": 0.6914893617021277,
+              "low": 0.6221836814632526,
+              "high": 0.7531262251784359
+            },
+            "precision_degraded": false
+          },
+          {
+            "week_start": "2026-11-02",
+            "recall_recent": {
+              "successes": 237,
+              "n": 256,
+              "value": 0.92578125,
+              "low": 0.886999229454155,
+              "high": 0.9519738928081888
+            },
+            "recall_reference": {
+              "successes": 196,
+              "n": 213,
+              "value": 0.92018779342723,
+              "low": 0.8759135568498294,
+              "high": 0.9495743409604082
+            },
+            "recall_degraded": false,
+            "recall_detectable_drop": 0.09,
+            "precision_recent": {
+              "successes": 219,
+              "n": 247,
+              "value": 0.8866396761133604,
+              "low": 0.8410411751935608,
+              "high": 0.9203959528552367
+            },
+            "precision_reference": {
+              "successes": 190,
+              "n": 243,
+              "value": 0.7818930041152263,
+              "low": 0.7258029708620551,
+              "high": 0.8292091436122678
+            },
+            "precision_degraded": false
+          },
+          {
+            "week_start": "2026-11-09",
+            "recall_recent": {
+              "successes": 239,
+              "n": 259,
+              "value": 0.9227799227799228,
+              "low": 0.8837435069107883,
+              "high": 0.9494583821009374
+            },
+            "recall_reference": {
+              "successes": 259,
+              "n": 281,
+              "value": 0.9217081850533808,
+              "low": 0.8843105426678534,
+              "high": 0.9477312569396609
+            },
+            "recall_degraded": false,
+            "recall_detectable_drop": 0.08,
+            "precision_recent": {
+              "successes": 226,
+              "n": 248,
+              "value": 0.9112903225806451,
+              "low": 0.8693452449910873,
+              "high": 0.940688182210602
+            },
+            "precision_reference": {
+              "successes": 247,
+              "n": 305,
+              "value": 0.8098360655737705,
+              "low": 0.76204627852852,
+              "high": 0.8499181925683765
+            },
+            "precision_degraded": false
+          },
+          {
+            "week_start": "2026-11-16",
+            "recall_recent": {
+              "successes": 152,
+              "n": 164,
+              "value": 0.926829268292683,
+              "low": 0.8764697885530748,
+              "high": 0.9576507021986334
+            },
+            "recall_reference": {
+              "successes": 346,
+              "n": 376,
+              "value": 0.9202127659574468,
+              "low": 0.8883841708716141,
+              "high": 0.943541867378911
+            },
+            "recall_degraded": false,
+            "recall_detectable_drop": 0.085,
+            "precision_recent": {
+              "successes": 145,
+              "n": 161,
+              "value": 0.9006211180124224,
+              "low": 0.8446703639885054,
+              "high": 0.9378997547358103
+            },
+            "precision_reference": {
+              "successes": 328,
+              "n": 383,
+              "value": 0.856396866840731,
+              "low": 0.8177326892831273,
+              "high": 0.8879827757351632
+            },
+            "precision_degraded": false
+          }
+        ]
+      }
+    }
+  ]
+}

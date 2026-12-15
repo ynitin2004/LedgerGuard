@@ -171,6 +171,38 @@ def test_labels_count_only_once_known() -> None:
     assert since.rows[0].features == after.rows[1].features
 
 
+def test_trusted_fraud_is_a_customer_confirmation_known_at_the_cutoff() -> None:
+    """M16 (ADR-054): only ``confirmed_fraud`` marks a row trusted, and only once known."""
+    p = [
+        PaymentRecord("confirmed", "c1", "m1", "5411", 1000, "USD", at(0), "settled_sim"),
+        PaymentRecord("chargeback", "c2", "m1", "5411", 1000, "USD", at(60), "settled_sim"),
+        PaymentRecord("analyst", "c3", "m1", "5411", 1000, "USD", at(120), "settled_sim"),
+    ]
+    confirmed_at = at(2 * 86_400)
+    labels = {
+        "confirmed": [
+            LabelEvent(OutcomeKind.CONFIRMED_FRAUD, Label.FRAUD, LabelSource.MERCHANT, confirmed_at)
+        ],
+        "chargeback": [
+            LabelEvent(OutcomeKind.CHARGEBACK, Label.FRAUD, LabelSource.MERCHANT, at(86_400))
+        ],
+        "analyst": [
+            LabelEvent(OutcomeKind.ANALYST_DISPOSITION, Label.FRAUD, LabelSource.ANALYST, at(300))
+        ],
+    }
+    cut = build_dataset(p, labels, cutoff=at(40 * 86_400), include_analyst=True)
+    assert [(r.transaction_id, r.is_fraud, r.trusted_fraud) for r in cut.rows] == [
+        ("confirmed", True, True),
+        ("chargeback", True, False),  # a chargeback may be friendly fraud
+        ("analyst", True, False),  # an analyst only saw what the model flagged
+    ]
+    # One second before the confirmation is known, the row is not trusted (and not fraud).
+    early = build_dataset(
+        p, labels, cutoff=confirmed_at - timedelta(seconds=1), maturity=timedelta(0)
+    )
+    assert (early.rows[0].is_fraud, early.rows[0].trusted_fraud) == (False, False)
+
+
 def test_build_rows_is_the_same_walk() -> None:
     """The synthetic builder and the cut-off builder compute identical features."""
     txns = [

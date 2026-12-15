@@ -1,0 +1,65 @@
+{
+  "candidate": "v3",
+  "constraints": {
+    "legit_declined_share_max_on_judge": 0.00114,
+    "legit_declined_share_max_on_tune": 0.00169,
+    "legit_flagged_share_max": 0.02
+  },
+  "decision": {
+    "decline_threshold": 0.8,
+    "gate_1_passed": false,
+    "review_threshold": 0.125,
+    "thresholds": "kept 1.1"
+  },
+  "on_judge": {
+    "candidate_current_thresholds": {
+      "fraud": 478,
+      "fraud_amount_flagged": 5255085.0,
+      "fraud_amount_flagged_share": 0.8803,
+      "fraud_declined": 387,
+      "fraud_flagged": 417,
+      "legit_declined_share": 0.00128,
+      "legit_flagged_share": 0.01758,
+      "within_constraints": false
+    },
+    "serving": {
+      "fraud": 478,
+      "fraud_amount_flagged": 4966116.0,
+      "fraud_amount_flagged_share": 0.8319,
+      "fraud_declined": 278,
+      "fraud_flagged": 372,
+      "legit_declined_share": 0.00114,
+      "legit_flagged_share": 0.01803,
+      "within_constraints": true
+    }
+  },
+  "on_tune": {
+    "candidate_current_thresholds": {
+      "fraud": 1006,
+      "fraud_amount_flagged": 14447541.0,
+      "fraud_amount_flagged_share": 0.9259,
+      "fraud_declined": 857,
+      "fraud_flagged": 917,
+      "legit_declined_share": 0.0019,
+      "legit_flagged_share": 0.0189,
+      "within_constraints": false
+    },
+    "serving": {
+      "fraud": 1006,
+      "fraud_amount_flagged": 14193817.0,
+      "fraud_amount_flagged_share": 0.9096,
+      "fraud_declined": 608,
+      "fraud_flagged": 827,
+      "legit_declined_share": 0.00169,
+      "legit_flagged_share": 0.0196,
+      "within_constraints": true
+    }
+  },
+  "protocol": "ADR-054 section 1 (ADR-048 search, fixed 2026-12-14)",
+  "rules": "1.1",
+  "searched": "no threshold pair on the grid meets both constraints on the search set",
+  "serving": {
+    "model": "v2",
+    "thresholds": "1.1"
+  }
+}

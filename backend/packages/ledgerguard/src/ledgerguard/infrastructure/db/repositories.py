@@ -42,7 +42,6 @@ from ledgerguard.application.ports import (
     IdempotencyRecord,
     LeasedCase,
     MetricSnapshot,
-    ModelNotServableError,
     ModelRoleError,
     ModelSummary,
     NewLabel,
@@ -102,7 +101,6 @@ from ledgerguard.rag.search import ChunkHit, IndexedChunk, SearchHit, SearchMode
 from ledgerguard.risk.dataset import PaymentRecord
 from ledgerguard.risk.engine import RiskOutcome
 from ledgerguard.risk.features import HISTORY_WINDOW, DeviceHistoryItem, HistoryItem
-from ledgerguard.risk.model import LogisticModel
 from ledgerguard.risk.monitoring import WeekMetrics
 from ledgerguard.risk.tree_model import ScoringModel, parse_model
 
@@ -664,11 +662,11 @@ class SqlModelRegistryRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def get_active(self) -> LogisticModel | None:
+    async def get_active(self) -> ScoringModel | None:
         row = await self._session.scalar(
             select(ModelRegistryRow).where(ModelRegistryRow.active.is_(True))
         )
-        return _to_logistic(row) if row else None
+        return _to_model(row) if row else None
 
     async def shadow_version(self) -> str | None:
         version: str | None = await self._session.scalar(
@@ -686,9 +684,9 @@ class SqlModelRegistryRepository:
         )
         return version
 
-    async def get(self, model_version: str) -> LogisticModel | None:
+    async def get(self, model_version: str) -> ScoringModel | None:
         row = await self._session.get(ModelRegistryRow, model_version)
-        return _to_logistic(row) if row else None
+        return _to_model(row) if row else None
 
     async def get_any(self, model_version: str) -> ScoringModel | None:
         row = await self._session.get(ModelRegistryRow, model_version)
@@ -710,8 +708,6 @@ class SqlModelRegistryRepository:
         shadow: bool = False,
     ) -> None:
         """Insert a new version (versions are immutable), optionally active or shadow."""
-        if activate and not isinstance(model, LogisticModel):
-            raise ModelNotServableError(f"model {model.version} ({model.algo}) cannot decide")
         if activate and shadow:
             raise ValueError("a model is either active or shadow")
         if activate or shadow:
@@ -737,9 +733,7 @@ class SqlModelRegistryRepository:
 
     async def activate(self, model_version: str) -> None:
         await self.lock_roles()
-        row = await self._row(model_version)
-        if row.algo != "logistic_regression":
-            raise ModelNotServableError(f"model {model_version} ({row.algo}) cannot decide")
+        await self._row(model_version)  # UnknownModelError if not registered
         await self._clear("active")
         # A model that becomes active stops being the shadow (never both, CHECK).
         await self._session.execute(
@@ -812,13 +806,6 @@ def _to_model(row: ModelRegistryRow) -> ScoringModel:
     model = parse_model(row.artifact)
     if model.sha256() != row.artifact_sha256:
         raise ValueError(f"model {row.model_version}: artifact does not match its sha256")
-    return model
-
-
-def _to_logistic(row: ModelRegistryRow) -> LogisticModel:
-    model = _to_model(row)
-    if not isinstance(model, LogisticModel):
-        raise ModelNotServableError(f"model {row.model_version} ({row.algo}) cannot decide")
     return model
 
 

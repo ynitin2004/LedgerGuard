@@ -9,6 +9,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from ledgerguard.application.ports import Principal, RiskEngineSource, UnitOfWorkFactory
+from ledgerguard.risk.model import LogisticModel
+from ledgerguard.risk.tree_model import TreeEnsembleModel
 
 DECISIONS = ("approve", "review", "decline")
 
@@ -70,8 +72,14 @@ class GetRiskConfig:
             "model": {
                 "version": model.version,
                 "algo": model.algo,
-                "intercept": model.intercept,
-                "coefficients": dict(zip(model.features, model.coefficients, strict=True)),
+                # A tree ensemble (ADR-054) has no coefficients: null and {} for it.
+                "intercept": getattr(model, "intercept", None),
+                "coefficients": (
+                    dict(zip(model.features, model.coefficients, strict=True))
+                    if isinstance(model, LogisticModel)
+                    else {}
+                ),
+                "trees": len(model.trees) if isinstance(model, TreeEnsembleModel) else None,
                 "metrics": model.metrics,
                 "training": model.training,
             },

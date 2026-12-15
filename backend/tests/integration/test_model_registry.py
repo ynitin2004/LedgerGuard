@@ -1,5 +1,5 @@
-"""M12 model registry on real Postgres: shadow model, activation guard, rollback order,
-and the app role's rights on shadow scores (ADR-048, ADR-017)."""
+"""M12 model registry on real Postgres: shadow model, activation, rollback order, and the
+app role's rights on shadow scores (ADR-048, ADR-017). Since ADR-054 a tree model may decide."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from ledgerguard.application.ports import ModelNotServableError, ModelRoleError, UnknownModelError
+from ledgerguard.application.ports import ModelRoleError, UnknownModelError
 from ledgerguard.infrastructure.db.engine import create_session_factory
 from ledgerguard.infrastructure.db.uow import SqlAlchemyUnitOfWorkFactory
 from ledgerguard.risk.model import LogisticModel
@@ -46,7 +46,7 @@ def admin_headers() -> dict[str, str]:
     return {"Authorization": "Bearer " + jwt.encode(claims, SECRET, algorithm="HS256")}
 
 
-def test_the_shadow_model_loads_as_a_tree_and_can_never_decide(db: Database) -> None:
+def test_the_shadow_model_loads_as_a_tree_for_scoring_and_replay(db: Database) -> None:
     async def scenario() -> None:
         engine = create_async_engine(db.app_url)
         try:
@@ -58,23 +58,22 @@ def test_the_shadow_model_loads_as_a_tree_and_can_never_decide(db: Database) -> 
                 active = await uow.models.get_active()
                 assert isinstance(active, LogisticModel)
                 assert active.version == "v1"
-                with pytest.raises(ModelNotServableError):
-                    await uow.models.activate("v3")
             async with factory() as uow:
-                with pytest.raises(ModelNotServableError):
-                    await uow.models.get("v3")  # the replay/serving path refuses trees too
+                replayed = await uow.models.get("v3")  # replay loads trees too (ADR-054)
+                assert isinstance(replayed, TreeEnsembleModel)
         finally:
             await engine.dispose()
 
     asyncio.run(scenario())
 
 
-def test_admin_activation_of_a_tree_is_a_409_and_the_list_shows_roles(db: Database) -> None:
+def test_admin_activation_of_an_unknown_version_is_a_404_and_the_list_shows_roles(
+    db: Database,
+) -> None:
     async def scenario() -> None:
         async with api_client(db, jwt_secret=SECRET) as http:
-            refused = await http.post("/v1/admin/models/v3/activate", headers=admin_headers())
-            assert refused.status_code == 409
-            assert refused.json()["type"].endswith("model-not-servable")
+            refused = await http.post("/v1/admin/models/v99/activate", headers=admin_headers())
+            assert refused.status_code == 404
             items = (await http.get("/v1/admin/models", headers=admin_headers())).json()["items"]
         roles = {m["model_version"]: (m["active"], m["shadow"]) for m in items}
         assert roles == {"v1": (True, False), "v2": (False, False), "v3": (False, True)}
@@ -147,6 +146,14 @@ async def _activation_order(db: Database) -> None:
             await uow.commit()
         async with factory() as uow:
             assert await uow.models.previously_active() == "v2"
+            await uow.models.activate("v3")  # the tree shadow decides (ADR-054)
+            await uow.commit()
+        async with factory() as uow:
+            active = await uow.models.get_active()
+            assert isinstance(active, TreeEnsembleModel)
+            assert active.version == "v3"
+            assert await uow.models.get_shadow() is None
+            assert await uow.models.previously_active() == "v1"
     finally:
         await engine.dispose()
 

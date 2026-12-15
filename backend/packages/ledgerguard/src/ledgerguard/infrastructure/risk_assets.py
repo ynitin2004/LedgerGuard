@@ -43,6 +43,19 @@ def load_policy(assets_dir: Path, version: str) -> Policy:
     return policy
 
 
+def policy_version_for(assets_dir: Path, model_version: str, default: str) -> str:
+    """The thresholds version paired with a model in ``policy/by-model.yaml`` (M16, ADR-054),
+    or ``default`` when the model is not listed or the file does not exist."""
+    path = assets_dir / "policy" / "by-model.yaml"
+    if not path.exists():
+        return default
+    pairs = _read_yaml(path) or {}
+    if not isinstance(pairs, dict):
+        raise ValueError(f"{path}: expected a mapping of model version to thresholds version")
+    paired = pairs.get(model_version)
+    return default if paired is None else str(paired)
+
+
 def load_model_file(path: Path) -> LogisticModel:
     return LogisticModel.model_validate(json.loads(path.read_text(encoding="utf-8")))
 

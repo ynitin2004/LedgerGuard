@@ -11,10 +11,12 @@ from uuid import UUID
 from sqlalchemy import text
 
 from ledgerguard.application.investigation import (
+    INVESTIGATED_DECISIONS,
     CaseOpener,
     CaseSummarizer,
     SummarizerConfig,
     SummaryOutcome,
+    pace_delay,
 )
 from ledgerguard.application.ports import UnitOfWorkFactory
 from ledgerguard.config import Settings
@@ -52,6 +54,18 @@ def summarizer_config(settings: Settings) -> SummarizerConfig:
     )
 
 
+def flagged_events(values: list[bytes | None]) -> int:
+    """How many of these event payloads will open a case (review or decline)."""
+    count = 0
+    for value in values:
+        try:
+            decision = json.loads(value or b"null").get("decision")
+        except (ValueError, AttributeError):
+            continue  # not for the pacing to judge; the handler deals with it
+        count += decision in INVESTIGATED_DECISIONS
+    return count
+
+
 async def run_investigator(settings: Settings, stop: asyncio.Event) -> None:
     """Consumer (cases from txn.events) + summariser loop in one process."""
     from apps.worker.events import ConsumerRunner, _sleep
@@ -63,12 +77,24 @@ async def run_investigator(settings: Settings, stop: asyncio.Event) -> None:
     try:
         factory = SqlAlchemyUnitOfWorkFactory(create_session_factory(engine))
         opener = CaseOpener(chunker=settings.rag_chunker)
+        cap = settings.investigator_max_cases_per_s
         consumer = ConsumerRunner(
             opener.name,
             opener,
             factory,
             settings.kafka_bootstrap_servers,
             KafkaPublisher(settings.kafka_bootstrap_servers, opener.name),
+            # Capped (M16): smaller batches, so the pause after each one is short.
+            batch_size=50 if cap else 200,
+            pace=(
+                (
+                    lambda batch, took: pace_delay(
+                        flagged_events([m.value for m in batch]), cap, took
+                    )
+                )
+                if cap
+                else None
+            ),
         )
         summarizer = CaseSummarizer(factory, llm, summarizer_config(settings))
 
@@ -81,7 +107,13 @@ async def run_investigator(settings: Settings, stop: asyncio.Event) -> None:
                     log.exception("investigator.summarize_failed")
                     await _sleep(stop, 5.0)
 
-        log.info("worker.started", role="investigator", llm=llm.provider, model=llm.model)
+        log.info(
+            "worker.started",
+            role="investigator",
+            llm=llm.provider,
+            model=llm.model,
+            max_cases_per_s=cap,
+        )
         await asyncio.gather(consumer.run(stop), summarize_loop())
     finally:
         await llm.aclose()

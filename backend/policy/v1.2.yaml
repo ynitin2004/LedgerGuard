@@ -1,0 +1,11 @@
+# Decision thresholds 1.2 (M16, ADR-054 section 1). Immutable once released.
+# combined = clamp(model_score + sum of soft rule weights, 0, 1)
+# decline: any hard rule, or combined >= decline_threshold
+# review:  any soft rule, or combined >= review_threshold
+# For rules 1.1 + model v3 (lgbm-v3), paired with it in policy/by-model.yaml. Chosen by
+# scripts/search_thresholds.py --rule precision (gate 1, second protocol): searched on seeds
+# 10-11, judged on seed 7; at most 2% of legitimate payments flagged, precision at decline no
+# lower than the serving system's (rules 1.1 + v2 + thresholds 1.1). Numbers: docs/MODEL_CARD.md.
+version: "1.2"
+review_threshold: 0.05
+decline_threshold: 0.375

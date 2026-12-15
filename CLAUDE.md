@@ -21,7 +21,7 @@ The first PC had tools blocked or missing. On a new PC, before any milestone wor
    `test`. All must pass. Then `curl http://127.0.0.1:8000/readyz` with the API running should return `"status":"ready"`.
 5. Set the git identity repo-locally: `user.name=ynitin2004`, `user.email=ynitin2004@users.noreply.github.com`.
 6. **Carry over what git doesn't hold.** Read `docs/handoff/README.md` first.
-   - **LLM spend:** `uv run --directory backend python scripts/import_llm_ledger.py`. Without this the $2 budget restarts at $0. `python -m apps.worker llm-spend` must then show $0.183083.
+   - **LLM spend:** `uv run --directory backend python scripts/import_llm_ledger.py`. Without this the $2 budget restarts at $0. `python -m apps.worker llm-spend` must then show the total of the last export ($0.388189 as of 2026-12-14).
    - **Retrieval corpus:** `dev.ps1 ingest-corpus`, then `dev.ps1 eval-rag`, which must pass.
    - **Retrieval service:** `dev.ps1 rag-up`, then `curl http://127.0.0.1:8002/readyz` must return ready.
    - **Memory:** save the "Standing rules" from the handoff note into your own memory.
@@ -36,7 +36,7 @@ consumers. AI (investigation summaries, later RAG) is **advisory only**; it neve
 ## Source of truth
 - *Final Project Plan v2* supersedes v1. Its settled decisions are not revisited without a written proposal.
 - Docs live in `docs/`: start with TASKS.md (status), ARCHITECTURE.md, DECISIONS.md (ADRs), DATA_MODEL.md, API_SPEC.md.
-- Plan v2 ends at M10. Work after M9 follows `docs/ROADMAP.md` (ADR-046): M9.1, M11–M15, then M10. Console design direction: `docs/DESIGN.md`.
+- Plan v2 ends at M10. Work after M9 follows `docs/ROADMAP.md` (ADR-046): M9.1, M11–M15, M16 (ADR-054), then M10. Console design direction: `docs/DESIGN.md`.
 - Work only on the current milestone in TASKS.md. Do not start the next one without the user's approval.
 
 ## Stack
@@ -97,7 +97,14 @@ uv sync --directory backend                # install locked deps into backend/.v
 ./scripts/dev.ps1 load -ApiKey <key>       # k6 200 RPS / 60 s against the bench API (ADR-022)
 ./scripts/dev.ps1 workers-up               # outbox-publisher, feature-updater, shadow-scorer (M12) containers (Kafka)
 ./scripts/dev.ps1 reconcile                # every outbox event in each consumer's inbox; fails on any unpublished or missing
-./scripts/dev.ps1 bench-check -Runs a.txt,b.txt,c.txt   # M15: >= 3 k6 summaries vs load/benchmarks/baseline.json (p50/p93/p97/p99)
+./scripts/dev.ps1 bench-check -Base b1.txt,b2.txt,b3.txt -Runs c1.txt,c2.txt,c3.txt   # M16 (ADR-054): candidate vs a baseline of the SAME session, interleaved (p50/p93/p97/p99); without -Base: the M15 fixed file, a record only
+uv run --directory backend python -I scripts/evaluate_real_data.py --data data/ieee-cis [--customer-key card_address_start]   # M16: IEEE-CIS real-data evaluation (data downloaded by the user, git-ignored, never committed; ADR-054)
+uv run --directory backend python scripts/eval_investigator.py   # M16: investigator on a new client, mock by default; real: LG_LLM_PROVIDER=openai + --judge-model gpt-5.4-mini --judge-price-in 0.75 --judge-price-out 4.50 (~$0.21; stop the investigator worker first)
+uv run --directory backend python -I scripts/fetch_regulations.py --date 2026-12-10   # M16: Regulation E and Z from the eCFR -> backend/corpus/regulations/
+uv run --directory backend python scripts/eval_real_corpus.py --out evals/results/m16-real-corpus.json   # M16: shipped retrieval on the regulations (own database ledgerguard_regs) vs golden_v3
+uv run --directory backend python scripts/search_thresholds.py [--rule precision]   # M16: threshold search for lgbm-v3 against the serving system (gate 1; --rule precision = second protocol, produced thresholds 1.2)
+uv run --directory backend python scripts/model_metrics.py --client-id <uuid> [--truth FILE] [--json FILE]   # M13 weekly metrics; M16 adds intervals, trusted-positive recall, degraded v2, score drift
+uv run --directory backend python scripts/retrain_on_labels.py --client-id <uuid> --end <iso time> --truth FILE   # M16: recipes trained on platform labels vs true labels (report only)
 ./scripts/dev.ps1 replay-dlq -EventId <id> # re-send a dead-lettered event (or -EventId all)
 ./scripts/dev.ps1 webhook-redeliver -DeliveryId <id> -Operator <name>   # one more attempt for a dead webhook delivery (or all; audited, M9.1)
 ./scripts/dev.ps1 ingest-corpus            # rag-ingest: corpus + chunks + embeddings for every chunker (idempotent)
@@ -127,6 +134,7 @@ uv run --directory backend python scripts/webhook_receiver.py --secret <whsec_..
 ./scripts/dev.ps1 lint                     # ruff check + ruff format --check
 ./scripts/dev.ps1 typecheck                # mypy (strict)
 ./scripts/dev.ps1 down                     # stop stack (data kept); down-volumes deletes data
+# Docker reset / rebuild after cleaning disk space: docs/DOCKER_RESET.md (export the LLM ledger first)
 ```
 New migration: `uv run --directory backend python -m alembic -c migrations/alembic.ini revision --autogenerate -m "msg"`, then review it.
 Python lives in `backend/` (run `uv` with `--directory backend`; `dev.ps1`/`make` do this for you). Map of the code: `docs/CODEBASE_MAP.md`.

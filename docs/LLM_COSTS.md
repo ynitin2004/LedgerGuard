@@ -2,7 +2,7 @@
 
 **Budget: $2.00 for the entire project** (user decision, 2026-12-03), enforced in code (ADR-035): every call reserves its worst-case cost in Postgres (`llm_usage`) before it is sent, under a lock, against the $2.00 all-time cap and a $0.25 per-day cap. Tests and CI use the mock LLM and cost $0.
 
-Numbers below come from the `llm_usage` table (`python -m apps.worker llm-spend`), priced at each model's published rates: gpt-5.4-nano $0.20 / $1.25 and, for the M8.1 judge only, gpt-5.4-mini $0.75 / $4.50 per 1M input / output tokens ([OpenAI model page](https://developers.openai.com/docs/models/gpt-5.4-nano)). The OpenAI billing dashboard is the final word; this ledger is designed to over-estimate rather than under-estimate.
+Numbers below come from the `llm_usage` table (`python -m apps.worker llm-spend`), priced at each model's published rates: gpt-5.4-nano $0.20 / $1.25 and, for the M8.1 and M16 judges only, gpt-5.4-mini $0.75 / $4.50 per 1M input / output tokens ([OpenAI model page](https://developers.openai.com/docs/models/gpt-5.4-nano)). The OpenAI billing dashboard is the final word; this ledger is designed to over-estimate rather than under-estimate.
 
 ## Per phase
 | Phase | LLM cost | Cumulative | Remaining |
@@ -21,6 +21,8 @@ Numbers below come from the `llm_usage` table (`python -m apps.worker llm-spend`
 | **M13 (outcomes, labels, dataset builder, model metrics; no LLM calls)** | **$0.000000** | **$0.183083** | **$1.816917** |
 | **M15 (contract tests, delivery log, failure drills, benchmarks; investigator on the mock provider)** | **$0.000000** | **$0.183083** | **$1.816917** |
 | **M14 (console v2: queue fields, analyst directory, Models page; no LLM calls, investigator on the mock provider)** | **$0.000000** | **$0.183083** | **$1.816917** |
+| **M16 so far: real investigator batch attempted, the key was expired (HTTP 401 on every call, nothing billed); one reservation left open when the run was stopped** | **$0.000794 (reserved, not billed)** | **$0.183877** | **$1.816123** |
+| **M16: real investigator batch, new key: 297 summaries on `gpt-5.4-nano` ($0.148281) and 49 judged on `gpt-5.4-mini` ($0.056031)** | **$0.204312** | **$0.388189** | **$1.611811** |
 
 The milestones planned after M9 ([ROADMAP.md](ROADMAP.md)) expect $0 of LLM spend. Any paid run is announced with an estimate first, as before.
 
@@ -57,7 +59,7 @@ The user approved $0.30 for the phase (ADR-044). Each run had its own cap, enfor
 
 Spend on 2026-12-04 (M8 + M8.1) was $0.177918, under the $0.25 daily cap.
 
-**Unit cost (inv-v3):** about 750–925 input and 210–350 output tokens per case → **≈ $0.0004–0.0006 per case**, so the remaining budget covers roughly 3,000–4,500 investigations.
+**Unit cost (inv-v3):** about 750–925 input and 210–350 output tokens per case → **≈ $0.0004–0.0006 per case**, so the remaining budget covered roughly 3,000–4,500 investigations then. M16 measured $0.000499 per case on inv-v4, so the $1.61 left after M16 covers about 3,200.
 
 ## How spend is kept low
 - Mock LLM by default (`LG_LLM_PROVIDER=mock`); the real provider is opt-in.
