@@ -198,7 +198,12 @@ def test_every_stored_decision_replays_exactly(db: Database) -> None:
 def test_rate_limit_rejects_excess_and_fails_open(db: Database, redis_url: str) -> None:
     async def scenario() -> None:
         issued = await new_client(db)
-        async with api_client(db, redis_url=redis_url, rate_limit_per_second=2) as http:
+        # A generous Redis timeout: this half tests the limit, not the breaker. With the
+        # 50 ms default, ten connections opened at once on a busy CI runner can trip the
+        # breaker, and the limiter then (correctly) fails open (CI run #114, 2026-12-15).
+        async with api_client(
+            db, redis_url=redis_url, rate_limit_per_second=2, redis_timeout_s=1.0
+        ) as http:
             responses = await asyncio.gather(
                 *(post(http, issued.raw_key, f"rl{i}", payment(f"c{i}")) for i in range(10))
             )
