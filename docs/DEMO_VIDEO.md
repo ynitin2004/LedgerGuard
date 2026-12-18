@@ -54,3 +54,6 @@ it recorded and prints the step; run it again.
 4. Export at 1080p.
 
 Use a headset or USB microphone in a quiet room, and do one take per paragraph.
+
+## Published
+- 2026-12-18: silent v1 (no voice, no subtitles) as an MP4 on the GitHub Release `demo-v1`: https://github.com/ynitin2004/LedgerGuard/releases/download/demo-v1/ledgerguard-demo.mp4 (H.264, 1920x1080, 30 fps, 2 min 42 s, 8 MB; converted from `demo.webm` with the `linuxserver/ffmpeg` image). The video file is not in git.
