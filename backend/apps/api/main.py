@@ -21,6 +21,7 @@ from apps.api.middleware import BodySizeLimitMiddleware
 from apps.api.problems import install_problem_handlers
 from apps.api.routers import (
     admin,
+    demo,
     health,
     investigations,
     outcomes,
@@ -49,6 +50,7 @@ from ledgerguard.config import Settings, get_settings
 from ledgerguard.infrastructure.db.engine import create_engine, create_session_factory
 from ledgerguard.infrastructure.db.migrations import expected_head
 from ledgerguard.infrastructure.db.uow import SqlAlchemyUnitOfWorkFactory
+from ledgerguard.infrastructure.demo import RedisDemoControl
 from ledgerguard.infrastructure.health import (
     Probe,
     kafka_probe,
@@ -155,6 +157,14 @@ def create_app(settings: Settings | None = None, probes: list[Probe] | None = No
             if settings.webhook_master_key
             else None
         )
+        # ADR-055: demo merchant control, only when a demo tenant is configured.
+        demo_redis = (
+            create_redis(settings.redis_url, settings.readiness_timeout_s)
+            if settings.demo_tenant_id is not None
+            else None
+        )
+        if demo_redis is not None:
+            app.state.demo_control = RedisDemoControl(demo_redis)
         app.state.engine = engine
         app.state.probes = [
             postgres_probe(engine, expected_head(settings.alembic_ini_path)),
@@ -181,6 +191,8 @@ def create_app(settings: Settings | None = None, probes: list[Probe] | None = No
                     log.warning("risk_engine.watch_cancelled")
             await hot_redis.aclose()
             await probe_redis.aclose()
+            if demo_redis is not None:
+                await demo_redis.aclose()
             await engine.dispose()
             log.info("api.shutdown")
 
@@ -206,5 +218,6 @@ def create_app(settings: Settings | None = None, probes: list[Probe] | None = No
     app.include_router(webhooks.router)
     app.include_router(admin.router)
     app.include_router(overview.router)
+    app.include_router(demo.router)
     configure_telemetry(app, settings)
     return app

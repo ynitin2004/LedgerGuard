@@ -100,20 +100,20 @@
   color-scheme: dark;
 
   /* Base: three graphite steps, so depth reads without shadows. */
-  --background: #0c1014; /* canvas */
-  --surface: #12181d; /* panels, tables */
-  --surface-raised: #182027; /* popovers, dialogs, hovered rows */
-  --foreground: #e4e9ed; /* 14.6:1 on surface */
-  --muted-foreground: #92a0ab; /* 6.7:1 on surface, 7.1:1 on canvas */
-  --border: #252f37; /* hairline rules */
-  --rule-strong: #3a4752;
-  --input: #34414b;
-  --grid: #222b33; /* chart gridlines: one step off the surface */
+  --background: #0a0f13; /* canvas */
+  --surface: #0e151b; /* panels, tables */
+  --surface-raised: #141d24; /* popovers, dialogs, hovered rows */
+  --foreground: #e5ecef; /* 15.4:1 on surface */
+  --muted-foreground: #8d9ea9; /* 6.7:1 on surface, 7.0:1 on canvas, 6.2:1 raised */
+  --border: #1d2830; /* hairline rules */
+  --rule-strong: #33424d;
+  --input: #2c3a44;
+  --grid: #1b252d; /* chart gridlines: one step off the surface */
 
-  /* Interaction accent: ledger cyan (8.6:1 on surface; dark ink on it 9.1:1) */
-  --primary: #3cc4d6;
-  --primary-foreground: #071216;
-  --ring: #3cc4d6;
+  /* Interaction accent: ledger teal (8.5:1 on surface; dark ink on it 7.9:1) */
+  --primary: #2ec4b6;
+  --primary-foreground: #03201d;
+  --ring: #2ec4b6;
   --highlight: #3b3415; /* :target flash on cited evidence */
 
   /* Engine decisions: text colours, all >= 7.5:1 on their soft background */
@@ -146,11 +146,11 @@
   --card-foreground: var(--foreground);
   --popover: var(--surface-raised);
   --popover-foreground: var(--foreground);
-  --secondary: #1c252c;
+  --secondary: #18222a;
   --secondary-foreground: var(--foreground);
-  --muted: #1a2229;
-  --accent: #12303a;
-  --accent-foreground: #8fe3ee; /* 9.5:1 on accent */
+  --muted: #162027;
+  --accent: #0f2a2a;
+  --accent-foreground: #86e6dc; /* 10.4:1 on accent */
   --destructive: var(--decline);
 
   --radius: 0.375rem;
@@ -275,23 +275,22 @@
 
 /*
  * Public landing page (app/page.tsx), light. Its own token scope (lp-*), so the console's
- * dark tokens stay untouched and dark bands inside the landing can still use them.
- *   canvas #f3f6f7 / wash #dfe9ec / paper #ffffff / mat #e6edef
- *   ink #0d191f (16.9:1 on canvas) / body #3f4d55 (8.6:1) / secondary #5e6d75 (5.0:1)
- *   ghost #7c8b92 (3.3:1, display sizes only) / rule #d9e1e4 / teal #0b7a88 (4.9:1)
+ * dark tokens stay untouched (the product mocks inside the landing use them).
+ *   canvas #f5f7f6 / paper #ffffff / mat #e9eeec / rule #d8e0de
+ *   ink #0c1a1d (16.5:1 on canvas) / body #3b4a4e (8.6:1) / quiet #56666b (5.6:1)
+ *   ghost #8a9a9e (decorative strokes only) / teal #0a7268 (5.4:1)
  */
 @theme {
-  --color-lp-canvas: #f3f6f7;
-  --color-lp-wash: #dfe9ec;
+  --color-lp-canvas: #f5f7f6;
   --color-lp-paper: #ffffff;
-  --color-lp-mat: #e6edef;
-  --color-lp-ink: #0d191f;
-  --color-lp-body: #3f4d55;
-  --color-lp-quiet: #5e6d75;
-  --color-lp-ghost: #7c8b92;
-  --color-lp-rule: #d9e1e4;
-  --color-lp-teal: #0b7a88;
-  --color-lp-night: #0c1014;
+  --color-lp-mat: #e9eeec;
+  --color-lp-ink: #0c1a1d;
+  --color-lp-body: #3b4a4e;
+  --color-lp-quiet: #56666b;
+  --color-lp-ghost: #8a9a9e;
+  --color-lp-rule: #d8e0de;
+  --color-lp-teal: #0a7268;
+  --color-lp-night: #0a0f13;
 }
 
 body:has(> .landing) {
@@ -306,70 +305,21 @@ body:has(> .landing) {
   line-height: 1.5rem;
   color: var(--color-lp-ink);
   background: var(--color-lp-canvas);
-  font-feature-settings: "ss01";
-}
-
-/* Dark bands inside the landing go back to the console's dark scope. */
-.landing .lp-dark {
-  color-scheme: dark;
-  --ring: #3cc4d6;
-  background: var(--color-lp-night);
-  color: var(--foreground);
 }
 
 .landing ::selection {
   background: color-mix(in oklch, var(--color-lp-teal) 18%, transparent);
 }
 
-/* One soft wash behind the hero, like light through frosted glass: two radial fields. */
-.lp-hero-wash {
-  background:
-    radial-gradient(60rem 36rem at 85% -10%, var(--color-lp-wash), transparent 70%),
-    radial-gradient(40rem 30rem at -10% 30%, #e9eef3, transparent 70%),
-    var(--color-lp-canvas);
-}
-
-/* Product frames: the console's own dark canvas, a hairline and one soft, low shadow. */
-.lp-frame {
-  background: var(--color-lp-night);
-  border: 1px solid rgb(13 25 31 / 0.14);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.06) inset,
-    0 30px 60px -30px rgb(13 25 31 / 0.35),
-    0 12px 24px -16px rgb(13 25 31 / 0.25);
-}
-
-/* The hero frame arrives once, a little after the headline (the page's one entrance). */
-.lp-rise {
-  animation: lp-rise 900ms var(--ease-out) 120ms both;
+/* The hero console arrives once, a little after the headline (the page's one entrance). */
+@media (prefers-reduced-motion: no-preference) {
+  .lp-rise {
+    animation: lp-rise 800ms var(--ease-out) 120ms both;
+  }
 }
 @keyframes lp-rise {
   from {
     opacity: 0;
-    transform: translate3d(0, 28px, 0);
-  }
-}
-
-/* Frames and cards fade up as they scroll into view; no JS, only where supported. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .lp-reveal {
-      animation: lp-reveal linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 35%;
-    }
-  }
-}
-@keyframes lp-reveal {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 20px, 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lp-rise,
-  .lp-reveal {
-    animation: none;
+    transform: translate3d(0, 24px, 0);
   }
 }

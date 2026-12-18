@@ -9,6 +9,8 @@ export interface TabLink {
   key: string;
   href: string;
   label: ReactNode;
+  /** A count beside the label (status tabs). */
+  badge?: ReactNode;
 }
 
 const FADE = "4rem";
@@ -76,12 +78,13 @@ export function UnderlineTabs({
                   scroll={false}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "relative flex h-10 items-center gap-1.5 text-sm whitespace-nowrap transition-colors duration-150",
+                    "relative flex h-10 items-center gap-2 text-sm whitespace-nowrap transition-colors duration-150",
                     "after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full",
                     active ? "font-medium text-foreground after:bg-primary" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {t.label}
+                  {t.badge}
                 </Link>
               </li>
             );

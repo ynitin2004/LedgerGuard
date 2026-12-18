@@ -2,7 +2,7 @@ import { CommentBox } from "@/app/cases/[id]/comment-box";
 import { Panel, PanelHeader } from "@/components/panel";
 import { STATUS_LABEL, formatDateTime, personLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { CaseActionRecord, CaseDetail } from "@/lib/types";
+import type { CaseActionRecord, CaseDetail, Decision } from "@/lib/types";
 
 const VERB: Record<CaseActionRecord["action"], string> = {
   assign: "assigned the case",
@@ -10,6 +10,18 @@ const VERB: Record<CaseActionRecord["action"], string> = {
   escalate: "escalated the case",
   approve: "approved the payment",
   decline: "declined the payment",
+};
+
+const ENGINE_VERB: Record<Decision, string> = {
+  decline: "declined the payment",
+  review: "sent the payment to review",
+  approve: "approved the payment",
+};
+
+const ENGINE_DOT: Record<Decision, string> = {
+  decline: "bg-decline",
+  review: "bg-review",
+  approve: "bg-approve",
 };
 
 const DOT: Record<CaseActionRecord["action"], string> = {
@@ -29,7 +41,7 @@ const ITEM =
 const DOT_BASE = "absolute top-[7px] left-0 size-2 rounded-full ring-2 ring-surface";
 
 /**
- * One feed for everything people did on the case, oldest first: the opening, assignments,
+ * One timeline for the case, oldest first: the engine's decision, the opening, assignments,
  * escalations, decisions and comments (a comment is a `note` action; an approve or decline
  * can carry one too). The comment box sits at the end, where the next entry will appear.
  */
@@ -48,9 +60,23 @@ export function ActivityFeed({
       <PanelHeader
         id="activity-title"
         title="Activity"
-        aside={<span className="tabular">{count === 0 ? "No analyst activity yet" : `${count} ${count === 1 ? "entry" : "entries"}`}</span>}
+        aside={<span className="tabular">{count === 0 ? "No analyst activity yet" : `${count} analyst ${count === 1 ? "entry" : "entries"}`}</span>}
       />
       <ol className="px-4 py-4 sm:px-5">
+        <li className={ITEM}>
+          <span aria-hidden className={cn(DOT_BASE, ENGINE_DOT[detail.decision])} />
+          <p className="text-sm">
+            <span className="font-medium">Engine</span> {ENGINE_VERB[detail.decision]}
+            {detail.score !== null ? (
+              <span className="text-muted-foreground">
+                {" "}at score <span className="font-mono tabular">{detail.score.toFixed(3)}</span>
+              </span>
+            ) : null}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {detail.payment_at ? <time dateTime={detail.payment_at}>{formatDateTime(detail.payment_at)}</time> : "Payment time not recorded"}
+          </p>
+        </li>
         <li className={ITEM}>
           <span aria-hidden className={cn(DOT_BASE, "bg-foreground")} />
           <p className="text-sm">

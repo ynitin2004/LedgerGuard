@@ -4,6 +4,21 @@
 > [M9_WALKTHROUGH.md](M9_WALKTHROUGH.md). The working standards for frontend code are in `backend/apps/web/CLAUDE.md`.
 > This file records the direction the user set on 2026-12-07 from four reference designs.
 
+## Redesign of 2026-12-15
+The user found the M14 console and the landing page too weak, had a case-queue layout drafted in Figma Make, and asked
+for a full redesign with the design choices made in-session. Built by the frontend agent (frontend only, no API change);
+screenshots at 1440/834/390 px in `docs/design-refs/redesign-2026-12-15/` (git-ignored).
+- **Console:** still dark, teal accent (#2ec4b6), IBM Plex. Full-width top bar, sidebar with workspace, nav and case-status
+  counts. Queue rows are two lines: short case id, merchant id + MCC category, customer token, amount, score with bar,
+  engine-decision pill (filled, "overridden" marker) and case-status pill (outlined), P1/P2 + due, owner. Preview panel
+  from 1280 px, cards on phones, keyboard `/`, `j`/`k`, `o`. Case page: actions in the header; tabs Summary, Evidence,
+  Related, Activity; AI text always carries the "AI · advisory" badge and model name.
+- **No invented data:** IDs instead of names (the backend stores none), no fake tenant name. Search, date filter and the
+  Overdue / Due-within-1-h counts cover the loaded page only and say so, because the API has no search or date filter.
+- **Landing:** light editorial page with captioned console mock-ups, a score-scale motif, six product areas, measured
+  percentiles, guarantees and the real-data result. Every figure lives in `lib/landing-facts.ts` with its source.
+  Structure was compared with sardine.ai's landing page (captured locally); nothing of theirs was copied.
+
 ## Decisions
 - **Keep the look.** Dark only, the "ledger cyan" accent, IBM Plex Sans and Mono, the decision colours and the dashed
   lilac "advisory" frame for anything the AI wrote. The references are light themed; only their layouts are adopted.

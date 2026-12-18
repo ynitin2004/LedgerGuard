@@ -59,6 +59,7 @@ Source of truth for scope: *LedgerGuard AI — Final Project Plan v2* (supersede
 | 052 | Console v2 backend: queue fields, assignee directory, due time, duties on escalated cases | M14 |
 | 053 | Hot path with the investigators on the same host: optional CPU cap, realistic load profile; benchmark regression rule (replaced by ADR-054) | M15 |
 | 054 | M16 credibility work: IEEE-CIS real-data evaluation, serving the tree model, monitoring under label noise, real LLM runs on real text, capacity and a same-session regression rule | M16 (decided) |
+| 055 | Demo merchant: live synthetic traffic, scripted attacks and a console switch | Demo (post-M16) |
 
 ---
 
@@ -685,3 +686,27 @@ The simulator's friendly-fraud chargebacks carry a fraud reason, as real ones do
 - **§5, cap on case opening not kept.** Interleaved at 200 RPS on the realistic profile with the investigator on the same host (mock LLM): capped runs met the target 1 of 3 (p99 91.3, 378.7, 104.3 ms), uncapped 2 of 3 (62.7, 39.9, 189.3 ms). Each capped run left 4,451–4,901 events waiting; uncapped runs ended with none. The misses sit in the Postgres stages in both arms. The setting stays in the code, default 0 (off).
 
 **Consequences.** The real-data numbers will be far below the synthetic ones and are the ones to quote. One public dataset is not a card network's data: the claim becomes "measured on real public data", no more. The LLM budget falls by about $0.21. If the promotion gate passes, new decisions carry `model@v3` and the CI smoke expectation changes.
+
+## ADR-055 Demo merchant: live synthetic traffic, scripted attacks and a console switch
+
+**Context.** The console only shows cases that payments create, and payments come from merchants through the API. A demo or a recorded video therefore needs something that sends payments live. The IEEE-CIS data cannot be used for that: its rules forbid publishing or redistributing it (ADR-054), so it stays on this PC and out of any video. The Models page cannot show a live session either: its metrics count only payments at least 21 days old (M13).
+
+**Decision.**
+- **A demo merchant** (`backend/scripts/demo_merchant.py`) is an ordinary API client. `setup` creates the client with 30 days of device-enabled synthetic history on **seed 21**, which no model was trained or evaluated on. It also writes the next 24 hours of the same generator's payments as a live stream to the git-ignored `backend/data/demo-merchant/`, with the API key and the ground truth. `run` sends that stream through `POST /v1/transactions`, 2 per second by default.
+- **Scripted attacks**, sent on request through the same API:
+  - card testing: six 1–3 USD payments on one card, 1.5 s apart;
+  - account takeover: a new device and an unfamiliar category at about 30× the usual amount, then 12,000 USD;
+  - device ring: one new device for six customers.
+- **Truth labels go through the platform's own path.** The simulator reports each fraud through `POST /v1/outcomes` after 60 s: `chargeback` for the stream's frauds, `confirmed_fraud` for attacks. Legitimate payments get no outcome.
+- **A live scorecard** compares the API's real decisions with the simulator's ground truth for the current session. It is shown in the console and labelled as such. It is a demo figure, not a benchmark: time is compressed (a day of payments in under an hour).
+- **Console switch: `/v1/demo`** (status, start, stop, attacks), backed by a few Redis keys (`lg:demo:*`).
+  - Usable by analysts of `LG_DEMO_TENANT_ID` and by admins; everyone else gets 404. Unset means the endpoint is off and no Redis client is opened.
+  - A run lasts at most 30 minutes and ends by itself, and attacks are at least 20 s apart, so a forgotten session cannot spend the LLM budget for hours.
+  - Nothing here touches decisions, financial state or the hot path.
+- **The demo login** `demo-analyst@example.com` (`seed_dashboard_users.py --tenant-demo`) sees only the demo tenant. A recording therefore never shows another tenant's data, including the IEEE-CIS rows.
+
+**Consequences.**
+- A recorded or public demo shows real decisions, real cases and real investigator summaries, made by the same code as everything else, on data that may be published.
+- Cost: at 2 payments/s about 5 % of the stream is flagged, about 6 cases a minute. With the real model (`gpt-5.4-nano`, about $0.0005 a case, M16) that is about $0.003 a minute, and the $0.25 daily cap still applies.
+- The simulator runs as a local process. M10 will need it as a container.
+

@@ -23,6 +23,7 @@ Numbers below come from the `llm_usage` table (`python -m apps.worker llm-spend`
 | **M14 (console v2: queue fields, analyst directory, Models page; no LLM calls, investigator on the mock provider)** | **$0.000000** | **$0.183083** | **$1.816917** |
 | **M16 so far: real investigator batch attempted, the key was expired (HTTP 401 on every call, nothing billed); one reservation left open when the run was stopped** | **$0.000794 (reserved, not billed)** | **$0.183877** | **$1.816123** |
 | **M16: real investigator batch, new key: 297 summaries on `gpt-5.4-nano` ($0.148281) and 49 judged on `gpt-5.4-mini` ($0.056031)** | **$0.204312** | **$0.388189** | **$1.611811** |
+| Demo merchant and video (ADR-055): `gpt-5.4-nano` summaries for live demo cases during setup, nine recording takes and the final take | $0.045810 | $0.433999 | $1.566001 |
 
 The milestones planned after M9 ([ROADMAP.md](ROADMAP.md)) expect $0 of LLM spend. Any paid run is announced with an estimate first, as before.
 

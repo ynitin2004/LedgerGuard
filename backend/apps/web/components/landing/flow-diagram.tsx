@@ -37,7 +37,7 @@ function Node({
           aria-hidden
           className={cn(
             "grid size-7 shrink-0 place-items-center rounded-md [&_svg]:size-3.5",
-            tone === "atomic" ? "bg-white/10 text-[#8fe3ee]" : "bg-lp-mat text-lp-ink",
+            tone === "atomic" ? "bg-white/10 text-[#86e6dc]" : "bg-lp-mat text-lp-ink",
             tone === "advisory" && "bg-[#e6e1ff] text-[#5b4bc4]",
           )}
         >
@@ -66,11 +66,11 @@ const ROWS = ["transactions", "risk_decisions", "audit_events", "outbox_events"]
 
 export function FlowDiagram() {
   return (
-    <figure className="lp-reveal rounded-2xl bg-lp-mat/70 p-4 ring-1 ring-lp-rule sm:p-8">
+    <figure className="rounded-2xl bg-lp-mat/70 p-4 ring-1 ring-lp-rule sm:p-8">
       <figcaption className="sr-only">
         A payment request goes from the merchant to the API and the risk engine, and is written to Postgres in one
         transaction. After the commit, the outbox event goes through Redpanda to three consumers: the feature
-        updater, the investigator and the webhook sender. The investigator’s cases reach the analyst console.
+        updater, the shadow scorer, the investigator and the webhook sender. The investigator’s cases reach the analyst console.
       </figcaption>
 
       {/* In the request */}
@@ -85,7 +85,7 @@ export function FlowDiagram() {
         </Node>
         <Connector />
         <Node icon={<Cpu />} title="Risk engine">
-          Features, 7 rules, model v1 and explicit thresholds. Pure code, no I/O.
+          Features, 9 rules, model v2 and explicit thresholds. Pure code, no I/O.
         </Node>
         <Connector />
         <Node icon={<Database />} title="Postgres, one transaction" tone="atomic">
@@ -120,6 +120,11 @@ export function FlowDiagram() {
           <li>
             <Node icon={<Waypoints />} title="feature-updater" className="py-3 sm:py-3.5">
               Keeps velocity windows current in Redis.
+            </Node>
+          </li>
+          <li>
+            <Node icon={<Cpu />} title="shadow-scorer" className="py-3 sm:py-3.5">
+              Scores each decision with the challenger model, after the commit.
             </Node>
           </li>
           <li>

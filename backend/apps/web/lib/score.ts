@@ -30,7 +30,7 @@ export function bandMeaning(band: Band, t: Thresholds): string {
   return `Below the review threshold ${r} (${at})`;
 }
 
-/** Scores print with two decimals, the precision the queue needs to rank by eye. */
+/** Scores print with three decimals: the review cut-off (0.125) needs the third digit. */
 export function formatScore(score: number): string {
-  return score.toFixed(2);
+  return score.toFixed(3);
 }

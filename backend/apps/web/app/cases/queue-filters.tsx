@@ -1,10 +1,7 @@
-import Link from "next/link";
-import { X } from "lucide-react";
-
 import { UnderlineTabs } from "@/components/underline-tabs";
 import type { CaseQuery } from "@/lib/api";
-import { STATUS_LABEL } from "@/lib/format";
-import { CASE_STATUSES, type CaseStatus } from "@/lib/types";
+import { formatCount } from "@/lib/format";
+import { CASE_STATUSES, type CaseStatus, type Priority } from "@/lib/types";
 
 /**
  * Queue tabs. Each maps to one API filter: the engine-or-analyst decision for Declined,
@@ -15,19 +12,27 @@ export const QUEUE_TABS = [
   { key: "all", label: "All", query: {} },
   { key: "declined", label: "Declined", query: { currentDecision: "decline" } },
   { key: "review", label: "Review", query: { currentDecision: "review" } },
+  { key: "approved", label: "Approved after review", query: { currentDecision: "approve" } },
   { key: "escalated", label: "Escalated", query: { status: "escalated" } },
   { key: "closed", label: "Closed", query: { status: "closed" } },
-  { key: "approved", label: "Approved after review", query: { currentDecision: "approve" } },
 ] as const satisfies readonly { key: string; label: string; query: CaseQuery }[];
 
 export type QueueTab = (typeof QUEUE_TABS)[number]["key"];
 
+/** Tabs that filter by decision, so a status filter can narrow them further. */
+const STATUS_FILTERABLE: readonly QueueTab[] = ["all", "declined", "review", "approved"];
+
+export function statusFilterable(tab: QueueTab): boolean {
+  return STATUS_FILTERABLE.includes(tab);
+}
+
 export interface QueueFilters {
   tab: QueueTab;
-  /** A single status, from the sidebar's counts (only with the All tab). */
+  /** A single status (the sidebar counts, the status filter); only on decision tabs. */
   status?: CaseStatus;
+  priority?: Priority;
   cursor?: string;
-  /** The case shown in the analysis panel (xl and up). */
+  /** The case shown in the preview panel (xl and up). */
   selected?: string;
 }
 
@@ -41,11 +46,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function parseFilters(sp: Record<string, string | string[] | undefined>): QueueFilters {
   const tab = QUEUE_TABS.find((t) => t.key === first(sp.tab))?.key ?? "all";
   const status = first(sp.status);
+  const priority = first(sp.priority);
   const selected = first(sp.case);
   return {
     tab,
     status:
-      tab === "all" && (CASE_STATUSES as readonly string[]).includes(status ?? "") ? (status as CaseStatus) : undefined,
+      statusFilterable(tab) && (CASE_STATUSES as readonly string[]).includes(status ?? "")
+        ? (status as CaseStatus)
+        : undefined,
+    priority: priority === "1" ? 1 : priority === "2" ? 2 : undefined,
     cursor: first(sp.cursor) || undefined,
     selected: selected && UUID.test(selected) ? selected : undefined,
   };
@@ -53,43 +62,56 @@ export function parseFilters(sp: Record<string, string | string[] | undefined>):
 
 export function apiQuery(f: QueueFilters): CaseQuery {
   const tab = QUEUE_TABS.find((t) => t.key === f.tab)!;
-  return { ...tab.query, ...(f.status ? { status: f.status } : {}), cursor: f.cursor };
+  return {
+    ...tab.query,
+    ...(f.status ? { status: f.status } : {}),
+    ...(f.priority ? { priority: f.priority } : {}),
+    cursor: f.cursor,
+  };
 }
 
-/** Queue URL. Changing the tab or status returns to the first page (callers drop the cursor). */
+/** Queue URL. Changing a filter returns to the first page (callers drop the cursor). */
 export function queueHref(f: Partial<QueueFilters>): string {
   const params = new URLSearchParams();
   if (f.tab && f.tab !== "all") params.set("tab", f.tab);
   if (f.status) params.set("status", f.status);
+  if (f.priority) params.set("priority", String(f.priority));
   if (f.cursor) params.set("cursor", f.cursor);
   if (f.selected) params.set("case", f.selected);
   const qs = params.toString();
   return qs ? `/cases?${qs}` : "/cases";
 }
 
-/** Underlined tabs over the queue; they scroll sideways on phones. */
-export function QueueTabs({ filters }: { filters: QueueFilters }) {
+/**
+ * Underlined tabs over the queue; they scroll sideways on phones. Counts only on the
+ * status tabs (Escalated, Closed): the API counts cases by status, not by decision.
+ */
+export function QueueTabs({
+  filters,
+  counts,
+}: {
+  filters: QueueFilters;
+  counts: Partial<Record<CaseStatus, number>> | null;
+}) {
   return (
-    <div className="space-y-3">
-      <UnderlineTabs
-        label="Queue"
-        current={filters.status ? null : filters.tab}
-        tabs={QUEUE_TABS.map((t) => ({ key: t.key, href: queueHref({ tab: t.key }), label: t.label }))}
-      />
-      {filters.status ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          Showing status
-          <Link
-            href="/cases"
-            scroll={false}
-            className="pressable inline-flex h-7 items-center gap-1.5 rounded-full border border-rule-strong pr-1.5 pl-2.5 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-muted"
-            aria-label={`Remove the status filter ${STATUS_LABEL[filters.status]}`}
-          >
-            {STATUS_LABEL[filters.status]}
-            <X aria-hidden className="size-3.5 text-muted-foreground" />
-          </Link>
-        </p>
-      ) : null}
-    </div>
+    <UnderlineTabs
+      label="Queue"
+      current={filters.tab}
+      tabs={QUEUE_TABS.map((t) => {
+        const status = t.key === "escalated" || t.key === "closed" ? t.key : null;
+        const n = status && counts ? (counts[status] ?? 0) : null;
+        return {
+          key: t.key,
+          href: queueHref({ tab: t.key, priority: filters.priority }),
+          label: t.label,
+          badge:
+            n !== null ? (
+              <span className="rounded-sm bg-muted px-1.5 font-mono text-2xs leading-5 text-muted-foreground tabular">
+                {formatCount(n)}
+              </span>
+            ) : undefined,
+        };
+      })}
+    />
   );
 }

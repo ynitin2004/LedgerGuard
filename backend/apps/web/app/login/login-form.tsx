@@ -27,7 +27,7 @@ export function LoginForm({ next }: { next: string }) {
           defaultValue={state.email}
           aria-invalid={state.error ? true : undefined}
           aria-describedby={state.error ? errorId : undefined}
-          className="h-10 bg-surface"
+          className="h-10 bg-surface text-sm"
         />
       </div>
       <div className="space-y-2">
@@ -40,7 +40,7 @@ export function LoginForm({ next }: { next: string }) {
           required
           aria-invalid={state.error ? true : undefined}
           aria-describedby={state.error ? errorId : undefined}
-          className="h-10 bg-surface"
+          className="h-10 bg-surface text-sm"
         />
       </div>
 

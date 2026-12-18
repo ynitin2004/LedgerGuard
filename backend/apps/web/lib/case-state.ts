@@ -90,3 +90,14 @@ export function formatSpanShort(ms: number): string {
   const h = Math.floor(min / 60);
   return h < 48 ? `${h}h` : `${Math.floor(h / 24)}d`;
 }
+
+/** Queue rows: "39m", "1h 22m", "23h 4m", "2d 18h". */
+export function formatSpanCompact(ms: number): string {
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return "<1m";
+  if (min < 60) return `${min}m`;
+  const h = Math.floor(min / 60);
+  if (h < 48) return min % 60 ? `${h}h ${min % 60}m` : `${h}h`;
+  const d = Math.floor(h / 24);
+  return h % 24 ? `${d}d ${h % 24}h` : `${d}d`;
+}

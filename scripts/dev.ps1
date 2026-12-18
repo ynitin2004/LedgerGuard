@@ -8,7 +8,7 @@
 param(
     [Parameter(Position = 0)]
     [ValidateSet('help', 'env', 'install', 'up', 'down', 'down-volumes', 'ps', 'logs', 'db-role',
-                 'migrate', 'api', 'worker-janitor', 'api-client', 'train', 'train-v2', 'evaluate-models', 'train-challenger', 'register-model', 'seed', 'simulate-outcomes', 'model-metrics',
+                 'migrate', 'api', 'worker-janitor', 'api-client', 'train', 'train-v2', 'evaluate-models', 'train-challenger', 'register-model', 'seed', 'demo-setup', 'demo-merchant', 'simulate-outcomes', 'model-metrics',
                  'verify-decisions', 'ingest-corpus', 'eval-retrieval', 'eval-rag', 'eval-rag-matrix', 'rag-up', 'rag-bench', 'rag-cold-start', 'image', 'bench-up', 'workers-up', 'reconcile', 'replay-dlq', 'webhook-redeliver', 'activate-model', 'rollback-model', 'load', 'chaos', 'bench-check',
                  'test', 'test-linux', 'test-unit', 'lint', 'fmt',
                  'typecheck', 'check')]
@@ -106,6 +106,8 @@ switch ($Target) {
         Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/register_model.py', 'models/lgbm-v3.json', '--shadow')
     }
     'seed' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/seed_history.py', '--name', $Name) }
+    'demo-setup' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/demo_merchant.py', 'setup') }
+    'demo-merchant' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/demo_merchant.py', 'run') }
     'simulate-outcomes' { Initialize-Env; Invoke-Step uv @('run', '--directory', 'backend', 'python', 'scripts/simulate_outcomes.py', 'history', '--name', $Name, '--truth', "evals/results/$Name-history-labels.jsonl") }
     'model-metrics' {
         if (-not $ClientId) { throw 'Pass -ClientId <uuid printed by ./scripts/dev.ps1 simulate-outcomes>' }

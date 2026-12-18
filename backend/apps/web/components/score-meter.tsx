@@ -1,4 +1,4 @@
-import { BAND_LABEL, bandMeaning, bandOf, formatScore, type Band, type Thresholds } from "@/lib/score";
+import { bandMeaning, bandOf, formatScore, type Band, type Thresholds } from "@/lib/score";
 import { cn } from "@/lib/utils";
 
 const MARK: Record<Band, string> = {
@@ -7,13 +7,29 @@ const MARK: Record<Band, string> = {
   high: "bg-chart-decline",
 };
 
+const INK: Record<Band, string> = {
+  low: "text-approve",
+  medium: "text-review",
+  high: "text-decline",
+};
+
+const PANEL_BAND: Record<Band, string> = {
+  low: "Below the review cut-off",
+  medium: "Review band",
+  high: "Decline band",
+};
+
+function fmtCut(t: number): string {
+  return t.toFixed(3).replace(/0+$/, "").replace(/\.$/, "").padEnd(4, "0");
+}
+
 /**
- * The engine's combined score on its 0-1 scale, with the review and decline thresholds
- * drawn as ticks: the reader sees how far past a threshold a case sits, not only a label.
- * The band word sits beside the figure, so colour is never the only cue.
+ * The engine's combined score on its 0-1 scale.
  *
- *  `row`:   0.55 ▕━━━━━━│━━━━━━━━━│━━━▏ Medium   (queue rows)
- *  `panel`: a large figure over a full-width scale with labelled thresholds
+ *  `row`:   0.924 ▕━━━━━━━━━━━━━▏      (queue rows: the figure and a small bar, no band word;
+ *                                       the band is in the title and for screen readers)
+ *  `panel`: a large figure over the full scale, its three zones (approve, review, decline)
+ *           split at the served thresholds, a marker at the score and labelled cut-offs.
  */
 export function ScoreMeter({
   score,
@@ -33,61 +49,62 @@ export function ScoreMeter({
   const band = thresholds ? bandOf(score, thresholds) : null;
   const meaning = band && thresholds ? bandMeaning(band, thresholds) : "Thresholds unavailable";
 
-  const scale = (
-    <span aria-hidden className={cn("relative block rounded-full bg-rule-strong/45", variant === "row" ? "h-1.5" : "h-2")}>
-      <span
-        className={cn("absolute inset-y-0 left-0 rounded-full", band ? MARK[band] : "bg-chart-neutral")}
-        style={{ width: `max(3px, ${s * 100}%)` }}
-      />
-      {thresholds
-        ? [thresholds.review_threshold, thresholds.decline_threshold].map((t) => (
-            <span
-              key={t}
-              className={cn(
-                "absolute w-px -translate-x-1/2 bg-foreground/70",
-                variant === "row" ? "-inset-y-0.5" : "-inset-y-1",
-              )}
-              style={{ left: `${Math.min(1, t) * 100}%` }}
-            />
-          ))
-        : null}
-    </span>
-  );
-
   if (variant === "row") {
     return (
-      <span className={cn("inline-flex items-center gap-2", className)} title={meaning}>
-        <span className="w-9 font-mono text-code font-medium tabular">{formatScore(score)}</span>
-        <span className="w-12 shrink-0">{scale}</span>
-        {band ? <span className="text-xs text-muted-foreground">{BAND_LABEL[band]}</span> : null}
+      <span className={cn("inline-flex flex-col gap-1", className)} title={meaning}>
+        <span className={cn("font-mono text-code font-medium tabular", band ? INK[band] : "text-foreground")}>
+          {formatScore(score)}
+        </span>
+        <span aria-hidden className="relative block h-1 w-14 rounded-full bg-rule-strong/45">
+          <span
+            className={cn("absolute inset-y-0 left-0 rounded-full", band ? MARK[band] : "bg-chart-neutral")}
+            style={{ width: `max(3px, ${s * 100}%)` }}
+          />
+        </span>
         <span className="sr-only">, {meaning}</span>
       </span>
     );
   }
 
+  const r = thresholds ? Math.min(1, thresholds.review_threshold) : null;
+  const d = thresholds ? Math.min(1, thresholds.decline_threshold) : null;
+
   return (
-    <div className={cn("space-y-2.5", className)}>
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="font-mono text-figure font-medium tracking-tight tabular">{formatScore(score)}</span>
-        {band ? (
-          <span className="inline-flex items-center gap-1.5 text-sm">
-            <span aria-hidden className={cn("size-2 rounded-[2px]", MARK[band])} />
-            {BAND_LABEL[band]} band
-          </span>
-        ) : null}
+    <div className={cn("space-y-2", className)}>
+      <div className="flex items-end justify-between gap-3">
+        <p className="leading-none">
+          <span className="font-mono text-figure font-medium tracking-tight tabular">{formatScore(score)}</span>
+          <span className="ml-1 font-mono text-xs text-muted-foreground">/ 1</span>
+        </p>
+        {band ? <span className={cn("text-sm font-medium", INK[band])}>{PANEL_BAND[band]}</span> : null}
       </div>
-      {scale}
-      {thresholds ? (
+      <div aria-hidden className="relative pt-1 pb-1">
+        <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full">
+          {r !== null && d !== null ? (
+            <>
+              <span className="bg-chart-approve/45" style={{ width: `${r * 100}%` }} />
+              <span className="bg-chart-review/45" style={{ width: `${(d - r) * 100}%` }} />
+              <span className="flex-1 bg-chart-decline/45" />
+            </>
+          ) : (
+            <span className="flex-1 bg-rule-strong/45" />
+          )}
+        </div>
+        <span
+          className="absolute top-0 h-3.5 w-1 -translate-x-1/2 rounded-full bg-foreground shadow-[0_0_0_2px_var(--surface)]"
+          style={{ left: `${s * 100}%` }}
+        />
+      </div>
+      {r !== null && d !== null ? (
         <div aria-hidden className="relative h-4 font-mono text-2xs text-muted-foreground tabular">
-          {[thresholds.review_threshold, thresholds.decline_threshold].map((t, i) => (
-            <span
-              key={t}
-              className={cn("absolute whitespace-nowrap", t < 0.2 ? "" : t > 0.8 ? "-translate-x-full" : "-translate-x-1/2")}
-              style={{ left: `${Math.min(1, t) * 100}%` }}
-            >
-              {i === 0 ? "review" : "decline"} {t}
-            </span>
-          ))}
+          <span className="absolute left-0">0</span>
+          <span className="absolute -translate-x-1/2" style={{ left: `${r * 100}%` }}>
+            {fmtCut(r)}
+          </span>
+          <span className="absolute -translate-x-1/2" style={{ left: `${d * 100}%` }}>
+            {fmtCut(d)}
+          </span>
+          <span className="absolute right-0">1.0</span>
         </div>
       ) : null}
       <p className="text-xs text-muted-foreground">{meaning}</p>

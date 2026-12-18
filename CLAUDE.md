@@ -21,7 +21,7 @@ The first PC had tools blocked or missing. On a new PC, before any milestone wor
    `test`. All must pass. Then `curl http://127.0.0.1:8000/readyz` with the API running should return `"status":"ready"`.
 5. Set the git identity repo-locally: `user.name=ynitin2004`, `user.email=ynitin2004@users.noreply.github.com`.
 6. **Carry over what git doesn't hold.** Read `docs/handoff/README.md` first.
-   - **LLM spend:** `uv run --directory backend python scripts/import_llm_ledger.py`. Without this the $2 budget restarts at $0. `python -m apps.worker llm-spend` must then show the total of the last export ($0.388189 as of 2026-12-14).
+   - **LLM spend:** `uv run --directory backend python scripts/import_llm_ledger.py`. Without this the $2 budget restarts at $0. `python -m apps.worker llm-spend` must then show the total of the last export ($0.433999 as of 2026-12-17).
    - **Retrieval corpus:** `dev.ps1 ingest-corpus`, then `dev.ps1 eval-rag`, which must pass.
    - **Retrieval service:** `dev.ps1 rag-up`, then `curl http://127.0.0.1:8002/readyz` must return ready.
    - **Memory:** save the "Standing rules" from the handoff note into your own memory.
@@ -115,6 +115,9 @@ cd backend/apps/web; npm run dev -- -H 127.0.0.1 -p 3001   # M9 dashboard (see d
 cd backend/apps/web; npx playwright test                    # M9 end-to-end flow, recorded (needs the stack + seeded users)
 uv run --directory backend python scripts/seed_dashboard_users.py --tenant-a <uuid>   # Supabase users (.env.supabase-admin)
 uv run --directory backend python scripts/demo_payments.py --api-key <key>           # risky payments -> cases
+./scripts/dev.ps1 demo-setup               # ADR-055: demo merchant client + synthetic history + live stream (once; prints LG_DEMO_TENANT_ID)
+./scripts/dev.ps1 demo-merchant            # ADR-055: live demo traffic + attacks, switched from the console's Overview (demo-analyst@example.com)
+cd backend/apps/web; node scripts/record-demo.mjs   # ADR-055: scripted 1080p demo recording + scenes.md (docs/DEMO_VIDEO.md)
 uv run --directory backend python scripts/show_case_trail.py <case-id>               # decisions, actions, audit, events
 ./scripts/dev.ps1 rag-up                   # M8.1 retrieval service (models loaded once) on 127.0.0.1:8002
 ./scripts/dev.ps1 rag-bench                # service latency over HTTP on golden v1, p50/p93/p97/p99 (needs rag-up);

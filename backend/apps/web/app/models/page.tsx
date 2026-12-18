@@ -117,7 +117,7 @@ async function ModelsBody({ searchParams }: { searchParams: PageProps<"/models">
         ) : null}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
+      <div className="grid gap-4 xl:grid-cols-2 xl:items-start [&>*]:min-w-0">
         <ChallengerPanel challenger={shadow} />
         {active ? <HeldOutTable model={active} /> : null}
       </div>

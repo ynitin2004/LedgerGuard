@@ -98,7 +98,7 @@ test("analyst console pages", async ({ page }) => {
   await shoot(page, "models");
 
   await page.goto("/cases");
-  await expect(page.getByRole("heading", { name: "Case analysis" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Case preview" })).toBeVisible();
   await shoot(page, "cases");
 
   await page.goto("/cases?status=needs_review");
@@ -108,7 +108,7 @@ test("analyst console pages", async ({ page }) => {
   // A case still open for decisions.
   await page.goto("/cases?status=summarized");
   await page.getByRole("link", { name: /open case/i }).first().click();
-  await expect(page.getByRole("heading", { name: "Activity" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Case views" })).toBeVisible();
   await shoot(page, "case-summarized");
   const caseUrl = page.url().split("?")[0];
 

@@ -48,8 +48,8 @@ export function AnalysisSlot({
 
   if (failed === caseId) {
     return (
-      <section aria-label="Case analysis" className="rounded-lg border bg-surface px-4 py-5 text-sm text-muted-foreground">
-        The analysis couldn&apos;t be loaded. Open the case to see it.
+      <section aria-label="Case preview" className="rounded-lg border bg-surface px-4 py-5 text-sm text-muted-foreground">
+        The preview couldn&apos;t be loaded. Open the case to see it.
       </section>
     );
   }

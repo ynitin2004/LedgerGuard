@@ -3,23 +3,24 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BrainCircuit, Gauge, Inbox, ListChecks, Menu } from "lucide-react";
+import { BrainCircuit, Inbox, LayoutDashboard, ListChecks, Menu } from "lucide-react";
 
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
-  { href: "/overview", label: "Overview", icon: Gauge },
-  { href: "/cases", label: "Cases", icon: Inbox },
+  { href: "/overview", label: "Overview", icon: LayoutDashboard },
+  { href: "/cases", label: "Case queue", icon: Inbox },
   { href: "/models", label: "Models", icon: BrainCircuit },
   { href: "/rules", label: "Rules", icon: ListChecks },
 ] as const;
 
 /**
- * Console sections. The current one gets the raised surface and a 2px accent rule on its
- * leading edge. `pathname` is undefined while the URL is not known yet (prerender).
+ * Console sections. The current one gets the accent's soft fill and teal ink, like the
+ * approved queue design. `pathname` is undefined while the URL is not known yet (prerender).
+ * `queueCount` is a server-streamed badge for the case queue.
  */
-export function NavLinks({ pathname }: { pathname?: string }) {
+export function NavLinks({ pathname, queueCount }: { pathname?: string; queueCount?: ReactNode }) {
   return (
     <nav aria-label="Main">
       <ul className="space-y-0.5">
@@ -31,15 +32,15 @@ export function NavLinks({ pathname }: { pathname?: string }) {
                 href={href}
                 aria-current={current ? "page" : undefined}
                 className={cn(
-                  "pressable relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors duration-150",
-                  "before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full",
+                  "pressable flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors duration-150",
                   current
-                    ? "bg-surface-raised font-medium text-foreground before:bg-primary"
-                    : "text-muted-foreground hover:bg-surface-raised/60 hover:text-foreground",
+                    ? "bg-accent font-medium text-accent-foreground"
+                    : "text-muted-foreground hover:bg-surface-raised hover:text-foreground",
                 )}
               >
                 <Icon aria-hidden className={cn("size-4 shrink-0", current && "text-primary")} />
                 {label}
+                {href === "/cases" ? queueCount : null}
               </Link>
             </li>
           );
@@ -50,8 +51,8 @@ export function NavLinks({ pathname }: { pathname?: string }) {
 }
 
 /** Reads the URL (suspends on dynamic routes under Cache Components: wrap in Suspense). */
-export function MainNav() {
-  return <NavLinks pathname={usePathname()} />;
+export function MainNav({ queueCount }: { queueCount?: ReactNode }) {
+  return <NavLinks pathname={usePathname()} queueCount={queueCount} />;
 }
 
 /**
@@ -63,7 +64,7 @@ export function MobileNav({ children }: { children: ReactNode }) {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
-        className="pressable -ml-1.5 grid size-10 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
+        className="pressable grid size-10 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground lg:hidden"
         aria-label="Open navigation"
       >
         <Menu aria-hidden className="size-5" />

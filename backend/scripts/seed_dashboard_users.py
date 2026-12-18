@@ -7,6 +7,7 @@ Users (emails are placeholders on example.com; no email is ever sent):
 - analyst-a@example.com: role ``analyst``, tenant A (the tenant whose cases you want to see)
 - analyst-b@example.com: role ``analyst``, tenant B (a different tenant: proves isolation)
 - admin@example.com:     role ``admin``, no tenant (sees every tenant)
+- demo-analyst@example.com: role ``analyst``, the demo merchant's tenant (``--tenant-demo``)
 
 Role and tenant go in ``app_metadata``, which only the admin API can write, never
 ``user_metadata``, which users can edit (ADR-038). Every run sets a fresh random password,
@@ -135,6 +136,12 @@ def main() -> None:
     parser.add_argument("--tenant-a", type=UUID, required=True, help="tenant with cases to triage")
     parser.add_argument("--tenant-b", type=UUID, default=None, help="default: a new empty tenant")
     parser.add_argument(
+        "--tenant-demo",
+        type=UUID,
+        default=None,
+        help="also create demo-analyst@example.com for the demo merchant's tenant (ADR-055)",
+    )
+    parser.add_argument(
         "--emit-sql",
         type=Path,
         metavar="FILE",
@@ -149,7 +156,7 @@ def main() -> None:
     except ValidationError:  # say what is missing; never echo values
         sys.exit("Set LG_SUPABASE_URL and LG_SUPABASE_SECRET_KEY in .env.supabase-admin")
     tenant_b = args.tenant_b or uuid4()
-    plan = _plan(args.tenant_a, tenant_b)
+    plan = _plan(args.tenant_a, tenant_b, args.tenant_demo)
     logins = []
     with _admin_client(cfg) as http:
         for email, meta in plan:
@@ -161,12 +168,19 @@ def main() -> None:
     _write_logins(logins)
 
 
-def _plan(tenant_a: UUID, tenant_b: UUID) -> list[tuple[str, dict[str, Any]]]:
-    return [
+def _plan(
+    tenant_a: UUID, tenant_b: UUID, tenant_demo: UUID | None = None
+) -> list[tuple[str, dict[str, Any]]]:
+    plan: list[tuple[str, dict[str, Any]]] = [
         ("analyst-a@example.com", {"role": "analyst", "tenant_id": str(tenant_a)}),
         ("analyst-b@example.com", {"role": "analyst", "tenant_id": str(tenant_b)}),
         ("admin@example.com", {"role": "admin"}),
     ]
+    if tenant_demo is not None:
+        plan.append(
+            ("demo-analyst@example.com", {"role": "analyst", "tenant_id": str(tenant_demo)})
+        )
+    return plan
 
 
 def _write_logins(logins: list[dict[str, Any]]) -> None:
@@ -178,7 +192,7 @@ def _write_logins(logins: list[dict[str, Any]]) -> None:
 def _emit_sql(args: argparse.Namespace) -> None:
     plan = [
         (email, meta, secrets.token_urlsafe(18))
-        for email, meta in _plan(args.tenant_a, args.tenant_b or uuid4())
+        for email, meta in _plan(args.tenant_a, args.tenant_b or uuid4(), args.tenant_demo)
     ]
     args.emit_sql.write_text(_sql(plan), encoding="utf-8")
     _write_logins([{"email": e, "password": pw, **meta} for e, meta, pw in plan])

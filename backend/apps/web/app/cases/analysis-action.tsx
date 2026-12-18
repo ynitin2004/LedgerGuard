@@ -35,6 +35,7 @@ export async function loadAnalysisAction(caseId: string): Promise<ReactNode> {
     <CaseAnalysis
       caseId={caseId}
       thresholds={config?.thresholds ?? null}
+      rules={Object.fromEntries((config?.rules.rules ?? []).map((r) => [r.code, r.description]))}
       me={analyst.userId}
       emails={emailMap(analysts)}
       now={Date.now()}

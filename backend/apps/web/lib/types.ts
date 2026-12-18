@@ -247,3 +247,41 @@ export interface RiskConfig {
     training: Record<string, unknown>;
   };
 }
+
+/** GET /v1/demo (ADR-055): the demo merchant's switch and this simulator session's counts. */
+export const DEMO_ATTACK_KINDS = ["card_testing", "account_takeover", "device_ring"] as const;
+export type DemoAttackKind = (typeof DEMO_ATTACK_KINDS)[number];
+
+export interface DemoScorecard {
+  fraud_sent?: number;
+  fraud_approve?: number;
+  fraud_review?: number;
+  fraud_decline?: number;
+  legit_sent?: number;
+  legit_approve?: number;
+  legit_review?: number;
+  legit_decline?: number;
+}
+
+export interface DemoAttack {
+  kind: DemoAttackKind;
+  at: string;
+  payments: number;
+  decisions: Partial<DecisionCounts>;
+}
+
+export interface DemoStatus {
+  simulator_online: boolean;
+  running: boolean;
+  running_until: string | null;
+  rate_per_s: number;
+  sent: number;
+  decisions: Partial<DecisionCounts>;
+  labels_reported: number;
+  scorecard: DemoScorecard;
+  /** Newest first, at most 5. */
+  attacks: DemoAttack[];
+  pending_attacks: number;
+  /** Seconds until the next attack may be sent (0 = now). */
+  cooldown_s: number;
+}

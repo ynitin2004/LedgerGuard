@@ -1,36 +1,24 @@
 import type { Metadata, Viewport } from "next";
-import Image from "next/image";
 import Link from "next/link";
-import {
-  Activity,
-  ChartColumn,
-  FileCheck2,
-  History,
-  Inbox,
-  Link2,
-  ListChecks,
-  Lock,
-  Repeat,
-  RotateCcw,
-  ShieldCheck,
-  SlidersHorizontal,
-  Tag,
-  Users,
-} from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Brand } from "@/components/brand";
-import { AtomicWrite } from "@/components/landing/atomic-write";
-import { CaseStory, type StoryStep } from "@/components/landing/case-story";
-import { CaseVisual } from "@/components/landing/case-visual";
-import { DecisionStream } from "@/components/landing/decision-stream";
+import { CasePanels, CaseScreen, ModelsPanels, ModelsScreen, QueuePhone, QueueScreen, Screen } from "@/components/landing/console-mock";
 import { FlowDiagram } from "@/components/landing/flow-diagram";
 import { geist } from "@/components/landing/fonts";
-import { HeroHeadline, StackMarquee, Tracks } from "@/components/landing/hero-parts";
-import { HoverTilt } from "@/components/landing/hover-tilt";
-import { InView } from "@/components/landing/in-view";
-import { Container, FeatureList, PillLink, ProductShot, SectionHeading } from "@/components/landing/parts";
+import {
+  GlyphCases,
+  GlyphDecisions,
+  GlyphExplain,
+  GlyphInvestigate,
+  GlyphModels,
+  GlyphReplay,
+  ScoreRuleLarge,
+  VERDICT,
+} from "@/components/landing/motif";
+import { Cite, Container, PillLink, PointList, SectionHeading } from "@/components/landing/parts";
 import { Results } from "@/components/landing/results";
+import { REAL_DATA, THRESHOLDS } from "@/lib/landing-facts";
 import { cn } from "@/lib/utils";
 
 import "@/components/landing/landing.css";
@@ -42,30 +30,29 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f3f6f7",
+  themeColor: "#f5f7f6",
   colorScheme: "light",
 };
 
 const GITHUB = "https://github.com/ynitin2004/LedgerGuard";
 
-const STACK = ["PostgreSQL", "Redpanda", "FastAPI", "Next.js", "scikit-learn", "OpenTelemetry"];
-
 /* ---------- header ---------------------------------------------------------- */
 
 const NAV = [
-  { href: "#platform", label: "Platform" },
+  { href: "#product", label: "Product" },
   { href: "#how-it-works", label: "How it works" },
-  { href: "#results", label: "Results" },
+  { href: "#results", label: "Evidence" },
+  { href: "#guarantees", label: "Guarantees" },
 ];
 
 function Header() {
   return (
-    <header className="sticky top-0 z-40 border-b border-lp-rule/70 bg-lp-canvas/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-lp-rule bg-lp-canvas">
       <Container className="flex h-16 items-center gap-10">
-        <Link href="/" aria-label="LedgerGuard, home" className="rounded-sm text-[1.0625rem]">
+        <Link href="/" aria-label="LedgerGuard, home" className="rounded-sm text-[1.0625rem] text-lp-ink">
           <Brand />
         </Link>
-        <nav aria-label="Page sections" className="hidden items-center gap-7 text-[0.9375rem] text-lp-body md:flex">
+        <nav aria-label="Page sections" className="hidden items-center gap-7 text-[0.9375rem] whitespace-nowrap text-lp-body lg:flex">
           {NAV.map((n) => (
             <a key={n.href} href={n.href} className="rounded-sm transition-colors duration-150 hover:text-lp-ink">
               {n.label}
@@ -92,445 +79,369 @@ function Header() {
 
 function Hero() {
   return (
-    <section aria-labelledby="hero-title" className="lp-hero-wash relative overflow-x-clip">
-      {/* The background motif: ruled tracks with packets in the colours of the three verdicts. */}
-      <Tracks className="pointer-events-none absolute bottom-24 left-0 max-lg:hidden" />
-      <Container className="relative grid gap-14 pt-14 pb-16 sm:pt-20 lg:grid-cols-[minmax(0,33rem)_minmax(0,1fr)] lg:gap-12 lg:pt-24 lg:pb-40">
-        <div className="relative z-10">
-          <p className="inline-flex items-center gap-2 rounded-full bg-lp-paper/80 py-1 pr-3.5 pl-1.5 text-sm text-lp-body ring-1 ring-lp-rule">
-            <span className="rounded-full bg-lp-mat px-2 py-0.5 text-xs font-medium whitespace-nowrap text-lp-ink">
-              Synthetic data
-            </span>
-            <span className="max-sm:hidden">An engineering project, not a payment service</span>
-            <span className="sm:hidden">An engineering project</span>
-          </p>
-          <HeroHeadline
-            id="hero-title"
-            className="mt-7 text-[2.875rem] leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:text-[4rem] lg:text-[4.5rem]"
-          />
-          <p className="mt-7 max-w-[34rem] text-[1.125rem] leading-[1.75rem] text-pretty text-lp-body">
-            LedgerGuard approves, reviews or declines each payment in milliseconds, from versioned rules, an ML
-            model and explicit thresholds. An AI investigator drafts a cited summary for every flagged case, and
-            an analyst makes the call.
-          </p>
-          <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
-            <PillLink href="/overview">Open the console</PillLink>
-            <a
-              href="#how-it-works"
-              className="rounded-sm text-[0.9375rem] font-medium text-lp-ink underline decoration-lp-ghost/60 underline-offset-[6px] transition-[text-decoration-color] duration-150 hover:decoration-lp-ink"
+    <section aria-labelledby="hero-title" className="overflow-x-clip pt-14 sm:pt-20 lg:pt-24">
+      <Container>
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-12">
+          <div className="lg:col-span-7">
+            <p className="inline-flex items-center gap-2 text-sm text-lp-quiet">
+              <span className="rounded-full bg-lp-ink px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-white">Synthetic data</span>
+              <span className="max-sm:hidden">An engineering project, not a payment service</span>
+              <span className="sm:hidden">An engineering project</span>
+            </p>
+            <h1
+              id="hero-title"
+              className="mt-6 text-[2.75rem] leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:text-[4rem] lg:text-[4.75rem]"
             >
-              See how a payment flows
-            </a>
+              Every payment decided and explained.
+            </h1>
+          </div>
+          <div className="space-y-7 lg:col-span-5 lg:pb-2">
+            <p className="max-w-[34rem] text-[1.125rem] leading-7 text-pretty text-lp-body">
+              LedgerGuard approves, reviews or declines each payment in milliseconds from versioned rules, an ML model
+              and two explicit thresholds. An AI investigator drafts a cited summary for every flagged case. An analyst
+              makes the call.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <PillLink href="/overview">Open the console</PillLink>
+              <PillLink href="#results" tone="quiet">
+                See the evidence
+              </PillLink>
+            </div>
           </div>
         </div>
 
-        {/* The engine at work, in the console's dark frame, bleeding off the right edge. */}
-        <div className="relative lg:min-h-[36rem]">
-          <DecisionStream className="lp-rise w-full lg:absolute lg:top-0 lg:left-0 lg:w-[52rem]" />
-        </div>
-      </Container>
-
-      {/* Built on: the real stack, as plain wordmarks, on a slow loop. */}
-      <div className="relative border-t border-lp-rule/80">
-        <Container className="flex flex-col gap-4 py-7 sm:flex-row sm:items-center sm:gap-10">
-          <p className="shrink-0 text-sm text-lp-quiet">Built on</p>
-          <StackMarquee items={STACK} />
-        </Container>
-      </div>
-    </section>
-  );
-}
-
-/* ---------- platform bento -------------------------------------------------- */
-
-function BentoCard({
-  title,
-  body,
-  href,
-  dark = false,
-  className,
-  children,
-}: {
-  title: string;
-  body: string;
-  href: string;
-  dark?: boolean;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <article
-      className={cn(
-        "lp-reveal relative flex flex-col overflow-hidden rounded-2xl",
-        dark ? "bg-lp-night text-white" : "bg-lp-paper ring-1 ring-lp-rule",
-        className,
-      )}
-    >
-      <div className="space-y-2.5 p-7 sm:p-9">
-        <h3 className="text-[1.5rem] leading-8 font-semibold tracking-[-0.03em]">{title}</h3>
-        <p className={cn("max-w-[42ch] text-[0.9375rem] leading-6 text-pretty", dark ? "text-white/65" : "text-lp-quiet")}>
-          {body}
-        </p>
-        <a
-          href={href}
-          className={cn(
-            "inline-block pt-2 text-sm font-medium underline underline-offset-4 transition-[text-decoration-color] duration-150",
-            dark ? "decoration-white/30 hover:decoration-white" : "decoration-lp-ghost/50 hover:decoration-lp-ink",
-          )}
-        >
-          Learn more
-          <span className="sr-only"> about {title.toLowerCase()}</span>
-        </a>
-      </div>
-      <div className="relative mt-auto">{children}</div>
-    </article>
-  );
-}
-
-function Platform() {
-  return (
-    <section id="platform" aria-labelledby="platform-title" className="scroll-mt-16 py-24 sm:py-32">
-      <Container>
-        <SectionHeading
-          id="platform-title"
-          align="center"
-          title="One system, from payment to verdict"
-          lead="The engine decides, the investigator explains, the analyst decides again when it matters. Each part does one job and records what it did."
-        />
-        <div className="mt-14 grid gap-4 lg:grid-cols-12">
-          <BentoCard
-            className="lg:col-span-7"
-            title="Real-time decisions"
-            body="Rules, a logistic model and explicit thresholds score every payment. The verdict, its reasons and the versions that made it are written with the payment."
-            href="#rules"
-          >
-            <div className="pl-7 sm:pl-9">
-              <Image
-                src="/landing/crop-thresholds.png"
-                alt="The score-to-decision scale: soft rules add weight to the model score, review starts at 0.30 and decline at 0.80."
-                width={1232}
-                height={420}
-                sizes="(min-width: 1024px) 860px, 130vw"
-                className="lp-frame block h-auto w-[130%] max-w-none rounded-tl-xl sm:w-[115%] lg:w-[54rem]"
-              />
+        <figure className="mt-14 sm:mt-16">
+          <div className="lp-rise">
+            <Screen
+              width={1440}
+              height={800}
+              label="Case queue: cases sorted by priority with amount, merchant category, risk score, engine decision, case status and due time, and a preview of the selected case with its score against the 0.125 and 0.80 thresholds."
+              className="lp-shadow overflow-hidden rounded-xl ring-1 ring-lp-ink/15 max-lg:hidden"
+            >
+              <QueueScreen />
+            </Screen>
+            <div
+              className="grid items-start gap-5 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:hidden"
+              role="img"
+              aria-label="Case queue on a phone: each case as a two-line card with its id, engine decision, amount, category and due time; beside it the selected case's AI summary and risk score."
+            >
+              <div aria-hidden className="mx-auto w-full max-w-[24rem]">
+                <QueuePhone />
+              </div>
+              <div aria-hidden className="lp-console overflow-hidden rounded-xl ring-1 ring-lp-ink/15 max-md:hidden">
+                <CasePanels />
+              </div>
             </div>
-          </BentoCard>
-          <BentoCard
-            dark
-            className="lg:col-span-5"
-            title="AI investigator, advisory only"
-            body="Every review and decline gets a summary whose claims cite the evidence. It suggests; it can’t change a decision."
-            href="#cases"
-          >
-            <div className="pl-7 sm:pl-9">
-              <Image
-                src="/landing/crop-summary.png"
-                alt="An AI summary naming the rules that drove a decline, with its confidence and a suggested action, marked advisory only."
-                width={824}
-                height={268}
-                sizes="(min-width: 1024px) 800px, 130vw"
-                className="block h-auto w-[130%] max-w-none rounded-tl-xl border-t border-l border-white/12 sm:w-[110%] lg:w-[50rem]"
-              />
-            </div>
-          </BentoCard>
-          <BentoCard
-            className="lg:col-span-12 lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]"
-            title="An analyst console that keeps the record"
-            body="Declines arrive first, then reviews, oldest first. Analysts assign, note, escalate or override, and every action lands in the audit trail; the original decision stays on record."
-            href="#overview"
-          >
-            <div className="max-lg:pl-7 sm:max-lg:pl-9 lg:pt-9">
-              <Image
-                src="/landing/console-queue.png"
-                alt="The case queue: priority, transaction, amount, merchant, the engine’s decision, case status, the advisory AI summary, assignee and age."
-                width={1280}
-                height={800}
-                sizes="(min-width: 1024px) 860px, 140vw"
-                className="lp-frame block h-auto w-[140%] max-w-none rounded-tl-xl lg:-mb-40 lg:w-full"
-              />
-            </div>
-          </BentoCard>
-        </div>
+          </div>
+          <figcaption className="mt-4 text-sm text-lp-quiet">
+            The case queue. Illustration on synthetic data; thresholds, rule codes and model names are the ones the engine serves.
+          </figcaption>
+        </figure>
       </Container>
     </section>
   );
 }
 
-/* ---------- pinned case story ----------------------------------------------- */
+/* ---------- the score rule -------------------------------------------------- */
 
-const STORY: StoryStep[] = [
+const OUTCOMES: { key: keyof typeof VERDICT; name: string; when: string; body: string }[] = [
   {
-    name: "Score",
-    title: "Rules and the model read the same features",
-    body: "The model scores the payment 0.46. Two soft rules fire and add their weights: 0.46 + 0.20 + 0.20 = 0.86. A hard rule would decline outright.",
+    key: "approve",
+    name: "Approve",
+    when: `below ${THRESHOLDS.review}`,
+    body: "The payment goes through. No case opens, no summary is written, nobody has to look at it.",
   },
   {
-    name: "Explain",
-    title: "The verdict carries its reasons",
-    body: "0.86 is past the decline threshold of 0.80. The decision is stored with its reason codes, the feature snapshot and the versions that produced it.",
+    key: "review",
+    name: "Review",
+    when: `from ${THRESHOLDS.review}`,
+    body: "The payment is held and a case opens with 24 hours to decide. The investigator drafts its summary.",
   },
   {
-    name: "Investigate",
-    title: "The investigator drafts a cited summary",
-    body: "Every claim points at evidence in the case. The summary suggests a next step; the app role has no way to change the decision.",
-  },
-  {
-    name: "Decide",
-    title: "An analyst makes the call",
-    body: "Here the analyst approves after the customer confirms the purchase. The override is a new decision row, and the engine’s decline stays on record.",
+    key: "decline",
+    name: "Decline",
+    when: `from ${THRESHOLDS.decline.toFixed(2)}`,
+    body: "Declined at once, and a case opens with 4 hours to check it. Hard rules decline at any score.",
   },
 ];
 
-function Story() {
+function Rule() {
   return (
-    <section id="story" aria-labelledby="story-title" className="scroll-mt-16 pb-24 sm:pb-32">
+    <section aria-labelledby="rule-title" className="py-20 sm:py-28">
       <Container>
         <SectionHeading
-          id="story-title"
-          title="Follow one flagged payment"
-          lead="From the first signal to the analyst’s call, with the same rules, thresholds and records the console shows. The payment is synthetic."
+          id="rule-title"
+          title="One score, two lines"
+          lead="The model's probability and the weights of the soft rules add up to one combined score between 0 and 1. Two thresholds cut it into three outcomes, and the decision stores the versions that drew them."
         />
-        <div className="mt-12 lg:mt-4">
-          <CaseStory
-            steps={STORY}
-            visual={<CaseVisual />}
-            stepVisuals={STORY.map((s, i) => (
-              <CaseVisual key={s.name} only={i} />
-            ))}
-          />
+        <div className="mt-12">
+          <ScoreRuleLarge />
         </div>
+        <dl className="mt-10 grid gap-x-10 gap-y-8 md:grid-cols-3">
+          {OUTCOMES.map((o) => (
+            <div key={o.key} className="space-y-2">
+              <dt className="flex items-baseline gap-2.5">
+                <span aria-hidden className="size-2.5 shrink-0 translate-y-[-1px] rounded-full" style={{ background: VERDICT[o.key] }} />
+                <span className="text-lg font-semibold tracking-[-0.01em]">{o.name}</span>
+                <span className="font-mono text-sm text-lp-quiet">{o.when}</span>
+              </dt>
+              <dd className="text-[0.9375rem] leading-6 text-pretty text-lp-quiet">{o.body}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-10 font-mono text-sm text-lp-body" translate="no">
+          {THRESHOLDS.policy}
+        </p>
+        <Cite source={THRESHOLDS.source} className="mt-1" />
       </Container>
     </section>
   );
 }
 
-/* ---------- alternating feature sections ------------------------------------ */
+/* ---------- product areas --------------------------------------------------- */
+
+const AREAS: { title: string; body: string; glyph: ReactNode; href: string }[] = [
+  {
+    title: "Real-time decisions",
+    body: "Each payment is scored and decided inside the request, and written with its decision, audit event and outbox event in one Postgres transaction.",
+    glyph: <GlyphDecisions />,
+    href: "#how-it-works",
+  },
+  {
+    title: "Explainable rules + ML",
+    body: "Nine readable rules and a logistic model add up to one score. Every decision stores the reason codes and the rule, model and threshold versions.",
+    glyph: <GlyphExplain />,
+    href: "#models",
+  },
+  {
+    title: "AI investigation, advisory",
+    body: "Every review and decline gets a short summary whose claims cite the case's evidence. It suggests; the database role it runs as cannot change a decision.",
+    glyph: <GlyphInvestigate />,
+    href: "#cases",
+  },
+  {
+    title: "Case management",
+    body: "Declines first, then reviews, each with a due time. Analysts assign, note, escalate or override, and an override is a new row: the engine's verdict stays.",
+    glyph: <GlyphCases />,
+    href: "#cases",
+  },
+  {
+    title: "Model governance",
+    body: "A challenger scores every live decision in shadow. Models switch and roll back without a restart, audited, and only after gates fixed in advance.",
+    glyph: <GlyphModels />,
+    href: "#models",
+  },
+  {
+    title: "Reliability and replay",
+    body: "Any stored decision can be replayed from its feature snapshot and versions. Events are at-least-once, and every consumer deduplicates through its inbox.",
+    glyph: <GlyphReplay />,
+    href: "#results",
+  },
+];
+
+function Areas() {
+  return (
+    <section id="product" aria-labelledby="product-title" className="scroll-mt-20 border-t border-lp-rule bg-lp-paper py-20 sm:py-28">
+      <Container>
+        <SectionHeading
+          id="product-title"
+          title="Six parts, each doing one job and recording it"
+          lead="The engine decides, the investigator explains, the analyst decides again when it matters, and the record makes every step checkable later."
+        />
+        <ul className="mt-14 grid border-t border-l border-lp-rule sm:grid-cols-2 lg:grid-cols-3">
+          {AREAS.map((a) => (
+            <li key={a.title} className="flex flex-col gap-5 border-r border-b border-lp-rule p-6 sm:p-8">
+              <div className="rounded-lg bg-lp-canvas px-4 py-3">{a.glyph}</div>
+              <div className="space-y-2">
+                <h3 className="text-[1.1875rem] font-semibold tracking-[-0.02em]">{a.title}</h3>
+                <p className="text-[0.9375rem] leading-6 text-pretty text-lp-quiet">{a.body}</p>
+              </div>
+              <a
+                href={a.href}
+                className="mt-auto self-start rounded-sm text-sm font-medium text-lp-teal underline decoration-lp-teal/30 underline-offset-4 transition-[text-decoration-color] duration-150 hover:decoration-lp-teal"
+              >
+                Read more<span className="sr-only"> about {a.title.toLowerCase()}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Container>
+    </section>
+  );
+}
+
+/* ---------- product deep dives ---------------------------------------------- */
 
 function Feature({
   id,
   title,
   lead,
-  items,
-  shot,
-  flip = false,
+  points,
+  screen,
+  crop,
+  caption,
+  label,
+  height,
 }: {
   id: string;
   title: string;
   lead: string;
-  items: { icon: ReactNode; title: string; body: ReactNode }[];
-  shot: ReactNode;
-  flip?: boolean;
+  points: { title: string; body: ReactNode }[];
+  screen: ReactNode;
+  crop: ReactNode;
+  caption: string;
+  label: string;
+  height: number;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-16 py-16 sm:py-20">
-      <Container className="grid items-center gap-12 lg:grid-cols-12 lg:gap-16">
-        <div className={cn("space-y-8 lg:col-span-5", flip && "lg:order-2")}>
-          <SectionHeading id={`${id}-title`} title={title} lead={lead} />
-          <FeatureList items={items} />
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-20 py-20 sm:py-24">
+      <Container className="space-y-12">
+        <div className="grid gap-10 lg:grid-cols-12 lg:gap-16">
+          <SectionHeading id={`${id}-title`} title={title} lead={lead} className="lg:col-span-6" />
+          <div className="lg:col-span-6 lg:pt-2">
+            <PointList items={points} />
+          </div>
         </div>
-        <div className={cn("lg:col-span-7", flip && "lg:order-1")}>{shot}</div>
+        <figure>
+          <Screen width={1200} height={height} label={label} className="lp-shadow overflow-hidden rounded-xl ring-1 ring-lp-ink/15 max-lg:hidden">
+            {screen}
+          </Screen>
+          <div role="img" aria-label={label} className="lp-console overflow-hidden rounded-xl ring-1 ring-lp-ink/15 lg:hidden">
+            <div aria-hidden>{crop}</div>
+          </div>
+          <figcaption className="mt-4 text-sm text-lp-quiet">{caption}</figcaption>
+        </figure>
       </Container>
     </section>
   );
 }
 
-/**
- * A tinted mat with the screen set into it, cropped by the mat's right and bottom edges. The
- * screens start tilted back and flatten as they arrive (.lp-tilt), and lean toward a fine
- * pointer (HoverTilt). Tints: lilac for the advisory AI, amber for review, teal for health.
- */
-function Mat({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <HoverTilt className={cn("relative overflow-hidden rounded-2xl ring-1 ring-lp-rule", className)}>
-      <InView className="lp-hover-target absolute inset-0">{children}</InView>
-    </HoverTilt>
-  );
-}
-
 function Features() {
   return (
-    <>
+    <div className="border-t border-lp-rule">
       <Feature
         id="cases"
-        title="Cases arrive with the evidence already gathered"
-        lead="The investigator reads the decision, its rule hits and features, prior payments and merchant statistics, and writes a short summary an analyst can check line by line."
-        items={[
-          {
-            icon: <Link2 />,
-            title: "Every claim cites its evidence",
-            body: "Citations jump to the evidence item on the same page: scores, rules that fired, history.",
-          },
-          {
-            icon: <ShieldCheck />,
-            title: "Advisory by design",
-            body: "The app role has no UPDATE on decisions, so the AI cannot change a verdict even by mistake.",
-          },
-          {
-            icon: <History />,
-            title: "Overrides add, never overwrite",
-            body: "An analyst’s approve or decline is a new decision row. The engine’s original stays on record.",
-          },
+        title="A case arrives with its evidence and a cited draft"
+        lead="The investigator reads the decision, the rules that fired, the features, earlier payments, merchant statistics and the device link, then writes a summary an analyst can check claim by claim."
+        points={[
+          { title: "Every claim cites its evidence", body: "A citation chip jumps to the evidence item it names. A citation the case doesn't hold is rejected." },
+          { title: "Marked advisory, everywhere", body: "The summary sits in its own dashed lilac frame with the model that wrote it, never styled as a decision." },
+          { title: "Overrides add, never overwrite", body: "Approve or decline after review is a new decision row, audited and sent to the merchant; the original stays." },
         ]}
-        shot={
-          <Mat className="aspect-[16/12] bg-[#efecfb] sm:aspect-[16/11]">
-            <ProductShot
-              src="/landing/console-case.png"
-              alt="A declined case: the amount and the engine’s decision, the AI summary with confidence and suggested action, the rules it cites, the evidence below, and the analyst action panel."
-              width={1280}
-              height={800}
-              sizes="(min-width: 1024px) 900px, 150vw"
-              className="lp-tilt absolute top-8 left-8 w-[150%] max-w-none sm:top-10 sm:left-10 sm:w-[125%]"
-            />
-          </Mat>
-        }
+        height={600}
+        screen={<CaseScreen />}
+        crop={<CasePanels />}
+        label="A declined case: short id, engine decision, case status, P1 due time and the analyst actions in the header; the AI summary marked AI advisory with citation chips; the risk score against both thresholds and the rules that fired."
+        caption="The case page, Summary tab. Illustration on synthetic data; the rule descriptions are the engine's own."
       />
       <Feature
-        id="rules"
-        flip
+        id="models"
         title="Rules and models you can read"
-        lead="What the engine serves is data, not code paths: a rule set, a threshold file and a model, each with a version. The console shows exactly what is live."
-        items={[
+        lead="What the engine serves is data, not code paths: a rule set, a threshold file and a model, each with a version. The console shows what is live and what scores beside it."
+        points={[
           {
-            icon: <Tag />,
             title: "Versioned on every decision",
             body: (
               <>
                 Each decision stores{" "}
-                <span translate="no" className="font-mono text-[0.8125rem] text-lp-ink">rules@1.0+model@v1+thresholds@1.0</span>.
+                <span translate="no" className="font-mono text-[0.8125rem] text-lp-ink">
+                  {THRESHOLDS.policy}
+                </span>
+                .
               </>
             ),
           },
-          {
-            icon: <SlidersHorizontal />,
-            title: "Explicit thresholds",
-            body: "Review from a combined score of 0.30, decline from 0.80. Soft rules add weight; hard rules decline.",
-          },
-          {
-            icon: <RotateCcw />,
-            title: "Replayable",
-            body: "A script replays every stored decision from its feature snapshot and fails on any mismatch.",
-          },
+          { title: "Thresholds from a search, not a guess", body: "Review from 0.125 and decline from 0.80, chosen under a cap of 2% of legitimate payments flagged." },
+          { title: "A challenger has to pass gates", body: "LightGBM scores in shadow. It passed the fraud gate on a second rule but failed the latency gate, so it stays in shadow." },
         ]}
-        shot={
-          <Mat className="aspect-[16/12] bg-[#f8efdc] sm:aspect-[16/11]">
-            <ProductShot
-              src="/landing/console-rules.png"
-              alt="Rules and models: the policy version in service, the score-to-decision scale with review at 0.30 and decline at 0.80, and the rule table with conditions and weights."
-              width={1280}
-              height={800}
-              sizes="(min-width: 1024px) 900px, 150vw"
-              className="lp-tilt absolute top-8 left-8 w-[150%] max-w-none sm:top-10 sm:left-10 sm:w-[125%]"
-            />
-          </Mat>
-        }
+        height={640}
+        screen={<ModelsScreen />}
+        crop={<ModelsPanels />}
+        label="The Models page: the policy version in service, lr-v2 training-time PR-AUC 0.8658 with device features and 0.6713 without, registered models lr-v2 active, lgbm-v3 shadow and lr-v1 inactive, and the score-to-decision scale with review from 0.125 and decline from 0.80."
+        caption="The Models page. Illustration; model names, roles and thresholds as served."
       />
-      <Feature
-        id="overview"
-        title="The engine and the system, on one page"
-        lead="The overview shows what the engine decided and what waits for an analyst, next to live health from Prometheus."
-        items={[
-          {
-            icon: <ChartColumn />,
-            title: "Decisions per hour",
-            body: "Approved, review and declined, stacked by hour, with the reason codes behind them.",
-          },
-          {
-            icon: <Activity />,
-            title: "Live latency, the full tail",
-            body: "Hot-path latency as p50, p93, p97 and p99 against the 100 ms p99 target.",
-          },
-          {
-            icon: <Inbox />,
-            title: "Backlog and consumer lag",
-            body: "Cases by status, outbox backlog and lag per consumer group, so a stuck pipeline shows.",
-          },
-        ]}
-        shot={
-          <Mat className="aspect-[16/12] bg-[#e2eff0] sm:aspect-[16/11]">
-            <ProductShot
-              src="/landing/crop-health.png"
-              alt="The system health panel: throughput, hot-path latency, outbox backlog and lag per consumer group, live from Prometheus."
-              width={1232}
-              height={294}
-              sizes="(min-width: 1024px) 1000px, 200vw"
-              className="lp-tilt absolute top-8 left-8 w-[190%] max-w-none sm:top-10 sm:left-10 sm:w-[150%]"
-            />
-            <ProductShot
-              src="/landing/crop-latency.png"
-              alt="Hot-path latency over the last five minutes as p50, p93, p97 and p99, on a scale to the 100 ms p99 target."
-              width={457}
-              height={244}
-              sizes="(min-width: 1024px) 520px, 90vw"
-              className="lp-tilt absolute right-5 bottom-5 w-[82%] ring-1 ring-white/10 sm:right-8 sm:bottom-8 sm:w-[72%]"
-            />
-          </Mat>
-        }
-      />
-    </>
+    </div>
   );
 }
 
-/* ---------- principles ------------------------------------------------------ */
+/* ---------- synthetic vs real ----------------------------------------------- */
 
-const PRINCIPLES: { icon: ReactNode; name: string; body: string; ref: string }[] = [
-  {
-    icon: <ListChecks />,
-    name: "Deterministic decisions",
-    body: "The same features and versions always give the same decision. No LLM and no vector search on the payment path.",
-    ref: "ADR-020",
-  },
-  {
-    icon: <Lock />,
-    name: "One atomic write",
-    body: "Payment, decision, audit event and outbox event commit in one Postgres transaction.",
-    ref: "DATA_MODEL",
-  },
-  {
-    icon: <Repeat />,
-    name: "Idempotent by key",
-    body: "A retried request with the same idempotency key gets the stored response, settled by a primary key.",
-    ref: "ADR-018",
-  },
-  {
-    icon: <FileCheck2 />,
-    name: "Exactly-once effects",
-    body: "Each consumer records the event in its inbox in the same transaction as its side effect.",
-    ref: "ADR-032",
-  },
-  {
-    icon: <Users />,
-    name: "Tenant isolation",
-    body: "Role and tenant come from admin-only token metadata; another tenant’s case is a 404.",
-    ref: "ADR-038",
-  },
-  {
-    icon: <ShieldCheck />,
-    name: "Capped AI spend",
-    body: "Every model call reserves its worst-case cost against a $2.00 all-time and $0.25 daily cap.",
-    ref: "ADR-035, ADR-036",
-  },
+function RealData() {
+  const pos = (v: number) => `${v * 100}%`;
+  return (
+    <section id="real-data" aria-labelledby="real-title" className="scroll-mt-20 border-t border-lp-rule bg-lp-paper py-20 sm:py-28">
+      <Container className="grid gap-12 lg:grid-cols-12 lg:gap-16">
+        <div className="space-y-5 lg:col-span-5">
+          <SectionHeading
+            id="real-title"
+            title="Synthetic data, and one real-data check"
+            lead="Every payment, customer and case on this site is generated. The generator was written alongside the features, so the model scores well on it. That says little about real fraud, so the method was run once on real payments."
+          />
+          <p className="text-[0.9375rem] leading-6 text-pretty text-lp-body">
+            On the public IEEE-CIS dataset ({REAL_DATA.rows}), the platform&apos;s features reach a PR-AUC of about 0.10.
+            The dataset&apos;s own columns reach 0.55. The features carry little of the real signal, and the
+            synthetic-trained models don&apos;t transfer. No result on this page is a claim about real-world fraud
+            performance.
+          </p>
+        </div>
+        <figure className="lg:col-span-7 lg:pt-3">
+          <figcaption className="mb-6 text-sm font-medium">PR-AUC, 0 to 1 (higher is better)</figcaption>
+          <ul className="space-y-7">
+            {REAL_DATA.bars.map((b) => (
+              <li key={b.id} className="space-y-2">
+                <p className="flex items-baseline justify-between gap-4">
+                  <span className="text-[0.9375rem] font-medium">{b.label}</span>
+                  <span className="font-mono text-xl font-medium tabular-nums">{b.shown}</span>
+                </p>
+                <div aria-hidden className="relative h-3 rounded-sm bg-lp-mat">
+                  <span
+                    className={cn("absolute inset-y-0 left-0 rounded-sm", b.id === "platform" ? "bg-[#c8323a]" : "bg-lp-ink")}
+                    style={{ width: pos(b.value) }}
+                  />
+                  <span className="absolute -inset-y-2 w-[2px] bg-[#b07614]" style={{ left: pos(REAL_DATA.chance) }} />
+                </div>
+                <p className="text-sm text-lp-quiet">{b.note}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6 text-sm text-lp-quiet">
+            The amber line marks chance, a PR-AUC of about {REAL_DATA.chance} on this test set.
+          </p>
+          <Cite source={REAL_DATA.source} className="mt-1" />
+        </figure>
+      </Container>
+    </section>
+  );
+}
+
+/* ---------- guarantees ------------------------------------------------------ */
+
+const GUARANTEES: { name: string; body: string; ref: string }[] = [
+  { name: "Deterministic decisions", body: "The same features and versions always give the same decision. No LLM and no vector search on the payment path.", ref: "ADR-020" },
+  { name: "One atomic write", body: "Payment, decision, audit event and outbox event commit in one Postgres transaction, or none do.", ref: "DATA_MODEL" },
+  { name: "Idempotent by key", body: "A retried request with the same idempotency key gets the stored response, settled by a primary key.", ref: "ADR-018" },
+  { name: "Exactly-once effects", body: "Each consumer records the event in its inbox in the same transaction as its side effect.", ref: "ADR-032" },
+  { name: "Tenant isolation", body: "Role and tenant come from admin-only token metadata. Another tenant's case answers 404.", ref: "ADR-038" },
+  { name: "Capped AI spend", body: "Every model call reserves its worst-case cost against a $2.00 all-time and $0.25 daily cap.", ref: "ADR-035, ADR-036" },
 ];
 
-function Principles() {
+function Guarantees() {
   return (
-    <section id="principles" aria-labelledby="principles-title" className="scroll-mt-16 py-24 sm:py-28">
+    <section id="guarantees" aria-labelledby="guarantees-title" className="scroll-mt-20 border-t border-lp-rule py-20 sm:py-28">
       <Container>
         <SectionHeading
-          id="principles-title"
+          id="guarantees-title"
           title="Guarantees, written down"
           lead="Each one is a decision record in the repository, enforced in code, database grants or tests."
         />
         <dl className="mt-12 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
-          {PRINCIPLES.map((p) => (
-            <div key={p.name} className="space-y-2 border-t border-lp-rule py-6">
-              <dt className="flex items-center gap-2.5 font-medium tracking-[-0.01em]">
-                <span aria-hidden className="text-lp-teal [&_svg]:size-4">
-                  {p.icon}
-                </span>
-                {p.name}
-              </dt>
-              <dd className="text-[0.9375rem] leading-6 text-pretty text-lp-quiet">{p.body}</dd>
-              <dd translate="no" className="font-mono text-xs text-lp-quiet">{p.ref}</dd>
+          {GUARANTEES.map((g) => (
+            <div key={g.name} className="space-y-2 border-t border-lp-rule py-6">
+              <dt className="font-medium tracking-[-0.01em]">{g.name}</dt>
+              <dd className="text-[0.9375rem] leading-6 text-pretty text-lp-quiet">{g.body}</dd>
+              <dd translate="no" className="font-mono text-xs text-lp-quiet">
+                {g.ref}
+              </dd>
             </div>
           ))}
         </dl>
@@ -541,48 +452,18 @@ function Principles() {
 
 /* ---------- closing CTA + footer ------------------------------------------- */
 
-const FOOTER: { title: string; links: { href: string; label: string; console?: boolean }[] }[] = [
-  {
-    title: "Console",
-    links: [
-      { href: "/overview", label: "Overview", console: true },
-      { href: "/cases", label: "Case queue", console: true },
-      { href: "/rules", label: "Rules & models", console: true },
-      { href: "/login", label: "Sign in" },
-    ],
-  },
-  {
-    title: "Platform",
-    links: [
-      { href: "#platform", label: "Real-time decisions" },
-      { href: "#cases", label: "AI investigator" },
-      { href: "#rules", label: "Rules and models" },
-      { href: "#overview", label: "Overview" },
-    ],
-  },
-  {
-    title: "Engineering",
-    links: [
-      { href: "#how-it-works", label: "How a payment flows" },
-      { href: "#results", label: "Results" },
-      { href: "#principles", label: "Guarantees" },
-    ],
-  },
-];
-
 function Closing() {
   return (
-    <footer className="lp-dark">
-      <Container className="py-24 sm:py-32">
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+    <section aria-labelledby="cta-title" className="pb-20 sm:pb-28">
+      <Container>
+        <div className="grid gap-10 rounded-2xl bg-lp-night px-6 py-12 text-white sm:px-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
           <div className="max-w-2xl space-y-5">
-            <h2 className="text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.04em] text-balance text-white sm:text-[3.5rem]">
-              <span className="text-white/45">Open a case. </span>
-              See why it was decided.
+            <h2 id="cta-title" className="text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.04em] text-balance sm:text-[3.25rem]">
+              Open a case and see why it was decided.
             </h2>
-            <p className="max-w-[52ch] text-[1.0625rem] leading-7 text-pretty text-white/65">
-              Sign in with an analyst account to work the queue, read the cited summaries and see the rules the
-              engine is serving right now.
+            <p className="max-w-[52ch] text-[1.0625rem] leading-7 text-pretty text-white/70">
+              Sign in with an analyst account to work the queue, follow the summary&apos;s citations to the evidence and see
+              the rules the engine serves right now.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -595,49 +476,84 @@ function Closing() {
           </div>
         </div>
       </Container>
+    </section>
+  );
+}
 
-      <div className="border-t border-white/10">
-        <Container className="grid grid-cols-2 gap-x-6 gap-y-12 py-14 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]">
-          <div className="col-span-2 space-y-4 lg:col-span-1">
-            <Brand className="text-[1.0625rem] text-white" />
-            <p className="max-w-[34ch] text-sm leading-6 text-white/60">
-              Engineering project running on synthetic data. Every payment, customer and case here is generated;
-              this is not a payment service.
-            </p>
-          </div>
-          {FOOTER.map((col) => (
-            <nav key={col.title} aria-label={col.title} className="space-y-4">
-              <h2 className="text-sm text-white/45">{col.title}</h2>
-              <ul className="space-y-2.5 text-[0.9375rem]">
-                {col.links.map((l) => (
-                  <li key={l.label}>
-                    {l.href.startsWith("#") ? (
-                      <a href={l.href} className="text-white/80 transition-colors duration-150 hover:text-white">
-                        {l.label}
-                      </a>
-                    ) : (
-                      <Link
-                        href={l.href}
-                        prefetch={l.console ? false : undefined}
-                        className="text-white/80 transition-colors duration-150 hover:text-white"
-                      >
-                        {l.label}
-                      </Link>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ))}
-        </Container>
-      </div>
+const FOOTER: { title: string; links: { href: string; label: string; console?: boolean; external?: boolean }[] }[] = [
+  {
+    title: "Console",
+    links: [
+      { href: "/overview", label: "Overview", console: true },
+      { href: "/cases", label: "Case queue", console: true },
+      { href: "/models", label: "Models", console: true },
+      { href: "/rules", label: "Rules", console: true },
+      { href: "/login", label: "Sign in" },
+    ],
+  },
+  {
+    title: "Product",
+    links: [
+      { href: "#product", label: "Product areas" },
+      { href: "#cases", label: "Cases and AI summaries" },
+      { href: "#models", label: "Rules and models" },
+      { href: "#how-it-works", label: "How a payment flows" },
+    ],
+  },
+  {
+    title: "Evidence",
+    links: [
+      { href: "#results", label: "Measured results" },
+      { href: "#real-data", label: "Real-data check" },
+      { href: "#guarantees", label: "Guarantees" },
+    ],
+  },
+  {
+    title: "Project",
+    links: [{ href: GITHUB, label: "Source on GitHub", external: true }],
+  },
+];
 
-      <div className="border-t border-white/10">
-        <Container className="flex flex-col gap-3 py-6 text-sm text-white/50 sm:flex-row sm:items-center sm:justify-between">
+function Footer() {
+  return (
+    <footer className="border-t border-lp-rule bg-lp-paper">
+      <Container className="grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]">
+        <div className="col-span-2 space-y-4 md:col-span-1">
+          <Brand className="text-[1.0625rem] text-lp-ink" />
+          <p className="max-w-[34ch] text-sm leading-6 text-lp-quiet">
+            An engineering project running on synthetic data. Every payment, customer and case here is generated; this is
+            not a payment service.
+          </p>
+        </div>
+        {FOOTER.map((col) => (
+          <nav key={col.title} aria-label={col.title} className="space-y-4">
+            <h2 className="text-sm font-medium text-lp-ink">{col.title}</h2>
+            <ul className="space-y-2.5 text-[0.9375rem]">
+              {col.links.map((l) => (
+                <li key={l.label}>
+                  {l.href.startsWith("#") || l.external ? (
+                    <a href={l.href} className="text-lp-quiet transition-colors duration-150 hover:text-lp-ink">
+                      {l.label}
+                    </a>
+                  ) : (
+                    <Link
+                      href={l.href}
+                      prefetch={l.console ? false : undefined}
+                      className="text-lp-quiet transition-colors duration-150 hover:text-lp-ink"
+                    >
+                      {l.label}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </Container>
+      <div className="border-t border-lp-rule">
+        <Container className="flex flex-col gap-2 py-6 text-sm text-lp-quiet sm:flex-row sm:items-center sm:justify-between">
           <p>LedgerGuard, 2026. Synthetic data only.</p>
-          <a href={GITHUB} className="transition-colors duration-150 hover:text-white">
-            Source on GitHub
-          </a>
+          <p>Figures quote the repository&apos;s benchmark, model card and cost ledger.</p>
         </Container>
       </div>
     </footer>
@@ -658,29 +574,25 @@ export default function LandingPage() {
       <Header />
       <main id="main">
         <Hero />
-        <Platform />
-        <Story />
-        <section id="how-it-works" aria-labelledby="flow-title" className="scroll-mt-16 pb-24 sm:pb-32">
+        <Rule />
+        <Areas />
+        <Features />
+        <section id="how-it-works" aria-labelledby="flow-title" className="scroll-mt-20 border-t border-lp-rule py-20 sm:py-28">
           <Container className="space-y-12">
-            <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-12">
-              <SectionHeading
-                id="flow-title"
-                title="How one payment flows"
-                lead="The request ends at the commit. Everything after it runs from events, so a slow webhook or a model call can never hold up a decision."
-              />
-              <AtomicWrite className="max-sm:-ml-2 lg:mr-6" />
-            </div>
+            <SectionHeading
+              id="flow-title"
+              title="How one payment flows"
+              lead="The request ends at the commit. Everything after it runs from events, so a slow webhook or a model call can never hold up a decision."
+            />
             <FlowDiagram />
           </Container>
         </section>
-        <div className="border-t border-lp-rule">
-          <Features />
-        </div>
-        <div className="h-16 sm:h-24" />
         <Results />
-        <Principles />
+        <RealData />
+        <Guarantees />
+        <Closing />
       </main>
-      <Closing />
+      <Footer />
     </div>
   );
 }

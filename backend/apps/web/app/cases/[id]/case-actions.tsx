@@ -199,7 +199,7 @@ export function CaseActions({
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <UserRound aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="truncate">{assignedLabel ?? "Unassigned"}</span>
+                  <span className="truncate">{assignedTo ? "Reassign" : "Assign"}</span>
                 </span>
                 <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
               </Button>

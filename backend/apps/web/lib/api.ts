@@ -10,6 +10,8 @@ import type {
   CasePage,
   CaseStatus,
   Decision,
+  DemoAttackKind,
+  DemoStatus,
   ModelsOverview,
   Overview,
   Problem,
@@ -25,7 +27,11 @@ import type {
 const API_URL = process.env.LG_API_URL ?? "http://127.0.0.1:8000";
 
 export class ApiError extends Error {
-  constructor(public readonly problem: Problem) {
+  constructor(
+    public readonly problem: Problem,
+    /** Seconds from the response's Retry-After header, when it sent one. */
+    public readonly retryAfter: number | null = null,
+  ) {
     super(problem.detail ?? problem.title ?? `API error ${problem.status}`);
   }
   get status(): number {
@@ -53,7 +59,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (!res.ok) {
     const problem = (await res.json().catch(() => null)) as Problem | null;
-    throw new ApiError(problem ?? { status: res.status, title: res.statusText });
+    const retry = Number.parseInt(res.headers.get("Retry-After") ?? "", 10);
+    throw new ApiError(
+      problem ?? { status: res.status, title: res.statusText },
+      Number.isFinite(retry) && retry >= 0 ? retry : null,
+    );
   }
   return (await res.json()) as T;
 }
@@ -122,4 +132,29 @@ export function getModels(clientId?: string, runs = 1): Promise<ModelsOverview> 
   const params = new URLSearchParams({ runs: String(runs) });
   if (clientId) params.set("client_id", clientId);
   return request<ModelsOverview>(`/v1/models?${params}`);
+}
+
+/** The demo merchant's status, or null when this user has none (the API answers 404). */
+export async function getDemoStatus(): Promise<DemoStatus | null> {
+  try {
+    return await request<DemoStatus>("/v1/demo");
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+/** Turn the demo merchant's synthetic traffic on for `minutes` (1-30). */
+export function startDemo(minutes: number): Promise<DemoStatus> {
+  const m = Math.min(30, Math.max(1, Math.trunc(minutes)));
+  return request<DemoStatus>("/v1/demo/start", { method: "POST", body: JSON.stringify({ minutes: m }) });
+}
+
+export function stopDemo(): Promise<DemoStatus> {
+  return request<DemoStatus>("/v1/demo/stop", { method: "POST" });
+}
+
+/** Queue one scripted attack. 409 with Retry-After inside the cooldown, 503 when the simulator is offline. */
+export function sendDemoAttack(kind: DemoAttackKind): Promise<DemoStatus> {
+  return request<DemoStatus>("/v1/demo/attacks", { method: "POST", body: JSON.stringify({ kind }) });
 }

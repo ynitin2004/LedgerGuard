@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BarChart3 } from "lucide-react";
 
 import { DecisionChart, type HourBucket } from "@/app/overview/decision-chart";
+import { DemoSection } from "@/app/overview/demo-section";
 import { AnalystActions, CaseBacklog, KpiStrip, LlmBudget, TopReasons } from "@/app/overview/panels";
 import { SystemHealth, SystemHealthSkeleton } from "@/app/overview/system-health";
 import { WindowSwitch, parseWindow } from "@/app/overview/window-switch";
@@ -75,7 +76,7 @@ async function OverviewBody({ searchParams }: { searchParams: PageProps<"/overvi
 
       <KpiStrip overview={overview} windowLabel={windowLabel} />
 
-      <div className="grid gap-4 lg:grid-cols-3 [&>*]:min-w-0">
+      <div className="grid gap-4 lg:grid-cols-3 lg:items-start [&>*]:min-w-0">
         <Panel aria-labelledby="hourly-title" className="lg:col-span-2">
           <PanelHeader
             id="hourly-title"
@@ -124,6 +125,10 @@ export default function OverviewPage({ searchParams }: PageProps<"/overview">) {
           What the engine decided, what is waiting for an analyst, and how the system is running.
         </p>
       </div>
+      {/* Renders nothing for users without a demo merchant, so no skeleton holds its place. */}
+      <Suspense fallback={null}>
+        <DemoSection />
+      </Suspense>
       <Suspense fallback={<OverviewSkeleton />}>
         <OverviewBody searchParams={searchParams} />
       </Suspense>

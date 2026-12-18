@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { DecisionBadge } from "@/components/case-badges";
 import { Panel, PanelHeader } from "@/components/panel";
 import { cn } from "@/lib/utils";
-import { evidenceAnchor, formatMoney, formatValue, humanizeKey } from "@/lib/format";
+import { evidenceAnchor, formatMoney, formatValue, humanizeKey, mccLabel } from "@/lib/format";
 import type { Decision, EvidenceItem } from "@/lib/types";
 
 /** Fields that are structure, not data, on every evidence item. */
@@ -172,9 +172,8 @@ function PaymentsTable({ payment, prior }: { payment?: EvidenceItem; prior: Evid
                   {formatMoney(r.amount_minor, r.currency)}
                 </td>
                 <td translate="no" className="px-3 font-mono text-code max-sm:p-0">{formatValue(r.merchant)}</td>
-                <td translate="no" className="px-3 font-mono text-code max-sm:p-0">
-                  <span className="font-sans text-muted-foreground sm:hidden">category </span>
-                  {formatValue(r.mcc)}
+                <td className="px-3 max-sm:p-0" title={typeof r.mcc === "string" ? `MCC ${r.mcc}` : undefined}>
+                  {typeof r.mcc === "string" ? mccLabel(r.mcc) : formatValue(r.mcc)}
                 </td>
                 <td className="pr-4 pl-3 sm:pr-0 max-sm:p-0 max-sm:text-right">{current ? <span className="text-muted-foreground">This case</span> : formatValue(r.status)}</td>
               </Anchor>

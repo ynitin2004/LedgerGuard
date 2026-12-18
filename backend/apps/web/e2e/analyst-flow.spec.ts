@@ -41,7 +41,7 @@ async function openActionableCase(page: Page, except: string[] = []): Promise<st
   ].filter((h) => /^\/cases\/[0-9a-f-]{36}$/.test(h) && !except.includes(h));
   for (const href of hrefs) {
     await page.goto(href);
-    await expect(page.getByRole("heading", { name: "Activity" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Case views" })).toBeVisible();
     const approve = page.getByRole("button", { name: "Approve", exact: true });
     if ((await approve.count()) > 0 && (await approve.isEnabled())) return href;
   }
@@ -66,23 +66,24 @@ test("signed-out visitors are sent to the login page", async ({ page }) => {
   await expect(page.getByRole("alert").filter({ hasText: /incorrect/i })).toBeVisible();
 });
 
-test("the queue: tabs, score and band per row, analysis panel beside it", async ({ page }) => {
+test("the queue: tabs, score and decision per row, preview panel beside it", async ({ page }) => {
   await signIn(page, analystA);
   // The sidebar counts cases by status.
   await expect(page.getByRole("region", { name: "Cases by status" }).getByText("Escalated")).toBeVisible();
   await page.goto("/cases");
   const tabs = page.getByRole("navigation", { name: "Queue" });
-  for (const t of ["All", "Declined", "Review", "Escalated", "Closed", "Approved after review"]) {
-    await expect(tabs.getByRole("link", { name: t, exact: true })).toBeVisible();
+  // Status tabs (Escalated, Closed) carry a count after the label.
+  for (const t of ["All", "Declined", "Review", "Approved after review", "Escalated", "Closed"]) {
+    await expect(tabs.getByRole("link", { name: new RegExp(`^${t}\\s*[\\d,]*$`) })).toBeVisible();
   }
-  // Every row shows the engine's score with its band.
+  // Every row shows the engine's score (3 decimals) and its decision.
   const table = page.getByRole("table", { name: /investigation cases/i });
-  await expect(table.getByText(/^\d\.\d\d$/).first()).toBeVisible();
-  await expect(table.getByText(/^(Low|Medium|High)$/).first()).toBeVisible();
-  // The first case is analysed beside the queue; another row selects another case.
-  const panel = page.getByRole("region", { name: "Case analysis" });
-  await expect(panel.getByText("Rule hits")).toBeVisible();
-  const second = table.getByRole("link", { name: /show analysis/i }).nth(1);
+  await expect(table.getByText(/^\d\.\d{3}$/).first()).toBeVisible();
+  await expect(table.getByText(/^(Approve|Review|Decline)$/).first()).toBeVisible();
+  // The first case is previewed beside the queue; another row selects another case.
+  const panel = page.getByRole("region", { name: "Case preview" });
+  await expect(panel.getByText("Triggered reasons")).toBeVisible();
+  const second = table.getByRole("link", { name: /preview/i }).nth(1);
   await second.click();
   await expect(page).toHaveURL(/[?&]case=/);
   await expect(second).toHaveAttribute("aria-current", "true");
@@ -121,6 +122,9 @@ test("analyst A triages a case: assign, comment, approve; a stale second approve
 
   await assignToMe(page);
 
+  // Comments live on the Activity tab, with the case timeline.
+  await page.getByRole("navigation", { name: "Case views" }).getByRole("link", { name: /^Activity/ }).click();
+  await expect(page).toHaveURL(/view=activity/);
   await page.getByLabel("Add comment").fill("Velocity burst from a new customer; amount far above history.");
   await page.getByRole("button", { name: "Add comment" }).click();
   await expect(page.getByText("Comment added.")).toBeVisible();

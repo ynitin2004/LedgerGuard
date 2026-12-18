@@ -7,6 +7,7 @@ import { ChevronLeft } from "lucide-react";
 import { ActivityFeed } from "@/app/cases/[id]/activity-feed";
 import { AiSummary } from "@/app/cases/[id]/ai-summary";
 import { CaseHeader } from "@/app/cases/[id]/case-header";
+import { RecentActivity, RiskPanel, TriggeredReasons } from "@/app/cases/[id]/case-summary";
 import { Evidence } from "@/app/cases/[id]/evidence";
 import { GraphPanel, GraphSkeleton, Related } from "@/app/cases/[id]/related";
 import { ApiUnreachable, GenericError, NoAccess } from "@/components/states";
@@ -58,7 +59,8 @@ function BackLink() {
 export default async function CasePage({ params, searchParams }: PageProps<"/cases/[id]">) {
   const [analyst, { id }, sp] = await Promise.all([requireAnalyst(), params, searchParams]);
   if (!analyst.role) return <NoAccess email={analyst.email} />;
-  const view = sp.view === "related" ? "related" : "evidence";
+  const VIEWS = ["summary", "evidence", "related", "activity"] as const;
+  const view = VIEWS.find((v) => v === sp.view) ?? "summary";
 
   const [result, config, analysts] = await Promise.all([
     loadCase(id),
@@ -100,50 +102,69 @@ export default async function CasePage({ params, searchParams }: PageProps<"/cas
   const assignedLabel = detail.assigned_to ? personLabel(detail.assigned_to, analyst.userId, emails) : null;
   const base = `/cases/${detail.id}`;
 
+  const rules = Object.fromEntries((config?.rules.rules ?? []).map((r) => [r.code, r.description]));
+  const count = detail.actions.length;
+
   return (
     <div className="space-y-4">
       <BackLink />
       <CaseHeader
         detail={detail}
         viewer={viewer}
-        thresholds={config?.thresholds ?? null}
         now={now}
         assignedLabel={assignedLabel}
         assignees={assignees}
       />
 
-      <div className="grid gap-6 pt-2 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="min-w-0 space-y-4">
-          <UnderlineTabs
-            label="Case views"
-            current={view}
-            tabs={[
-              { key: "evidence", href: base, label: "Evidence" },
-              { key: "related", href: `${base}?view=related`, label: "Related" },
-            ]}
-          />
-          {view === "evidence" ? (
-            <div className="space-y-6">
-              <AiSummary detail={detail} />
-              <Evidence items={detail.evidence} />
-            </div>
-          ) : (
-            <Related
-              detail={detail}
-              me={analyst.userId}
-              emails={emails}
-              graph={
-                <Suspense fallback={<GraphSkeleton />}>
-                  <GraphPanel caseId={detail.id} />
-                </Suspense>
-              }
-            />
-          )}
+      <UnderlineTabs
+        label="Case views"
+        current={view}
+        tabs={[
+          { key: "summary", href: base, label: "Summary" },
+          { key: "evidence", href: `${base}?view=evidence`, label: "Evidence" },
+          { key: "related", href: `${base}?view=related`, label: "Related" },
+          {
+            key: "activity",
+            href: `${base}?view=activity`,
+            label: "Activity",
+            badge: count ? (
+              <span className="rounded-sm bg-muted px-1.5 font-mono text-2xs leading-5 text-muted-foreground tabular">
+                {count}
+              </span>
+            ) : undefined,
+          },
+        ]}
+      />
+
+      {view === "summary" ? (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="min-w-0 space-y-4">
+            <AiSummary detail={detail} rules={rules} />
+            <TriggeredReasons detail={detail} rules={rules} />
+          </div>
+          <div className="min-w-0 space-y-4">
+            <RiskPanel detail={detail} thresholds={config?.thresholds ?? null} policy={config?.policy_version ?? null} />
+            <RecentActivity detail={detail} me={analyst.userId} emails={emails} />
+          </div>
         </div>
-        <aside aria-label="Case activity" className="min-w-0">
+      ) : view === "evidence" ? (
+        <Evidence items={detail.evidence} />
+      ) : view === "related" ? (
+        <Related
+          detail={detail}
+          me={analyst.userId}
+          emails={emails}
+          graph={
+            <Suspense fallback={<GraphSkeleton />}>
+              <GraphPanel caseId={detail.id} />
+            </Suspense>
+          }
+        />
+      ) : (
+        <div className="max-w-3xl">
           <ActivityFeed detail={detail} me={analyst.userId} emails={emails} />
-        </aside>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -28,20 +28,13 @@ test("the landing page is public and offers sign-in", async ({ page }) => {
   await expect(page).toHaveURL(/\/$/); // no redirect to /login
   await expect(page.getByRole("heading", { level: 1, name: /decided and explained/i })).toBeVisible();
   await expect(page.getByText(/synthetic data/i).first()).toBeVisible();
-  // The hero shows the engine deciding, in the console's frame, and says it is an illustration.
-  const stream = page.getByRole("figure", { name: "Decision stream" });
-  await expect(stream).toBeVisible();
-  await expect(stream.getByText(/illustration on synthetic data/i)).toBeVisible();
-  await expect(stream.getByRole("list", { name: "Recent decisions" }).getByRole("listitem").first()).toBeVisible();
-  // The loop can be paused (WCAG 2.2.2).
-  const pause = stream.getByRole("button", { name: /pause the decision stream/i });
-  await pause.click();
-  await expect(stream.getByRole("button", { name: /resume the decision stream/i })).toHaveAttribute("aria-pressed", "true");
-  // Real console screens further down the page.
-  await expect(page.getByRole("img", { name: /case queue/i }).first()).toBeAttached();
-  // The pinned story and the atomic-write drawing are present.
-  await expect(page.getByRole("heading", { name: "Follow one flagged payment" })).toBeAttached();
-  await expect(page.getByText(/stacked inside one Postgres transaction/i)).toBeAttached();
+  // The hero shows the new console as an illustration, and says so.
+  await expect(page.getByRole("img", { name: /case queue/i }).first()).toBeVisible();
+  await expect(page.getByText(/illustration on synthetic data/i).first()).toBeVisible();
+  // The product areas, the honest real-data check and the written guarantees are present.
+  await expect(page.getByRole("heading", { name: "Explainable rules + ML" })).toBeAttached();
+  await expect(page.getByRole("heading", { name: "Synthetic data, and one real-data check" })).toBeAttached();
+  await expect(page.getByRole("heading", { name: "Guarantees, written down" })).toBeAttached();
   // Latency is always reported as p50 / p93 / p97 / p99, each with its source.
   for (const p of ["p50", "p93", "p97", "p99"]) {
     await expect(page.getByText(p, { exact: true }).first()).toBeVisible();

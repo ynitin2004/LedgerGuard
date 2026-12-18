@@ -202,3 +202,93 @@ export function personLabel(id: string, me: string, emails: ReadonlyMap<string, 
 export function emailMap(analysts: readonly { user_id: string; email: string | null }[]): Map<string, string> {
   return new Map(analysts.filter((a) => a.email).map((a) => [a.user_id, a.email as string]));
 }
+
+/**
+ * ISO 18245 merchant category codes the synthetic traffic uses (backend synthetic.py) plus a
+ * few common ones. Unknown codes read as "MCC 1234".
+ */
+const MCC_NAME: Record<string, string> = {
+  "4111": "Commuter transport",
+  "4121": "Taxis and rideshare",
+  "4511": "Airlines",
+  "4814": "Telecom services",
+  "4829": "Money transfer",
+  "4900": "Utilities",
+  "5045": "Computers and software",
+  "5311": "Department stores",
+  "5411": "Groceries",
+  "5541": "Fuel stations",
+  "5651": "Family clothing",
+  "5691": "Clothing",
+  "5732": "Electronics",
+  "5812": "Restaurants",
+  "5814": "Fast food",
+  "5816": "Digital games",
+  "5912": "Pharmacy",
+  "5942": "Bookstores",
+  "5944": "Jewelry",
+  "5999": "Retail, other",
+  "6011": "ATM cash",
+  "6051": "Crypto and quasi-cash",
+  "7011": "Hotels",
+  "7995": "Gambling",
+};
+
+/** "Pharmacy (MCC 5912)", or "MCC 1234" when the code isn't in the table. */
+export function mccLabel(mcc: string | null | undefined): string | null {
+  if (!mcc) return null;
+  const name = MCC_NAME[mcc];
+  return name ? `${name} (MCC ${mcc})` : `MCC ${mcc}`;
+}
+
+/** Short category name only ("Pharmacy"), or "MCC 1234". */
+export function mccName(mcc: string | null | undefined): string | null {
+  if (!mcc) return null;
+  return MCC_NAME[mcc] ?? `MCC ${mcc}`;
+}
+
+/** "2,849.00 USD": amount and ISO code, for dense right-aligned columns. Exact, no floats. */
+export function formatAmountCode(amountMinor: unknown, currency: unknown): string {
+  if (
+    (typeof amountMinor !== "number" || !Number.isInteger(amountMinor)) &&
+    typeof amountMinor !== "string"
+  ) {
+    return "—";
+  }
+  const code = typeof currency === "string" ? currency.toUpperCase() : "";
+  try {
+    const digits = minorDigits(code);
+    const decimal = minorToDecimalString(amountMinor, digits);
+    const n = new Intl.NumberFormat(LOCALE, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(decimal as Intl.StringNumericLiteral);
+    return `${n} ${code}`;
+  } catch {
+    return `${String(amountMinor)} ${code || "?"} (minor units)`;
+  }
+}
+
+const relUnits: [number, string][] = [
+  [86_400_000, "d"],
+  [3_600_000, "h"],
+  [60_000, "m"],
+];
+
+/** "4h 18m ago", "56m ago", "3d ago": compact age against `now` (request time). */
+export function formatAgo(iso: string | null, now: number): string {
+  if (!iso) return "—";
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "—";
+  let ms = Math.max(0, now - t);
+  if (ms < 60_000) return "just now";
+  const parts: string[] = [];
+  for (const [size, unit] of relUnits) {
+    if (ms >= size && parts.length < 2) {
+      parts.push(`${Math.floor(ms / size)}${unit}`);
+      ms %= size;
+    }
+    if (unit === "d" && parts.length) break; // days alone are precise enough
+  }
+  return `${parts.join(" ")} ago`;
+}

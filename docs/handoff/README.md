@@ -13,7 +13,7 @@ This note is for a Claude Code (or Codex) session on a new machine. It holds wha
 |---|---|
 | `.env` (OpenAI key, secrets) | `cp .env.example .env` (`dev.ps1 up` does this). **The user enters the key themselves.** Never ask them to paste it in chat, and never print or commit it. |
 | Postgres data | Rebuild it: `up`, `migrate`, `register-model`, `ingest-corpus`. Everything comes from the repo. |
-| **LLM spend ledger** | `uv run --directory backend python scripts/import_llm_ledger.py` imports `docs/handoff/llm_usage.csv`. The file is refreshed with `--export` before any Docker reset ([DOCKER_RESET.md](../DOCKER_RESET.md)); as of 2026-12-14 it has 718 rows totalling **$0.388189**. Without this, the $2 budget guard would start again at $0. The import is idempotent. Check with `python -m apps.worker llm-spend`. |
+| **LLM spend ledger** | `uv run --directory backend python scripts/import_llm_ledger.py` imports `docs/handoff/llm_usage.csv`. The file is refreshed with `--export` before any Docker reset ([DOCKER_RESET.md](../DOCKER_RESET.md)); as of 2026-12-17 it has 803 rows totalling **$0.433999**. Without this, the $2 budget guard would start again at $0. The import is idempotent. Check with `python -m apps.worker llm-spend`. |
 | fastembed models | Downloaded on first use, or baked in by `dev.ps1 rag-up`. |
 | Claude's memory | Rebuild it from "Standing rules" below. |
 | Logins | Supabase MCP: `/mcp` → supabase → Authenticate. `gh auth login`, if `gh` is installed (ask first; it's a system install). |

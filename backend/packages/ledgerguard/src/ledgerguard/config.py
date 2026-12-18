@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from uuid import UUID
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -171,6 +172,10 @@ class Settings(BaseSettings):
         return self.migration_database_url or self.database_url
 
     redis_url: str = "redis://127.0.0.1:6379/0"
+    # ADR-055: the tenant of the demo merchant (scripts/demo_merchant.py). When set, analysts
+    # of this tenant (and admins) can start, stop and attack the demo traffic from the
+    # console via /v1/demo. Unset = /v1/demo answers 404 and no Redis client is opened.
+    demo_tenant_id: UUID | None = None
     kafka_bootstrap_servers: str = "127.0.0.1:19092"
 
     otel_enabled: bool = False

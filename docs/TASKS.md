@@ -338,6 +338,14 @@ Capacity and the regression rule (ADR-054 §5):
 - [x] Breaking point on the realistic profile: steps of 100 RPS from 200 (2026-12-14, 40,000-customer pool, isolated): **holds at 200 RPS (p99 77.1 ms), breaks at 300 RPS** (p99 676 ms, 75 dropped iterations; idempotency stage p99 614 ms). One run per step (BENCHMARK)
 - [x] Cap on case opening measured with the investigators on the same host; kept only if 3 of 3 runs meet the target. **Not kept** (2026-12-14): capped 1 of 3, uncapped 2 of 3; each capped run left ~4,500–4,900 events waiting. `LG_INVESTIGATOR_MAX_CASES_PER_S` stays, default 0 (BENCHMARK)
 
+## Demo merchant and video (ADR-055; asked for by the user on 2026-12-17, before M10)
+- [x] `scripts/demo_merchant.py`: `setup` (client, seed-21 history, live stream) and `run` (2 payments/s, three scripted attacks, fraud outcomes via `POST /v1/outcomes`, live scorecard). Retries on dropped Redis/API connections.
+- [x] `/v1/demo` (status, start, stop, attacks) for the demo tenant's analysts and admins, 404 for everyone else; 4 unit tests. Checked live: 200 for the demo analyst, 404 for analyst-b, 503 while offline, 409 inside the cooldown.
+- [x] Live check: card testing gave 2 reviews of 6 payments; account takeover 1 review and 1 decline; device ring 2 reviews and 4 declines; the stream itself about 5 % flagged.
+- [x] `demo-analyst@example.com` (`seed_dashboard_users.py --tenant-demo`), `dev.ps1`/Makefile `demo-setup` and `demo-merchant`.
+- [x] Console Demo traffic panel on Overview, live queue (frontend agent). Also fixed: queue splits decision/status columns only from 1800 px (merchant column was squeezed at 1536 px), the "overridden" marker wraps instead of overlapping, the panel tolerates a status without a scorecard.
+- [x] `apps/web/scripts/record-demo.mjs` run end to end with the real investigator (2026-12-17: 2 min 42 s, 1920x1080, `docs/design-refs/demo-video/demo.webm`, git-ignored; scene times in `scenes.md`); narration in docs/DEMO_VIDEO.md. Earlier takes failed on low memory (about 1 GB free). Investigator switched back to mock afterwards.
+
 ## M10 — Deploy (planned; runs last, ADR-046)
 Acceptance (plan v2): public URL; `docker compose up` on a clean box in < 5 min; all docs consistent.
 

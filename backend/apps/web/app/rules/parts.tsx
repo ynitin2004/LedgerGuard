@@ -2,6 +2,12 @@ import { Panel, PanelHeader } from "@/components/panel";
 import { cn } from "@/lib/utils";
 import type { RiskConfig, RiskRule, RuleCondition } from "@/lib/types";
 
+/** A cut-off as served: 0.125 keeps its third digit, 0.8 reads 0.80. */
+function fmtCut(v: number): string {
+  const t = v.toFixed(3).replace(/0+$/, "");
+  return t.split(".")[1]?.length && t.split(".")[1].length >= 2 ? t : v.toFixed(2);
+}
+
 /* ---------- helpers -------------------------------------------------------- */
 
 const OP: Record<string, string> = { ">=": "≥", "<=": "≤", "==": "=", "!=": "≠", ">": ">", "<": "<" };
@@ -102,10 +108,10 @@ export function ThresholdScale({ config }: { config: RiskConfig }) {
             {[0, review, decline, 1].map((v) => (
               <span
                 key={v}
-                className={cn("absolute", v === 0 ? "" : v === 1 ? "-translate-x-full" : "-translate-x-1/2")}
+                className={cn("absolute", v === 0 ? "max-sm:hidden" : v === 1 ? "-translate-x-full" : "-translate-x-1/2")}
                 style={{ left: at(v) }}
               >
-                {v.toFixed(2)}
+                {fmtCut(v)}
               </span>
             ))}
           </div>
@@ -113,8 +119,8 @@ export function ThresholdScale({ config }: { config: RiskConfig }) {
 
         <div className="grid gap-3 text-sm text-muted-foreground md:grid-cols-2 md:gap-6">
           <p>
-            A payment is sent to <span className="text-review">review</span> at {review.toFixed(2)} and{" "}
-            <span className="text-decline">declined</span> at {decline.toFixed(2)}. Soft rules add their weight to
+            A payment is sent to <span className="text-review">review</span> at {fmtCut(review)} and{" "}
+            <span className="text-decline">declined</span> at {fmtCut(decline)}. Soft rules add their weight to
             the model&apos;s score; {soft[0] ? <span className="font-mono text-foreground">{soft[0].code}</span> : null}{" "}
             {soft[0] && soft[0].weight >= review ? "alone is enough to reach review." : null}
           </p>
